@@ -18,7 +18,13 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   the files); `Detector` scores the word's rendering in each packed layout (dictionary hit, letter-trigram bits per
   letter); the engine asks it at the word's first space, and ConvertLast right after undoes it. Words too short to judge
   (1-2 letters, `Detector::short`) wait for the next word and go along when it is moved and they are a more common
-  word there (`Detector::follows`: `Ш ьфлу` -> `I make`, `я` stays); eval.rs `eval_short` measures it. Unit-tested with a
+  word there (`Detector::follows`: `Ш ьфлу` -> `I make`, `я` stays); eval.rs `eval_short` measures it. typo.rs =
+  `Detector::typo`: a word of 4+ letters not in its pack (nor in another installed pack) is compared with the words one
+  slip away by physical key (neighbouring key, two keys swapped, one missed or extra; candidates of 4+ letters); fixed
+  when the best is Zipf >= 3.5 and 15 (x10) above the next. The engine fixes at the first space when no layout switch
+  happened (`set_modes(auto_switch, fix_typos)`); ConvertLast or the FixTypo action right after puts the word back;
+  eval.rs `eval_typos` measures it (2026-12-18: about 80 % of slips fixed, under 1 % fixed wrong, right words changed
+  0.02-0.2 %: names, slang, foreign words). Unit-tested with a
   fake US/RU `Layouts` and small packs made by kbg-pack-builder (dev-dependency)
 - crates/kbg-platform  everything OS-specific behind one interface (lib.rs re-exports `windows/` or `none.rs`):
   hook.rs = WH_KEYBOARD_LL + WH_MOUSE_LL on thread `kbg-hook`, sorts keys into `Input` and `try_send`s them to a
@@ -56,7 +62,8 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   by icon.rs, one-shot timer after key-ups/clicks/foreground changes, no idle timer), `kbg-engine` thread runs the
   engine; packs.rs finds `packs\<code>.lng` in the data folder and next to the exe (newer version wins), unpacks only
   the languages of installed layouts into `<data>\packs\<code>\` (when missing or another version) and maps them into a
-  `Detector` on the engine thread, again after every settings save (`auto_switch` off = none);
+  `Detector` on the engine thread (one pack is enough), again after every settings save (`auto_switch`, `fix_typos` off
+  and no typo hotkey = none);
   selection actions go through selection.rs (Ctrl+C, type the result, restore the clipboard text);
   paste as plain text (default Ctrl+Alt+V, Office's Paste Special key) = selection.rs `paste_plain`: saves every
   memory format (not GDI handles or OLE's DataObject/Ole Private Data, at most 32 MB), leaves only the text, Ctrl+V,

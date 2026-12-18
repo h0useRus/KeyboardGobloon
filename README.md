@@ -33,6 +33,9 @@ stores what you type.
 
 - **Selected text:** Shift+Pause retypes the selection in the other layout, Alt+Pause cycles its case
   (lower, UPPER, Title).
+- **Typos:** a word that is not in the dictionary is fixed as it ends when one slip of a finger
+  explains it (a neighbouring key, two keys swapped, a key missed or doubled) and the right word is clear;
+  Pause right after puts your word back. For languages with a language pack.
 - **Paste as plain text:** Ctrl+Alt+V pastes only the text, without the font and colours it was copied
   with (no dark background from a dark app); Ctrl+V still pastes everything.
 - **More ways to paste**, each off until you give it keys on the Hotkeys tab: as Markdown (from a web
@@ -53,7 +56,7 @@ stores what you type.
 
 - Flags in the tray as an alternative to the letters.
 - Automatic layout switching while you type, English and Russian first, more languages as downloads.
-- Automatic typo correction.
+- A user dictionary, sticky-Shift (`ПРивет`) and Caps Lock (`пРИВЕТ`) fixes.
 - A local AI that turns a rough prompt into a better one for Claude, ChatGPT or Gemini.
 
 ## Getting started
