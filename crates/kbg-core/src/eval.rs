@@ -179,3 +179,57 @@ fn eval() {
         }
     }
 }
+
+/// Short words (one or two letters) next to a word the detector moved: how often a right one
+/// would go along by mistake, and how often a wrong-layout one goes along as it should.
+#[test]
+#[ignore = "needs the built packs; see the module comment"]
+fn eval_short() {
+    for (a, b) in [("en", "ru"), ("en", "de"), ("ru", "fr"), ("ru", "pl")] {
+        let detector = Detector::new(vec![(id(a), load(a)), (id(b), load(b))]);
+        let layouts = Tables {
+            installed: vec![id(a), id(b)],
+        };
+        for (code, other) in [(a, b), (b, a)] {
+            let (here, there) = (id(code), id(other));
+            let list =
+                fs::read_to_string(target().join(format!("pack-data/eval-{code}.txt"))).unwrap();
+            let (mut total, mut false_follow, mut caught) = (0.0, 0.0, 0.0);
+            let (mut wrong, mut missed) = (Vec::new(), Vec::new());
+            for line in list.lines() {
+                let (word, f) = line.split_once(' ').unwrap();
+                let f: f64 = f.parse().unwrap();
+                if word.chars().count() > 2 {
+                    continue;
+                }
+                let Some(keys) = word
+                    .chars()
+                    .map(|c| layouts.stroke(here, c))
+                    .collect::<Option<Vec<Stroke>>>()
+                else {
+                    continue;
+                };
+                if layouts.render(there, &keys).is_none_or(|t| t == word) {
+                    continue;
+                }
+                total += f;
+                if detector.follows(&keys, here, there, &layouts) {
+                    false_follow += f;
+                    wrong.push(word);
+                }
+                if detector.follows(&keys, there, here, &layouts) {
+                    caught += f;
+                } else {
+                    missed.push(word);
+                }
+            }
+            println!(
+                "{a}+{b} {code}: short false {:.2}%  caught {:.1}%  false: {:?}  missed top: {:?}",
+                100.0 * false_follow / total,
+                100.0 * caught / total,
+                &wrong[..wrong.len().min(8)],
+                &missed[..missed.len().min(8)]
+            );
+        }
+    }
+}

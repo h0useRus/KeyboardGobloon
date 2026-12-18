@@ -25,6 +25,10 @@ const FREQ_MARGIN: u64 = 20;
 /// A dictionary word at least this common (Zipf x 10) wins over a non-word however familiar its
 /// letters look: `тут` typed in English is `nen`.
 const FREQ_COMMON: u64 = 40;
+/// A short word goes along with the next word when it is this much more common there (Zipf x 10:
+/// 5 = about three times): the next word already tells the language. `у` (6.6) typed in English
+/// is `e` (5.3); `I` (7.1) typed in Russian is `Ш` (4.4); `я` (6.9) stays rather than become `z`.
+const SHORT_MARGIN: u64 = 5;
 
 pub struct Detector {
     packs: Vec<(LayoutId, Arc<Pack>)>,
@@ -91,6 +95,52 @@ impl Detector {
         };
         wins.then_some(layout)
     }
+
+    /// Too short for [`Detector::detect`] to judge on its own (`I` typed in Russian is `Ш`):
+    /// such words are judged with the next word instead ([`Detector::follows`]).
+    pub fn short(&self, word: &[Stroke], layout: LayoutId, layouts: &dyn Layouts) -> bool {
+        layouts.render(layout, word).is_some_and(|text| {
+            let letters = text
+                .trim_matches(|c: char| !c.is_alphanumeric())
+                .chars()
+                .count();
+            (1..MIN_LETTERS).contains(&letters)
+        })
+    }
+
+    /// A short word typed in `from` right before a word the detector moved to `to`: it goes along
+    /// when it is a word of `to`'s language and clearly not one of `from`'s (`я` stays `я`
+    /// before an English word typed in Russian, `Ш` becomes `I`).
+    pub fn follows(
+        &self,
+        word: &[Stroke],
+        from: LayoutId,
+        to: LayoutId,
+        layouts: &dyn Layouts,
+    ) -> bool {
+        let Some((_, to_pack)) = self.packs.iter().find(|(l, _)| *l == to) else {
+            return false;
+        };
+        let (Some(here), Some(there)) = (layouts.render(from, word), layouts.render(to, word))
+        else {
+            return false;
+        };
+        // `2` stays `2`, also where AZERTY types `é` with that key.
+        if here == there || here.chars().any(|c| c.is_ascii_digit()) {
+            return false;
+        }
+        let other = score(to_pack, &there);
+        if !other.hit {
+            return false;
+        }
+        match self.packs.iter().find(|(l, _)| *l == from) {
+            Some((_, from_pack)) => {
+                let typed = score(from_pack, &here);
+                !typed.hit || other.freq >= typed.freq + SHORT_MARGIN
+            }
+            None => true,
+        }
+    }
 }
 
 /// Scores the letters of `text` (punctuation around them is left out, digits are not).
@@ -128,12 +178,12 @@ pub(crate) mod tests {
         let en = pack(
             "en",
             EN_LETTERS,
-            "the 900\nhello 50\nthere 40\nworld 30\nother 20\nhouse 20\nmother 10\nnothing 10\ncat 10\n",
+            "the 900\ni 800\na 700\nhello 50\nthere 40\nworld 30\nother 20\nhouse 20\nmother 10\nnothing 10\ncat 10\n",
         );
         let ru = pack(
             "ru",
             RU_LETTERS,
-            "привет 50\nмир 40\nкот 30\nлюблю 20\nдом 20\nпривета 10\nприветы 10\nкотик 10\nкотики 10\nработа 10\n",
+            "я 600\nв 700\nи 800\nпривет 50\nмир 40\nкот 30\nлюблю 20\nдом 20\nпривета 10\nприветы 10\nкотик 10\nкотики 10\nработа 10\n",
         );
         Detector::new(vec![(EN, Arc::new(en)), (RU, Arc::new(ru))])
     }
@@ -174,6 +224,23 @@ pub(crate) mod tests {
         assert_eq!(detect(EN, "lf"), None); // да
         assert_eq!(detect(EN, "ghbdtn2"), None);
         assert_eq!(detect(EN, "ghbDtn"), None);
+    }
+
+    #[test]
+    fn short_words_follow_only_when_they_are_words_there() {
+        let d = detector();
+        let follows =
+            |from, to, typed: &str| d.follows(&strokes(from, typed), from, to, &Fake::new(from));
+        // I typed in Russian, a typed in Russian.
+        assert!(d.short(&strokes(RU, "Ш"), RU, &Fake::new(RU)));
+        assert!(follows(RU, EN, "Ш"));
+        assert!(follows(RU, EN, "ф"));
+        // я and в are Russian words: they stay before an English word typed in Russian.
+        assert!(!follows(RU, EN, "я"));
+        assert!(!follows(RU, EN, "в"));
+        // в typed in English is d: not an English word, so it goes along to Russian.
+        assert!(follows(EN, RU, "d"));
+        assert!(!d.short(&strokes(EN, "cat"), EN, &Fake::new(EN)));
     }
 
     #[test]
