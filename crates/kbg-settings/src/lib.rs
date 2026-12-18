@@ -26,17 +26,71 @@ pub enum Action {
     ChangeCase,
     /// Pause or resume Keyboard Gobloon (the hotkey itself keeps working).
     ToggleEnabled,
-    /// Paste the clipboard as plain text: no font, colours or other formatting.
-    PastePlain,
+    /// Paste the clipboard as something else: plain text, Markdown, a file...
+    Paste(PasteAs),
+}
+
+/// What a paste action makes of the clipboard (as PowerToys' Advanced Paste, all local).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PasteAs {
+    /// The text only: no font, colours or other formatting.
+    Plain,
+    /// Formatted text (HTML) as Markdown.
+    Markdown,
+    /// JSON, XML or CSV/TSV as JSON.
+    Json,
+    /// The text as a .txt file (into a folder).
+    TextFile,
+    /// The formatted text as an .html file.
+    HtmlFile,
+    /// The picture as a .png file.
+    PngFile,
+    /// The text in a picture (Windows' own text recognition).
+    ImageText,
+}
+
+impl PasteAs {
+    pub const ALL: [PasteAs; 7] = [
+        PasteAs::Plain,
+        PasteAs::Markdown,
+        PasteAs::Json,
+        PasteAs::TextFile,
+        PasteAs::HtmlFile,
+        PasteAs::PngFile,
+        PasteAs::ImageText,
+    ];
+
+    /// How it is named on the command line (`--paste markdown`) and in the translations.
+    pub fn id(self) -> &'static str {
+        match self {
+            PasteAs::Plain => "plain",
+            PasteAs::Markdown => "markdown",
+            PasteAs::Json => "json",
+            PasteAs::TextFile => "txt-file",
+            PasteAs::HtmlFile => "html-file",
+            PasteAs::PngFile => "png-file",
+            PasteAs::ImageText => "image-text",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|p| p.id() == id)
+    }
 }
 
 impl Action {
-    pub const ALL: [Action; 6] = [
+    pub const ALL: [Action; 12] = [
         Action::SwitchLayout,
         Action::ConvertLast,
         Action::ConvertSelection,
         Action::ChangeCase,
-        Action::PastePlain,
+        Action::Paste(PasteAs::Plain),
+        Action::Paste(PasteAs::Markdown),
+        Action::Paste(PasteAs::Json),
+        Action::Paste(PasteAs::TextFile),
+        Action::Paste(PasteAs::HtmlFile),
+        Action::Paste(PasteAs::PngFile),
+        Action::Paste(PasteAs::ImageText),
         Action::ToggleEnabled,
     ];
 }
@@ -65,6 +119,19 @@ pub struct Hotkeys {
     pub toggle_enabled: Option<Hotkey>,
     #[serde(with = "hotkey::text")]
     pub paste_plain: Option<Hotkey>,
+    // The other ways to paste have no keys until the user gives them some.
+    #[serde(with = "hotkey::text")]
+    pub paste_markdown: Option<Hotkey>,
+    #[serde(with = "hotkey::text")]
+    pub paste_json: Option<Hotkey>,
+    #[serde(with = "hotkey::text")]
+    pub paste_txt_file: Option<Hotkey>,
+    #[serde(with = "hotkey::text")]
+    pub paste_html_file: Option<Hotkey>,
+    #[serde(with = "hotkey::text")]
+    pub paste_png_file: Option<Hotkey>,
+    #[serde(with = "hotkey::text")]
+    pub paste_image_text: Option<Hotkey>,
 }
 
 /// VK_PAUSE
@@ -81,6 +148,7 @@ impl Default for Hotkeys {
             change_case: Some(Hotkey::key(PAUSE).alt()),
             toggle_enabled: None,
             paste_plain: Some(Hotkey::key(V).ctrl().alt()),
+            ..Self::NONE
         }
     }
 }
@@ -94,6 +162,12 @@ impl Hotkeys {
         change_case: None,
         toggle_enabled: None,
         paste_plain: None,
+        paste_markdown: None,
+        paste_json: None,
+        paste_txt_file: None,
+        paste_html_file: None,
+        paste_png_file: None,
+        paste_image_text: None,
     };
 
     pub fn get(&self, action: Action) -> Option<Hotkey> {
@@ -103,7 +177,13 @@ impl Hotkeys {
             Action::ConvertSelection => self.convert_selection,
             Action::ChangeCase => self.change_case,
             Action::ToggleEnabled => self.toggle_enabled,
-            Action::PastePlain => self.paste_plain,
+            Action::Paste(PasteAs::Plain) => self.paste_plain,
+            Action::Paste(PasteAs::Markdown) => self.paste_markdown,
+            Action::Paste(PasteAs::Json) => self.paste_json,
+            Action::Paste(PasteAs::TextFile) => self.paste_txt_file,
+            Action::Paste(PasteAs::HtmlFile) => self.paste_html_file,
+            Action::Paste(PasteAs::PngFile) => self.paste_png_file,
+            Action::Paste(PasteAs::ImageText) => self.paste_image_text,
         }
     }
 
@@ -114,7 +194,13 @@ impl Hotkeys {
             Action::ConvertSelection => &mut self.convert_selection,
             Action::ChangeCase => &mut self.change_case,
             Action::ToggleEnabled => &mut self.toggle_enabled,
-            Action::PastePlain => &mut self.paste_plain,
+            Action::Paste(PasteAs::Plain) => &mut self.paste_plain,
+            Action::Paste(PasteAs::Markdown) => &mut self.paste_markdown,
+            Action::Paste(PasteAs::Json) => &mut self.paste_json,
+            Action::Paste(PasteAs::TextFile) => &mut self.paste_txt_file,
+            Action::Paste(PasteAs::HtmlFile) => &mut self.paste_html_file,
+            Action::Paste(PasteAs::PngFile) => &mut self.paste_png_file,
+            Action::Paste(PasteAs::ImageText) => &mut self.paste_image_text,
         } = hotkey;
     }
 
