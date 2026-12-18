@@ -7,7 +7,7 @@ use std::sync::mpsc::SyncSender;
 use kbg_core::{Input, LayoutId, Layouts, Stroke};
 use kbg_settings::Hotkeys;
 
-use crate::{ScreenRect, TrayEvent, TrayMenu, Usage};
+use crate::{LockTexts, ScreenRect, TrayEvent, TrayMenu, Usage};
 
 pub struct InputHook;
 
@@ -165,3 +165,12 @@ pub fn own_usage() -> Usage {
 pub fn app_usage() -> Option<Usage> {
     None
 }
+
+pub fn set_lock_overlay(_on: bool, _corner: kbg_settings::Corner, _texts: LockTexts) {}
+
+pub fn preview_lock_overlay() -> bool {
+    false
+}
+
+#[doc(hidden)]
+pub fn sample_lock_overlay(_caps: bool, _on: bool, _corner: kbg_settings::Corner) {}

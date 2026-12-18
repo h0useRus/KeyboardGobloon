@@ -4,6 +4,7 @@ mod inject;
 mod instance;
 mod layouts;
 mod mapped;
+mod overlay;
 mod panel;
 mod selection;
 mod system;
@@ -20,14 +21,15 @@ pub use instance::claim as claim_instance;
 pub use layouts::language_name;
 pub use layouts::{SystemLayouts, language_letters, layout_serves, switch as switch_layout};
 pub use mapped::map_file;
+pub use overlay::{configure as set_lock_overlay, sample as sample_lock_overlay};
 pub use panel::{animations, app_usage, cloak, close_window, cursor, own_usage, work_area_at};
 pub use selection::transform as transform_selection;
 pub use system::{
     allow_foreground, autostart, focus_window, held_keys, set_autostart, system_switch_keys,
 };
 pub use tray::{
-    app_enabled, notify_app, notify_input, notify_panel_closed, notify_recording, run as run_tray,
-    set_app_enabled, set_menu as set_tray_menu,
+    app_enabled, notify_app, notify_input, notify_panel_closed, notify_recording,
+    preview_lock_overlay, run as run_tray, set_app_enabled, set_menu as set_tray_menu,
 };
 
 /// `%APPDATA%\KeyboardGobloon`.

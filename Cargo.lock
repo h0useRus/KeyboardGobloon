@@ -1701,6 +1701,7 @@ dependencies = [
  "kbg-core",
  "kbg-settings",
  "log",
+ "png",
  "windows",
 ]
 

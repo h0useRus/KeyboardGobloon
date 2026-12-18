@@ -43,10 +43,15 @@ use crate::{TrayEvent, TrayMenu};
 const WM_TRAY: u32 = WM_APP + 1;
 /// Something happened that may have changed the layout: look again shortly.
 const WM_CHECK: u32 = WM_APP + 2;
+/// Caps Lock or Num Lock was released: look at the lock states shortly (the overlay).
+const WM_LOCK: u32 = WM_APP + 3;
 const ID_ENABLED: usize = 1;
 const ID_SETTINGS: usize = 2;
 const ID_EXIT: usize = 3;
 const TIMER_LAYOUT: usize = 1;
+const TIMER_LOCK: usize = 2;
+/// Time for the system to apply the lock key before its state is read.
+const LOCK_DELAY_MS: u32 = 30;
 /// Time for the window to apply a layout switch before we read it.
 const LAYOUT_DELAY_MS: u32 = 120;
 
@@ -63,6 +68,8 @@ const RELOAD: PCWSTR = w!("KeyboardGobloon.reload");
 const RECORDING: PCWSTR = w!("KeyboardGobloon.recording");
 /// Sent by the panel: wparam 0 asks, 1 turns the app off, 2 on; the answer is 1 + on.
 const ENABLED: PCWSTR = w!("KeyboardGobloon.enabled");
+/// Posted by the panel when a corner for the lock keys box was picked: show it there.
+const LOCK_PREVIEW: PCWSTR = w!("KeyboardGobloon.lock-preview");
 /// Posted by the panel as it closes on losing the focus.
 const PANEL_CLOSED: PCWSTR = w!("KeyboardGobloon.panel-closed");
 /// A click on the icon this soon after the panel closed is the click that closed it: the
@@ -89,6 +96,7 @@ struct Tray {
     recording: u32,
     enabled: u32,
     panel_closed: u32,
+    lock_preview: u32,
     /// When the panel last said it closed (GetTickCount64).
     panel_closed_at: u64,
 }
@@ -113,6 +121,15 @@ pub fn notify_input() {
 pub(super) fn app_window() -> Option<HWND> {
     // SAFETY: a lookup by class name.
     unsafe { FindWindowW(CLASS, None).ok() }
+}
+
+/// Caps Lock or Num Lock went up. Cheap, from the hook thread.
+pub(super) fn notify_lock_key() {
+    let window = WINDOW.load(Ordering::Relaxed);
+    if window != 0 {
+        // SAFETY: posting to our own window; a closed one only fails the post.
+        let _ = unsafe { PostMessageW(Some(HWND(window as _)), WM_LOCK, WPARAM(0), LPARAM(0)) };
+    }
 }
 
 fn post_to_app(message: PCWSTR, wparam: usize) -> bool {
@@ -170,6 +187,11 @@ pub fn app_enabled() -> Option<bool> {
 /// run.
 pub fn set_app_enabled(on: bool) -> Option<bool> {
     ask_enabled(if on { 2 } else { 1 })
+}
+
+/// From the panel: shows the lock keys box where the settings now put it.
+pub fn preview_lock_overlay() -> bool {
+    post_to_app(LOCK_PREVIEW, 0)
 }
 
 /// From the panel, as it closes on losing the focus (see [`REOPEN_AFTER_MS`]).
@@ -334,6 +356,15 @@ unsafe extern "system" fn window_proc(
             // SAFETY: a one-shot timer on our own window; setting it again restarts it.
             let _ = unsafe { SetTimer(Some(window), TIMER_LAYOUT, LAYOUT_DELAY_MS, None) };
         }
+        WM_LOCK => {
+            // SAFETY: a one-shot timer on our own window.
+            let _ = unsafe { SetTimer(Some(window), TIMER_LOCK, LOCK_DELAY_MS, None) };
+        }
+        WM_TIMER if wparam.0 == TIMER_LOCK => {
+            // SAFETY: our own timer.
+            let _ = unsafe { KillTimer(Some(window), TIMER_LOCK) };
+            super::overlay::lock_key_released();
+        }
         WM_TIMER if wparam.0 == TIMER_LAYOUT => {
             // SAFETY: our own timer.
             let _ = unsafe { KillTimer(Some(window), TIMER_LAYOUT) };
@@ -371,15 +402,16 @@ unsafe extern "system" fn window_proc(
             unsafe { PostQuitMessage(0) };
         }
         _ => {
-            let (taskbar_created, reload, recording, enabled, panel_closed) =
-                TRAY.with_borrow(|t| {
-                    t.as_ref().map_or((0, 0, 0, 0, 0), |t| {
+            let (taskbar_created, reload, recording, enabled, panel_closed, lock_preview) = TRAY
+                .with_borrow(|t| {
+                    t.as_ref().map_or((0, 0, 0, 0, 0, 0), |t| {
                         (
                             t.taskbar_created,
                             t.reload,
                             t.recording,
                             t.enabled,
                             t.panel_closed,
+                            t.lock_preview,
                         )
                     })
                 });
@@ -402,6 +434,8 @@ unsafe extern "system" fn window_proc(
                     refresh(window);
                 }
                 return LRESULT(1 + isize::from(hook::enabled()));
+            } else if msg != 0 && msg == lock_preview {
+                super::overlay::preview();
             } else if msg != 0 && msg == panel_closed {
                 // SAFETY: no arguments.
                 let now = unsafe { GetTickCount64() };
@@ -450,6 +484,7 @@ pub fn run(menu: TrayMenu, on_event: Rc<dyn Fn(TrayEvent)>) {
             recording: RegisterWindowMessageW(RECORDING),
             enabled: RegisterWindowMessageW(ENABLED),
             panel_closed: RegisterWindowMessageW(PANEL_CLOSED),
+            lock_preview: RegisterWindowMessageW(LOCK_PREVIEW),
             panel_closed_at: 0,
         }));
         // Never shown: it only receives the tray icon's messages.
