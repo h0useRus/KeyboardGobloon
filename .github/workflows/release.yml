@@ -173,6 +173,10 @@ jobs:
           Copy-Item target\release\packs\*.lng "$dir\packs"
           Copy-Item LICENSE $dir
           Set-Content "$dir\settings.gob" "# Keyboard Gobloon settings (portable copy: kept next to the program)." -Encoding utf8NoBOM
+          # files.gob: the files of this version, which an update replaces (never settings.gob).
+          $root = (Resolve-Path $dir).Path
+          $files = Get-ChildItem $dir -Recurse -File | Where-Object Name -ne "settings.gob" | ForEach-Object { '  "' + $_.FullName.Substring($root.Length + 1).Replace('\', '/') + '",' }
+          Set-Content "$dir\files.gob" (@('# The files of this Keyboard Gobloon version, replaced by updates.', 'files = [') + $files + @('  "files.gob",', ']')) -Encoding utf8NoBOM
           Compress-Archive -Path $dir -DestinationPath "target\installer\KeyboardGobloon-${{ steps.version.outputs.version }}-portable.zip" -Force
 
       # Both files from one folder: an artifact keeps paths below the files' common folder, and the
