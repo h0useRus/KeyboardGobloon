@@ -60,14 +60,16 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   the menu opens on General), transparent and cloaked until it fits its content, then slides in (gob-ui `Reveal`);
   closes on focus loss (posts panel-closed first), Esc, or a second tray click (the app closes it by title). Header
   (logo + name / back + Settings, heart = PayPal, gear), footer (the app's memory/CPU read every second, notes for
-  6 s, version). home_view.rs: on/off (via the app), auto-switch, installed layouts with their pack state, hotkeys at
-  a glance. settings_view.rs tabs: Hotkeys (hotkeys.rs, Monitor's rows: click the keys to record via held_keys
-  polling; the app's hotkeys rest meanwhile), Languages (languages.rs: packs.json from the `packs` release on first
-  open, downloads checked by size + SHA-256 into <data>\packs\<code>.lng, ureq over native-tls), General (switches,
-  then theme icon toggles, accent colour, language), About (about_view.rs). Saves on every change and posts
+  6 s, version). home_view.rs: cards as Monitor's screen cards (accent mark, strong title, small weak line, a button on the
+  right): Keyboard Gobloon (Turn on/off via the app, auto-switch, hotkeys at a glance), then one card per installed
+  layout with its language pack (languages.rs: Get pack loads packs.json from the `packs` release only on that click,
+  downloads checked by size + SHA-256 into <data>\packs\<code>.lng, ureq over native-tls; then Update / delete).
+  settings_view.rs tabs as Monitor's (always named): Hotkeys (hotkeys.rs, Monitor's rows: click the keys to record
+  via held_keys polling, Esc cancels, Backspace clears; the app's hotkeys rest meanwhile), General (switches, then
+  theme icon toggles, accent colour, lock box corner, language), About (about_view.rs). Saves on every change and posts
   `KeyboardGobloon.reload` to the app's hidden window (class `KeyboardGobloon.tray`). `KEYBOARD_GOBLOON_DEMO=1` = a
   normal window with a made-up app state, nothing saved; debug builds open the view in `KEYBOARD_GOBLOON_VIEW` =
-  home | hotkeys | languages | general | about (screenshots: PrintWindow, never clicks)
+  home | hotkeys | general | about (screenshots: PrintWindow, never clicks)
 
 ## Rules
 - **No AI attribution, ever** (the user's top rule): no "Co-Authored-By: Claude", no "Generated with Claude Code",
@@ -95,7 +97,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   rejected variants in assets/icon/drafts. The tray never shows the logo: a plain green keycap with the language as two
   letters or the country flag (drafts/tray-*.svg; the user approved that design).
 - Repo files as Monitor Gobloon's: .github/CONTRIBUTING.md (crates table, translations, packs), ISSUE_TEMPLATE (bug,
-  idea), pull_request_template.md, docs/CODE_SIGNING.md (SignPath policy + privacy: the Languages tab is the only
+  idea), pull_request_template.md, docs/CODE_SIGNING.md (SignPath policy + privacy: Get pack on Home is the only
   network access). Keep them true when crates, network use or the log change.
 - Website: site/ is h0userus.github.io/keyboard-gobloon/ (styles.css + main.js copied from Joystick Gobloon's site -
   keep them in step; our additions in keyboard.css). website.yml pushes it to the Pages repo h0useRus/keyboard-gobloon
@@ -113,7 +115,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   users); alpha builds get GitHub's generated notes.
   SignPath signing on main when SIGNPATH_API_TOKEN is set. The installer and zip bundle en.lng + ru.lng from the GitHub
   release `packs`, which packs.yml rebuilds (all languages + packs.json, files replaced in place) when packs/, the pack
-  tools or kbg-pack-builder change; the panel's Languages tab downloads the other languages from it. CI (ci.yml): commit messages, fmt, cargo-machete,
+  tools or kbg-pack-builder change; the panel's Get pack buttons download the other languages from it. CI (ci.yml): commit messages, fmt, cargo-machete,
   clippy -D warnings, tests on work branches and PRs. Workflows: least `permissions` per job, third-party actions
   pinned to a commit SHA (`# vX.Y.Z` comment; GitHub's own `actions/*` by tag), user-typed values (branch names,
   inputs) through `env:`, never pasted into a script.

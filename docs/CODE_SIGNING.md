@@ -38,8 +38,8 @@ layout, and stores its settings and log in `%APPDATA%\KeyboardGobloon`. What you
 stored or sent: the log holds counts and events only. Links in the *About* tab open in the web browser
 only when you click them.
 
-Network access happens only in the panel's *Languages* tab: when you open it, it reads the
-list of language packs (`packs.json`) from this project's GitHub releases, and it downloads a pack from
-there when you press its download or update button.
+Network access happens only when you press *Get pack* on a keyboard layout in the panel: it then
+reads the list of language packs (`packs.json`) from this project's GitHub releases and downloads that
+language's pack from there (and an *Update* button downloads a newer version).
 
 No personal data, telemetry or usage statistics are collected or sent.
