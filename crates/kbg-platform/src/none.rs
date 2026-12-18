@@ -174,3 +174,27 @@ pub fn preview_lock_overlay() -> bool {
 
 #[doc(hidden)]
 pub fn sample_lock_overlay(_caps: bool, _on: bool, _corner: kbg_settings::Corner) {}
+
+pub fn installed_copy(_exe_dir: &std::path::Path) -> bool {
+    false
+}
+
+pub fn update_asset(installed: bool) -> &'static str {
+    if installed {
+        "-setup.exe"
+    } else {
+        "-portable.zip"
+    }
+}
+
+pub fn run_installer(_setup: &std::path::Path) -> Result<(), String> {
+    Err("updates need Windows".into())
+}
+
+pub fn wait_for_process(_pid: u32, _timeout: std::time::Duration) {}
+
+pub fn quit_app() -> Option<u32> {
+    None
+}
+
+pub fn mark_panel() {}

@@ -9,6 +9,7 @@ mod panel;
 mod selection;
 mod system;
 mod tray;
+mod update;
 
 use std::path::PathBuf;
 
@@ -30,6 +31,9 @@ pub use system::{
 pub use tray::{
     app_enabled, notify_app, notify_input, notify_panel_closed, notify_recording,
     preview_lock_overlay, run as run_tray, set_app_enabled, set_menu as set_tray_menu,
+};
+pub use update::{
+    installed_copy, mark_panel, quit_app, run_installer, update_asset, wait_for_process,
 };
 
 /// `%APPDATA%\KeyboardGobloon`.
