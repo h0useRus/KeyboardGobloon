@@ -112,6 +112,9 @@ pub struct Settings {
     /// UI language code; empty follows the system.
     pub language: String,
     pub theme: Theme,
+    /// The accent colour picked in the settings (`[r, g, b]`); none = the Gobloon green.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub accent: Option<[u8; 3]>,
     /// Retype words typed in the wrong layout as they end (needs the languages' packs).
     pub auto_switch: bool,
     pub hotkeys: Hotkeys,
@@ -122,6 +125,7 @@ impl Default for Settings {
         Self {
             language: String::new(),
             theme: Theme::default(),
+            accent: None,
             auto_switch: true,
             hotkeys: Hotkeys::default(),
         }
@@ -168,6 +172,9 @@ impl Settings {
         if let Some(Ok(v)) = field("theme").map(toml::Value::try_into) {
             settings.theme = v;
         }
+        if let Some(Ok(v)) = field("accent").map(toml::Value::try_into) {
+            settings.accent = Some(v);
+        }
         if let Some(Ok(v)) = field("auto_switch").map(toml::Value::try_into) {
             settings.auto_switch = v;
         }
@@ -206,6 +213,7 @@ mod tests {
         let mut s = Settings {
             language: "ru".into(),
             theme: Theme::Dark,
+            accent: Some([200, 100, 50]),
             auto_switch: false,
             ..Default::default()
         };
@@ -225,6 +233,8 @@ mod tests {
         );
         assert_eq!(s.theme, Theme::System);
         assert!(s.auto_switch);
+        assert_eq!(s.accent, None);
+        assert_eq!(Settings::parse("accent = [1, 2]\n").accent, None);
         assert!(
             !Settings::parse(
                 "theme = 1
