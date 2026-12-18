@@ -25,12 +25,18 @@ theme-light = Light
 theme-dark = Dark
 
 # Hotkeys tab
-hotkeys-intro = Click a key and press the new combination. Esc cancels, Backspace clears. A modifier pressed alone, such as Right Ctrl, works as a tap.
+hotkeys-intro = Click a key and press the new combination. Esc cancels, Backspace clears: an action without keys is off. A modifier pressed alone, such as Right Ctrl, works as a tap.
 action-switch-layout = Switch the layout
 action-convert-last = Fix the last word
 action-convert-selection = Fix the selected text
 action-change-case = Change the case of the selection
 action-paste-plain = Paste as plain text
+action-paste-markdown = Paste as Markdown
+action-paste-json = Paste as JSON
+action-paste-txt-file = Paste as a .txt file
+action-paste-html-file = Paste as an .html file
+action-paste-png-file = Paste as a .png file
+action-paste-image-text = Paste the text in a picture
 action-toggle-enabled = Turn Keyboard Gobloon on or off
 switch-system = Windows: { $keys }
 keys-none = Not set

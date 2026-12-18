@@ -7,7 +7,7 @@
 
 use eframe::egui::{self, RichText};
 use gob_i18n::I18n;
-use kbg_settings::{Action, Hotkey, Hotkeys, key_name};
+use kbg_settings::{Action, Hotkey, Hotkeys, PasteAs, key_name};
 
 /// VK_ESCAPE: pressed alone while recording, it cancels.
 const ESCAPE: u16 = 0x1B;
@@ -27,7 +27,13 @@ pub fn action_key(action: Action) -> &'static str {
         Action::ConvertSelection => "action-convert-selection",
         Action::ChangeCase => "action-change-case",
         Action::ToggleEnabled => "action-toggle-enabled",
-        Action::PastePlain => "action-paste-plain",
+        Action::Paste(PasteAs::Plain) => "action-paste-plain",
+        Action::Paste(PasteAs::Markdown) => "action-paste-markdown",
+        Action::Paste(PasteAs::Json) => "action-paste-json",
+        Action::Paste(PasteAs::TextFile) => "action-paste-txt-file",
+        Action::Paste(PasteAs::HtmlFile) => "action-paste-html-file",
+        Action::Paste(PasteAs::PngFile) => "action-paste-png-file",
+        Action::Paste(PasteAs::ImageText) => "action-paste-image-text",
     }
 }
 
