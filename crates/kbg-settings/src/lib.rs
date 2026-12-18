@@ -26,14 +26,17 @@ pub enum Action {
     ChangeCase,
     /// Pause or resume Keyboard Gobloon (the hotkey itself keeps working).
     ToggleEnabled,
+    /// Paste the clipboard as plain text: no font, colours or other formatting.
+    PastePlain,
 }
 
 impl Action {
-    pub const ALL: [Action; 5] = [
+    pub const ALL: [Action; 6] = [
         Action::SwitchLayout,
         Action::ConvertLast,
         Action::ConvertSelection,
         Action::ChangeCase,
+        Action::PastePlain,
         Action::ToggleEnabled,
     ];
 }
@@ -60,10 +63,14 @@ pub struct Hotkeys {
     pub change_case: Option<Hotkey>,
     #[serde(with = "hotkey::text")]
     pub toggle_enabled: Option<Hotkey>,
+    #[serde(with = "hotkey::text")]
+    pub paste_plain: Option<Hotkey>,
 }
 
 /// VK_PAUSE
 const PAUSE: u16 = 0x13;
+/// The V key.
+const V: u16 = 0x56;
 
 impl Default for Hotkeys {
     fn default() -> Self {
@@ -73,11 +80,22 @@ impl Default for Hotkeys {
             convert_selection: Some(Hotkey::key(PAUSE).shift()),
             change_case: Some(Hotkey::key(PAUSE).alt()),
             toggle_enabled: None,
+            paste_plain: Some(Hotkey::key(V).ctrl().alt()),
         }
     }
 }
 
 impl Hotkeys {
+    /// No hotkeys at all (while the settings record one).
+    pub const NONE: Hotkeys = Hotkeys {
+        switch_layout: None,
+        convert_last: None,
+        convert_selection: None,
+        change_case: None,
+        toggle_enabled: None,
+        paste_plain: None,
+    };
+
     pub fn get(&self, action: Action) -> Option<Hotkey> {
         match action {
             Action::SwitchLayout => self.switch_layout,
@@ -85,6 +103,7 @@ impl Hotkeys {
             Action::ConvertSelection => self.convert_selection,
             Action::ChangeCase => self.change_case,
             Action::ToggleEnabled => self.toggle_enabled,
+            Action::PastePlain => self.paste_plain,
         }
     }
 
@@ -95,6 +114,7 @@ impl Hotkeys {
             Action::ConvertSelection => &mut self.convert_selection,
             Action::ChangeCase => &mut self.change_case,
             Action::ToggleEnabled => &mut self.toggle_enabled,
+            Action::PastePlain => &mut self.paste_plain,
         } = hotkey;
     }
 
