@@ -35,6 +35,10 @@ stores what you type.
   (lower, UPPER, Title).
 - **Paste as plain text:** Ctrl+Alt+V pastes only the text, without the font and colours it was copied
   with (no dark background from a dark app); Ctrl+V still pastes everything.
+- **More ways to paste**, each off until you give it keys on the Hotkeys tab: as Markdown (from a web
+  page or a document), as JSON (from JSON, XML or a table), as a .txt, .html or .png file (into
+  Explorer, a chat or an e-mail), and the text in a copied picture (Windows' own text recognition).
+  All of it on your computer: nothing is sent anywhere.
 - **Every hotkey is yours:** all actions, including switching the layout (Windows' own keys by
   default, or any combination or a tap of Right Ctrl), are bound in the panel's settings → Hotkeys.
 - **The language in the tray** as two letters, like the Windows switcher.

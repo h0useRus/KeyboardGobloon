@@ -68,7 +68,7 @@ normal window with a made-up app state and saves nothing, no app needed.
 | `keyboard-gobloon` | The tray app (`KeyboardGobloon.exe`): runs the typing engine, loads the language packs |
 | `keyboard-gobloon-settings` | The panel next to the tray icon (`KeyboardGobloonSettings.exe`, egui), open only while you use it |
 | `kbg-core` | Plain logic with tests: the typing engine and the layout detector, no Windows calls |
-| `kbg-platform` | Every Windows call: keyboard hook, typing, layouts, tray, selection |
+| `kbg-platform` | Every Windows call: keyboard hook, typing, layouts, tray, selection, clipboard, text recognition |
 | `kbg-settings` | The settings file and hotkeys |
 | `kbg-pack-builder` | Builds language packs from word lists (a tool, not shipped) |
 

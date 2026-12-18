@@ -58,7 +58,10 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   selection actions go through selection.rs (Ctrl+C, type the result, restore the clipboard text);
   paste as plain text (default Ctrl+Alt+V, Office's Paste Special key) = selection.rs `paste_plain`: saves every
   memory format (not GDI handles or OLE's DataObject/Ole Private Data, at most 32 MB), leaves only the text, Ctrl+V,
-  and 700 ms later on a short thread puts all formats back unless something new was copied;
+  and 700 ms later on a short thread puts all formats back unless something new was copied. The other paste actions
+  (`PasteAs`: Markdown, JSON, .txt/.html/.png file, text in a picture; no default keys, so off until bound) start
+  `KeyboardGobloonSettings.exe --paste <id>`, which converts the clipboard and pastes the same way (kbg-platform
+  `paste`: text or files as CF_HDROP; ocr.rs = Windows.Media.Ocr in the profile's languages);
   logfile.rs; build.rs embeds version + Windows resources
 - crates/keyboard-gobloon-settings  the panel -> KeyboardGobloonSettings.exe, Monitor Gobloon's panel design (eframe
   glow: wgpu took ~400 MB; egui + gob-ui): frameless 400 x 650 px flyout above the tray icon (one height for every view so
@@ -78,7 +81,8 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   never touched): the panel does it so the app has no HTTP client; on start the app runs `KeyboardGobloonSettings.exe
   --update` (setting `check_updates`, release builds) which checks and installs without a window. Installing asks the
   app to exit; the installer (Check: IsUpdate) or the new portable app (`--wait-pid`) starts it again; .old files are
-  removed when the panel next starts. Saves on every change and posts
+  removed when the panel next starts. paste.rs = `--paste <id>` without a window: HTML Format -> Markdown (htmd),
+  JSON / XML (quick-xml) / CSV-TSV tables -> JSON, files in %TEMP%\KeyboardGobloon-paste, DIB/PNG -> png, OCR. Saves on every change and posts
   `KeyboardGobloon.reload` to the app's hidden window (class `KeyboardGobloon.tray`). `KEYBOARD_GOBLOON_DEMO=1` = a
   normal window with a made-up app state, nothing saved; debug builds open the view in `KEYBOARD_GOBLOON_VIEW` =
   home | hotkeys | general | about (screenshots: PrintWindow, never clicks)
