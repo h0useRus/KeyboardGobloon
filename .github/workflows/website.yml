@@ -9,12 +9,18 @@ name: Website
 on:
   push:
     branches: [main]
-    paths: ["site/**", ".github/workflows/website.yml", ".github/scripts/publish-site.sh"]
+    paths:
+      - "site/**"
+      - ".github/workflows/website.yml"
+      - ".github/scripts/publish-site.sh"
   workflow_dispatch:
 
 concurrency:
   group: website
   cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   publish:

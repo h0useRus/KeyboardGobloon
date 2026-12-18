@@ -1,6 +1,7 @@
 # main: release v<version>, dev: pre-release v<version>-alpha.<run number>. The version comes
 # from the Conventional Commits since the last release (.github/scripts/next-version.sh).
-# Both build the app, the Windows installer and the portable zip after the same checks as CI.
+# Both build the app and the settings window, the Windows installer and the portable zip, after the
+# same checks as CI; `publish` then makes the GitHub release and announces it on Discord.
 name: Release
 
 on:
@@ -11,8 +12,9 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
+# The build only reads; the publish job alone may write (the release and its tag).
 permissions:
-  contents: write
+  contents: read
 
 env:
   # Like ci.yml: no debug info in the checks' builds (less to compile and cache).
@@ -23,12 +25,16 @@ jobs:
   # Windows: the app, the installer and the portable zip.
   windows:
     runs-on: windows-latest
+    permissions:
+      contents: read
+      # SignPath fetches the build artifact to sign through the GitHub API.
+      actions: read
     outputs:
       version: ${{ steps.version.outputs.version }}
       prerelease: ${{ steps.version.outputs.prerelease }}
     env:
-      # Code signing through SignPath: final releases only, and only when the secret is set;
-      # alpha builds and forks stay unsigned.
+      # Code signing through SignPath (docs/CODE_SIGNING.md): final releases only, and only
+      # when the secret is set; alpha builds and forks stay unsigned.
       SIGN: ${{ github.ref_name == 'main' && secrets.SIGNPATH_API_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v7
@@ -37,7 +43,10 @@ jobs:
       # Installs the Rust version pinned in rust-toolchain.toml.
       - name: Rust toolchain
         run: rustup toolchain install && rustup show
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # The shared UI crates follow gobloon-common-ui main, never a pinned commit.
+      - name: Latest shared UI
+        run: cargo update -p gob-ui -p gob-i18n
 
       - name: Version
         id: version
@@ -96,7 +105,7 @@ jobs:
 
       - name: Sign the app
         if: env.SIGN == 'true'
-        uses: signpath/github-action-submit-signing-request@v2
+        uses: signpath/github-action-submit-signing-request@c92b958760219087e01f8d67a1669ed57afe2627 # v2
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
@@ -134,7 +143,7 @@ jobs:
 
       - name: Sign the installer
         if: env.SIGN == 'true'
-        uses: signpath/github-action-submit-signing-request@v2
+        uses: signpath/github-action-submit-signing-request@c92b958760219087e01f8d67a1669ed57afe2627 # v2
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
@@ -150,15 +159,20 @@ jobs:
         shell: pwsh
         run: Copy-Item target\signed-setup\*.exe target\installer\ -Force
 
+      # Portable: a settings.gob next to the exe makes its folder the data folder (kbg-settings
+      # data_dir), so the zip ships an empty one: that file marks the copy as portable.
       - name: Portable zip
         shell: pwsh
         run: |
           $dir = "target\portable\KeyboardGobloon"
+          # The cached target folder may hold the last run's copy: start from an empty one.
+          if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
           New-Item -ItemType Directory -Force "$dir\lang", "$dir\packs" | Out-Null
           Copy-Item target\release\KeyboardGobloon.exe, target\release\KeyboardGobloonSettings.exe $dir
           Copy-Item lang\*.ftl "$dir\lang"
           Copy-Item target\release\packs\*.lng "$dir\packs"
           Copy-Item LICENSE $dir
+          Set-Content "$dir\settings.gob" "# Keyboard Gobloon settings (portable copy: kept next to the program)." -Encoding utf8NoBOM
           Compress-Archive -Path $dir -DestinationPath "target\installer\KeyboardGobloon-${{ steps.version.outputs.version }}-portable.zip" -Force
 
       # Both files from one folder: an artifact keeps paths below the files' common folder, and the
@@ -175,6 +189,10 @@ jobs:
   publish:
     needs: [windows]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      # The release request's text becomes the release notes.
+      pull-requests: read
     env:
       VERSION: ${{ needs.windows.outputs.version }}
     steps:
@@ -185,14 +203,35 @@ jobs:
           name: windows
           path: target/release-files
 
+      # A final release's notes are the text of its release request (the pull request into
+      # main), written for users; alpha builds, or a request without text, get GitHub's list
+      # of merged pull requests.
+      - name: Release notes
+        id: notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          body=""
+          if [ "${{ needs.windows.outputs.prerelease }}" != "true" ]; then
+            body=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/pulls" \
+              --jq '[.[] | select(.base.ref == "main")][0].body // ""')
+          fi
+          if [ -n "$(tr -d '[:space:]' <<< "$body")" ]; then
+            printf '%s\n' "$body" > release-notes.md
+            echo "file=release-notes.md" >> "$GITHUB_OUTPUT"
+          else
+            echo "No release request text: GitHub's generated notes."
+          fi
+
       - name: Publish
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
           tag_name: v${{ env.VERSION }}
           name: Keyboard Gobloon ${{ env.VERSION }}
           target_commitish: ${{ github.sha }}
           prerelease: ${{ needs.windows.outputs.prerelease }}
-          generate_release_notes: true
+          body_path: ${{ steps.notes.outputs.file }}
+          generate_release_notes: ${{ steps.notes.outputs.file == '' }}
           # A missing file fails the release instead of publishing it without that file.
           fail_on_unmatched_files: true
           files: |
