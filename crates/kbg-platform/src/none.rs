@@ -7,7 +7,7 @@ use std::sync::mpsc::SyncSender;
 use kbg_core::{Input, LayoutId, Layouts, Stroke};
 use kbg_settings::Hotkeys;
 
-use crate::{TrayEvent, TrayMenu};
+use crate::{ScreenRect, TrayEvent, TrayMenu, Usage};
 
 pub struct InputHook;
 
@@ -115,3 +115,53 @@ pub fn focus_window(_title: &str) -> bool {
 }
 
 pub fn allow_foreground() {}
+
+pub fn language_name(_layout: LayoutId) -> String {
+    String::new()
+}
+
+pub fn app_enabled() -> Option<bool> {
+    None
+}
+
+pub fn set_app_enabled(_on: bool) -> Option<bool> {
+    None
+}
+
+pub fn notify_panel_closed() -> bool {
+    false
+}
+
+pub fn animations() -> bool {
+    true
+}
+
+pub fn cloak(_window: isize, _on: bool) {}
+
+pub fn cursor() -> (i32, i32) {
+    (0, 0)
+}
+
+pub fn work_area_at(_x: i32, _y: i32) -> (ScreenRect, f32) {
+    (
+        ScreenRect {
+            x: 0,
+            y: 0,
+            w: 1280,
+            h: 720,
+        },
+        1.0,
+    )
+}
+
+pub fn close_window(_title: &str) -> bool {
+    false
+}
+
+pub fn own_usage() -> Usage {
+    Usage::default()
+}
+
+pub fn app_usage() -> Option<Usage> {
+    None
+}

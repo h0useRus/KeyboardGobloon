@@ -4,6 +4,10 @@
 //! while nothing happens: the hooks post [`WM_CHECK`] after every key release and click, the
 //! system tells us when another window comes to the front, and a short one-shot timer then
 //! reads the layout (the window applies a switch a moment after the keys).
+//!
+//! A left click opens the settings panel (or closes it), a right click the menu. The panel
+//! talks to this window with registered messages: settings saved, a hotkey being recorded,
+//! on/off, and that it closed.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -12,6 +16,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use kbg_core::Layouts;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::SystemInformation::GetTickCount64;
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
@@ -25,10 +30,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
     DestroyWindow, DispatchMessageW, EVENT_SYSTEM_FOREGROUND, FindWindowW, GetCursorPos,
     GetMessageW, GetSystemMetrics, HICON, KillTimer, MF_CHECKED, MF_SEPARATOR, MF_STRING,
     MF_UNCHECKED, MSG, PostMessageW, PostQuitMessage, RegisterClassW, RegisterWindowMessageW,
-    SM_CXSMICON, SetForegroundWindow, SetTimer, TPM_BOTTOMALIGN, TPM_RIGHTBUTTON, TrackPopupMenu,
-    TranslateMessage, WINDOW_EX_STYLE, WINEVENT_OUTOFCONTEXT, WM_APP, WM_COMMAND, WM_DESTROY,
-    WM_DISPLAYCHANGE, WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WM_SETTINGCHANGE, WM_TIMER, WNDCLASSW,
-    WS_OVERLAPPED,
+    SM_CXSMICON, SMTO_ABORTIFHUNG, SendMessageTimeoutW, SetForegroundWindow, SetTimer,
+    TPM_BOTTOMALIGN, TPM_RIGHTBUTTON, TrackPopupMenu, TranslateMessage, WINDOW_EX_STYLE,
+    WINEVENT_OUTOFCONTEXT, WM_APP, WM_COMMAND, WM_DESTROY, WM_DISPLAYCHANGE, WM_LBUTTONUP, WM_NULL,
+    WM_RBUTTONUP, WM_SETTINGCHANGE, WM_TIMER, WNDCLASSW, WS_OVERLAPPED,
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
@@ -56,6 +61,13 @@ const CLASS: PCWSTR = if cfg!(debug_assertions) {
 const RELOAD: PCWSTR = w!("KeyboardGobloon.reload");
 /// Posted by the settings window while it records a hotkey (wparam 1) and after (0).
 const RECORDING: PCWSTR = w!("KeyboardGobloon.recording");
+/// Sent by the panel: wparam 0 asks, 1 turns the app off, 2 on; the answer is 1 + on.
+const ENABLED: PCWSTR = w!("KeyboardGobloon.enabled");
+/// Posted by the panel as it closes on losing the focus.
+const PANEL_CLOSED: PCWSTR = w!("KeyboardGobloon.panel-closed");
+/// A click on the icon this soon after the panel closed is the click that closed it: the
+/// panel stays closed instead of opening again.
+const REOPEN_AFTER_MS: u64 = 400;
 
 /// What the icon shows now: letters, on/off and pixel size.
 #[derive(PartialEq)]
@@ -75,6 +87,10 @@ struct Tray {
     taskbar_created: u32,
     reload: u32,
     recording: u32,
+    enabled: u32,
+    panel_closed: u32,
+    /// When the panel last said it closed (GetTickCount64).
+    panel_closed_at: u64,
 }
 
 thread_local! {
@@ -93,10 +109,16 @@ pub fn notify_input() {
     }
 }
 
+/// The running app's hidden window.
+pub(super) fn app_window() -> Option<HWND> {
+    // SAFETY: a lookup by class name.
+    unsafe { FindWindowW(CLASS, None).ok() }
+}
+
 fn post_to_app(message: PCWSTR, wparam: usize) -> bool {
-    // SAFETY: finding a window by class and posting it a registered message.
+    // SAFETY: posting a registered message to the app's window.
     unsafe {
-        let Ok(window) = FindWindowW(CLASS, None) else {
+        let Some(window) = app_window() else {
             return false;
         };
         PostMessageW(
@@ -119,6 +141,40 @@ pub fn notify_app() -> bool {
 /// reach the recorder.
 pub fn notify_recording(on: bool) -> bool {
     post_to_app(RECORDING, usize::from(on))
+}
+
+fn ask_enabled(wparam: usize) -> Option<bool> {
+    let window = app_window()?;
+    let mut result = 0usize;
+    // SAFETY: a registered message with plain numbers, answered within the timeout.
+    let sent = unsafe {
+        SendMessageTimeoutW(
+            window,
+            RegisterWindowMessageW(ENABLED),
+            WPARAM(wparam),
+            LPARAM(0),
+            SMTO_ABORTIFHUNG,
+            500,
+            Some(&mut result),
+        )
+    };
+    (sent.0 != 0 && result > 0).then_some(result == 2)
+}
+
+/// From the panel: whether the running app is on; `None` when it does not run.
+pub fn app_enabled() -> Option<bool> {
+    ask_enabled(0)
+}
+
+/// From the panel: turns the running app on or off; its state after, `None` when it does not
+/// run.
+pub fn set_app_enabled(on: bool) -> Option<bool> {
+    ask_enabled(if on { 2 } else { 1 })
+}
+
+/// From the panel, as it closes on losing the focus (see [`REOPEN_AFTER_MS`]).
+pub fn notify_panel_closed() -> bool {
+    post_to_app(PANEL_CLOSED, 0)
 }
 
 /// New texts for the menu and tooltip (after a language change); call it on the tray thread,
@@ -262,7 +318,18 @@ unsafe extern "system" fn window_proc(
     lparam: LPARAM,
 ) -> LRESULT {
     match msg {
-        WM_TRAY if matches!(lparam.0 as u32, WM_RBUTTONUP | WM_LBUTTONUP) => show_menu(window),
+        WM_TRAY if lparam.0 as u32 == WM_RBUTTONUP => show_menu(window),
+        WM_TRAY if lparam.0 as u32 == WM_LBUTTONUP => {
+            let closed_at = TRAY.with_borrow(|t| t.as_ref().map_or(0, |t| t.panel_closed_at));
+            // SAFETY: no arguments.
+            let now = unsafe { GetTickCount64() };
+            if now.saturating_sub(closed_at) > REOPEN_AFTER_MS {
+                let mut at = POINT::default();
+                // SAFETY: writes one POINT.
+                let _ = unsafe { GetCursorPos(&mut at) };
+                send_event(TrayEvent::OpenPanel { x: at.x, y: at.y });
+            }
+        }
         WM_CHECK => {
             // SAFETY: a one-shot timer on our own window; setting it again restarts it.
             let _ = unsafe { SetTimer(Some(window), TIMER_LAYOUT, LAYOUT_DELAY_MS, None) };
@@ -304,10 +371,18 @@ unsafe extern "system" fn window_proc(
             unsafe { PostQuitMessage(0) };
         }
         _ => {
-            let (taskbar_created, reload, recording) = TRAY.with_borrow(|t| {
-                t.as_ref()
-                    .map_or((0, 0, 0), |t| (t.taskbar_created, t.reload, t.recording))
-            });
+            let (taskbar_created, reload, recording, enabled, panel_closed) =
+                TRAY.with_borrow(|t| {
+                    t.as_ref().map_or((0, 0, 0, 0, 0), |t| {
+                        (
+                            t.taskbar_created,
+                            t.reload,
+                            t.recording,
+                            t.enabled,
+                            t.panel_closed,
+                        )
+                    })
+                });
             if msg != 0 && msg == taskbar_created {
                 TRAY.with_borrow_mut(|t| {
                     if let Some(t) = t {
@@ -321,6 +396,20 @@ unsafe extern "system" fn window_proc(
                 refresh(window);
             } else if msg != 0 && msg == recording {
                 send_event(TrayEvent::Recording(wparam.0 != 0));
+            } else if msg != 0 && msg == enabled {
+                if wparam.0 != 0 {
+                    hook::set_enabled(wparam.0 == 2);
+                    refresh(window);
+                }
+                return LRESULT(1 + isize::from(hook::enabled()));
+            } else if msg != 0 && msg == panel_closed {
+                // SAFETY: no arguments.
+                let now = unsafe { GetTickCount64() };
+                TRAY.with_borrow_mut(|t| {
+                    if let Some(t) = t {
+                        t.panel_closed_at = now;
+                    }
+                });
             } else {
                 // SAFETY: default handling of every other message.
                 return unsafe { DefWindowProcW(window, msg, wparam, lparam) };
@@ -359,6 +448,9 @@ pub fn run(menu: TrayMenu, on_event: Rc<dyn Fn(TrayEvent)>) {
             taskbar_created: RegisterWindowMessageW(w!("TaskbarCreated")),
             reload: RegisterWindowMessageW(RELOAD),
             recording: RegisterWindowMessageW(RECORDING),
+            enabled: RegisterWindowMessageW(ENABLED),
+            panel_closed: RegisterWindowMessageW(PANEL_CLOSED),
+            panel_closed_at: 0,
         }));
         // Never shown: it only receives the tray icon's messages.
         let Ok(window) = CreateWindowExW(
