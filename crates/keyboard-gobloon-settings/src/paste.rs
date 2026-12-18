@@ -19,9 +19,8 @@ pub fn run(how: &str) {
     let Some(how) = PasteAs::from_id(how) else {
         return;
     };
-    if let Some(content) = convert(how) {
-        kbg_platform::paste(content, true);
-    }
+    // Converted once an earlier paste has put the clipboard back.
+    kbg_platform::paste(move || convert(how), true);
 }
 
 fn convert(how: PasteAs) -> Option<Pasted> {
@@ -310,10 +309,15 @@ fn from_dib(dib: &[u8]) -> Option<Image> {
     } else {
         0
     };
-    let start = header + masks + colors * 4;
+    let start = header
+        .checked_add(masks)?
+        .checked_add(colors.checked_mul(4)?)?;
     let (w, h) = (width as usize, height.unsigned_abs() as usize);
-    let stride = (w * usize::from(bits) / 8).div_ceil(4) * 4;
-    let pixels = dib.get(start..start + stride * h)?;
+    let stride = w
+        .checked_mul(usize::from(bits))?
+        .div_ceil(32)
+        .checked_mul(4)?;
+    let pixels = dib.get(start..start.checked_add(stride.checked_mul(h)?)?)?;
     let mut rgba = Vec::with_capacity(w * h * 4);
     for y in 0..h {
         // Bottom-up unless the height is negative.
