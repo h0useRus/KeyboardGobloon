@@ -1,4 +1,4 @@
-use kbg_settings::Action;
+use kbg_settings::{Action, PasteAs};
 
 use crate::detect::Detector;
 use crate::keys::{LayoutId, Stroke};
@@ -33,8 +33,8 @@ pub enum Command {
     ConvertSelection,
     /// Give the selected text the next case ([`crate::cycle_case`]).
     ChangeCase,
-    /// Paste the clipboard's text without its formatting.
-    PastePlain,
+    /// Paste the clipboard as something else ([`PasteAs`]).
+    Paste(PasteAs),
 }
 
 /// The keyboard layouts, as the platform sees them.
@@ -126,7 +126,7 @@ impl Engine {
                 .collect(),
             Action::ConvertSelection => vec![Command::ConvertSelection],
             Action::ChangeCase => vec![Command::ChangeCase],
-            Action::PastePlain => vec![Command::PastePlain],
+            Action::Paste(how) => vec![Command::Paste(how)],
             Action::ConvertLast | Action::ToggleEnabled => Vec::new(),
         }
     }
