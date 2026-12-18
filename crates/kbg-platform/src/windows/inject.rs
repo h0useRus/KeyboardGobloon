@@ -115,7 +115,7 @@ pub fn release_modifiers() {
     send(&inputs);
 }
 
-/// Ctrl+C in the focused window.
+/// Ctrl+V in the focused window.
 pub fn paste() {
     let mut inputs = Vec::with_capacity(4);
     inputs.push(event(VK_LCONTROL, 0, KEYBD_EVENT_FLAGS(0)));
@@ -124,6 +124,7 @@ pub fn paste() {
     send(&inputs);
 }
 
+/// Ctrl+C in the focused window.
 pub fn copy() {
     let mut inputs = Vec::with_capacity(4);
     inputs.push(event(VK_LCONTROL, 0, KEYBD_EVENT_FLAGS(0)));

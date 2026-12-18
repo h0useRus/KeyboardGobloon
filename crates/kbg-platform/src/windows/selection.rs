@@ -4,7 +4,7 @@
 
 use std::time::{Duration, Instant};
 
-use windows::Win32::Foundation::{HANDLE, HGLOBAL};
+use windows::Win32::Foundation::{CloseHandle, HANDLE, HGLOBAL, WAIT_ABANDONED, WAIT_OBJECT_0};
 use windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, EnumClipboardFormats, GetClipboardData,
     GetClipboardFormatNameW, GetClipboardSequenceNumber, IsClipboardFormatAvailable, OpenClipboard,
@@ -14,6 +14,7 @@ use windows::Win32::System::Memory::{
     GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock,
 };
 use windows::Win32::System::Ole::CF_UNICODETEXT;
+use windows::Win32::System::Threading::{CreateMutexW, ReleaseMutex, WaitForSingleObject};
 
 use std::os::windows::ffi::OsStrExt;
 
@@ -148,9 +149,7 @@ fn ole_format(format: u32) -> bool {
 /// Pastes the clipboard's text without its formatting ([`paste`] with its own text). Nothing
 /// happens when the clipboard holds no text.
 pub fn paste_plain() {
-    if let Some(text) = clipboard_text() {
-        paste(Pasted::Text(text), false);
-    }
+    paste(|| clipboard_text().map(Pasted::Text), false);
 }
 
 /// The clipboard's text.
@@ -187,11 +186,28 @@ fn registered(name: PCWSTR) -> Option<u32> {
     (format != 0).then_some(format)
 }
 
-/// Pastes `content` into the window in front: the clipboard holds only it for one Ctrl+V, then
-/// gets everything back, so the next Ctrl+V pastes as before (unless something new was copied
-/// meanwhile). `wait`: return once the clipboard is back (a process about to exit); else it comes
-/// back from a short thread, not to hold up typing.
-pub fn paste(content: Pasted, wait: bool) {
+/// Pastes what `content` makes into the window in front: the clipboard holds only it for one
+/// Ctrl+V, then gets everything back, so the next Ctrl+V pastes as before (unless something new
+/// was copied meanwhile). `content` runs once the previous paste (of this or another process) has
+/// put the clipboard back, so a quick second paste never keeps the first one's content for good.
+/// `wait`: return once the clipboard is back (a process about to exit); else all of it happens on
+/// a short thread, not to hold up typing.
+pub fn paste(content: impl FnOnce() -> Option<Pasted> + Send + 'static, wait: bool) {
+    if wait {
+        paste_now(content);
+        return;
+    }
+    let spawned = std::thread::Builder::new()
+        .name("kbg-paste".into())
+        .spawn(move || paste_now(content));
+    if let Err(e) = spawned {
+        log::warn!("paste thread not started: {e}");
+    }
+}
+
+fn paste_now(content: impl FnOnce() -> Option<Pasted>) {
+    let _lock = PasteLock::take();
+    let Some(content) = content() else { return };
     inject::release_modifiers();
     let saved = {
         let Some(clipboard) = Clipboard::open() else {
@@ -211,25 +227,44 @@ pub fn paste(content: Pasted, wait: bool) {
     let ours = unsafe { GetClipboardSequenceNumber() };
     inject::paste();
     let Some(saved) = saved else { return };
-    let restore = move || {
-        std::thread::sleep(PASTE_WAIT);
-        // SAFETY: as above.
-        if unsafe { GetClipboardSequenceNumber() } != ours {
-            return;
-        }
-        if let Some(clipboard) = Clipboard::open() {
-            clipboard.restore(&saved);
-        }
-    };
-    if wait {
-        restore();
+    std::thread::sleep(PASTE_WAIT);
+    // SAFETY: as above.
+    if unsafe { GetClipboardSequenceNumber() } != ours {
         return;
     }
-    if let Err(e) = std::thread::Builder::new()
-        .name("kbg-paste".into())
-        .spawn(restore)
-    {
-        log::warn!("clipboard not restored: {e}");
+    if let Some(clipboard) = Clipboard::open() {
+        clipboard.restore(&saved);
+    }
+}
+
+/// One paste at a time across the app and the panel's `--paste` processes: held from reading the
+/// clipboard until it is back.
+struct PasteLock(HANDLE);
+
+impl PasteLock {
+    fn take() -> Option<Self> {
+        // SAFETY: plain kernel object calls; the handle is closed on drop.
+        unsafe {
+            let mutex = CreateMutexW(None, false, w!("Local\\KeyboardGobloon.paste")).ok()?;
+            // A paste that hangs longer than this is not waited for.
+            let wait = WaitForSingleObject(mutex, 5000);
+            if wait == WAIT_OBJECT_0 || wait == WAIT_ABANDONED {
+                Some(Self(mutex))
+            } else {
+                let _ = CloseHandle(mutex);
+                None
+            }
+        }
+    }
+}
+
+impl Drop for PasteLock {
+    fn drop(&mut self) {
+        // SAFETY: owned by this thread since `take`.
+        unsafe {
+            let _ = ReleaseMutex(self.0);
+            let _ = CloseHandle(self.0);
+        }
     }
 }
 

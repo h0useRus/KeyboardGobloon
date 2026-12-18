@@ -63,7 +63,7 @@ pub fn transform_selection(_change: impl FnOnce(&str) -> Option<String>) {}
 
 pub fn paste_plain() {}
 
-pub fn paste(_content: crate::Pasted, _wait: bool) {}
+pub fn paste(_content: impl FnOnce() -> Option<crate::Pasted> + Send + 'static, _wait: bool) {}
 
 pub fn clipboard_text() -> Option<String> {
     None
