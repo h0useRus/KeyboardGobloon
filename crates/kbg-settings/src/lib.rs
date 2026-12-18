@@ -24,6 +24,8 @@ pub enum Action {
     ConvertSelection,
     /// Cycle the selected text through lower, UPPER and Title case.
     ChangeCase,
+    /// Fix the typo in the last word, or put back the word a fix changed.
+    FixTypo,
     /// Pause or resume Keyboard Gobloon (the hotkey itself keeps working).
     ToggleEnabled,
     /// Paste the clipboard as something else: plain text, Markdown, a file...
@@ -79,11 +81,12 @@ impl PasteAs {
 }
 
 impl Action {
-    pub const ALL: [Action; 12] = [
+    pub const ALL: [Action; 13] = [
         Action::SwitchLayout,
         Action::ConvertLast,
         Action::ConvertSelection,
         Action::ChangeCase,
+        Action::FixTypo,
         Action::Paste(PasteAs::Plain),
         Action::Paste(PasteAs::Markdown),
         Action::Paste(PasteAs::Json),
@@ -117,6 +120,9 @@ pub struct Hotkeys {
     pub change_case: Option<Hotkey>,
     #[serde(with = "hotkey::text")]
     pub toggle_enabled: Option<Hotkey>,
+    /// No keys until the user gives it some: typos are fixed as words end.
+    #[serde(with = "hotkey::text")]
+    pub fix_typo: Option<Hotkey>,
     #[serde(with = "hotkey::text")]
     pub paste_plain: Option<Hotkey>,
     // The other ways to paste have no keys until the user gives them some.
@@ -161,6 +167,7 @@ impl Hotkeys {
         convert_selection: None,
         change_case: None,
         toggle_enabled: None,
+        fix_typo: None,
         paste_plain: None,
         paste_markdown: None,
         paste_json: None,
@@ -177,6 +184,7 @@ impl Hotkeys {
             Action::ConvertSelection => self.convert_selection,
             Action::ChangeCase => self.change_case,
             Action::ToggleEnabled => self.toggle_enabled,
+            Action::FixTypo => self.fix_typo,
             Action::Paste(PasteAs::Plain) => self.paste_plain,
             Action::Paste(PasteAs::Markdown) => self.paste_markdown,
             Action::Paste(PasteAs::Json) => self.paste_json,
@@ -194,6 +202,7 @@ impl Hotkeys {
             Action::ConvertSelection => &mut self.convert_selection,
             Action::ChangeCase => &mut self.change_case,
             Action::ToggleEnabled => &mut self.toggle_enabled,
+            Action::FixTypo => &mut self.fix_typo,
             Action::Paste(PasteAs::Plain) => &mut self.paste_plain,
             Action::Paste(PasteAs::Markdown) => &mut self.paste_markdown,
             Action::Paste(PasteAs::Json) => &mut self.paste_json,
@@ -204,7 +213,6 @@ impl Hotkeys {
         } = hotkey;
     }
 
-    /// The other action already bound to `hotkey`, if any.
     /// A file from before an action existed gets that action's default keys: when another
     /// action holds them already, the new action stays without keys instead.
     fn drop_clashing_defaults(&mut self) {
@@ -216,6 +224,7 @@ impl Hotkeys {
         }
     }
 
+    /// The other action already bound to `hotkey`, if any.
     pub fn bound_elsewhere(&self, action: Action, hotkey: Hotkey) -> Option<Action> {
         Action::ALL
             .into_iter()
@@ -281,6 +290,8 @@ pub struct Settings {
     pub accent: Option<[u8; 3]>,
     /// Retype words typed in the wrong layout as they end (needs the languages' packs).
     pub auto_switch: bool,
+    /// Fix typos as words end (needs the language's pack).
+    pub fix_typos: bool,
     /// Show Caps Lock and Num Lock changes on the screen for a moment.
     pub lock_overlay: bool,
     pub lock_overlay_corner: Corner,
@@ -297,6 +308,7 @@ impl Default for Settings {
             theme: Theme::default(),
             accent: None,
             auto_switch: true,
+            fix_typos: true,
             lock_overlay: true,
             lock_overlay_corner: Corner::default(),
             check_updates: true,
@@ -357,6 +369,9 @@ impl Settings {
         }
         if let Some(Ok(v)) = field("auto_switch").map(toml::Value::try_into) {
             settings.auto_switch = v;
+        }
+        if let Some(Ok(v)) = field("fix_typos").map(toml::Value::try_into) {
+            settings.fix_typos = v;
         }
         if let Some(Ok(v)) = field("lock_overlay").map(toml::Value::try_into) {
             settings.lock_overlay = v;
