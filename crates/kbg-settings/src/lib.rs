@@ -106,6 +106,17 @@ impl Hotkeys {
     }
 }
 
+/// Which builds update the app.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum UpdateChannel {
+    /// Final releases only.
+    #[default]
+    Release,
+    /// Alpha builds and final releases, whichever is newest.
+    Alpha,
+}
+
 /// Where on the screen the Caps Lock / Num Lock overlay shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -156,6 +167,9 @@ pub struct Settings {
     /// Show Caps Lock and Num Lock changes on the screen for a moment.
     pub lock_overlay: bool,
     pub lock_overlay_corner: Corner,
+    /// Look for a new version on start and install it.
+    pub check_updates: bool,
+    pub update_channel: UpdateChannel,
     pub hotkeys: Hotkeys,
 }
 
@@ -168,6 +182,8 @@ impl Default for Settings {
             auto_switch: true,
             lock_overlay: true,
             lock_overlay_corner: Corner::default(),
+            check_updates: true,
+            update_channel: UpdateChannel::default(),
             hotkeys: Hotkeys::default(),
         }
     }
@@ -224,6 +240,12 @@ impl Settings {
         }
         if let Some(Ok(v)) = field("lock_overlay_corner").map(toml::Value::try_into) {
             settings.lock_overlay_corner = v;
+        }
+        if let Some(Ok(v)) = field("check_updates").map(toml::Value::try_into) {
+            settings.check_updates = v;
+        }
+        if let Some(Ok(v)) = field("update_channel").map(toml::Value::try_into) {
+            settings.update_channel = v;
         }
         if let Some(toml::Value::Table(hotkeys)) = field("hotkeys") {
             for (name, value) in hotkeys {
@@ -284,6 +306,14 @@ mod tests {
         assert!(s.auto_switch);
         assert_eq!(s.accent, None);
         assert!(s.lock_overlay);
+        let channel =
+            Settings::parse("theme = 1\nupdate_channel = \"alpha\"\ncheck_updates = false\n");
+        assert_eq!(channel.update_channel, UpdateChannel::Alpha);
+        assert!(!channel.check_updates);
+        assert_eq!(
+            Settings::parse("theme = 1\nupdate_channel = \"beta\"\n").update_channel,
+            UpdateChannel::Release
+        );
         let corner = Settings::parse("theme = 1\nlock_overlay_corner = \"top-left\"\n");
         assert_eq!(corner.lock_overlay_corner, Corner::TopLeft);
         assert_eq!(
