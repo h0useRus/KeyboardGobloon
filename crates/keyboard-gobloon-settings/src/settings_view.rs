@@ -1,5 +1,5 @@
-//! The settings behind the gear: the Hotkeys tab (hotkeys.rs), the Languages tab
-//! (languages.rs), the General tab and the About tab (about_view.rs).
+//! The settings behind the gear, as Monitor Gobloon's: the Hotkeys tab (hotkeys.rs), the General
+//! tab and the About tab (about_view.rs). Language packs are on the Home view's layout cards.
 
 use eframe::egui;
 use gob_ui::icon as glyph;
@@ -7,9 +7,8 @@ use kbg_settings::{Corner, Theme};
 
 use crate::{App, View};
 
-const TABS: [(View, &str, &str); 4] = [
+const TABS: [(View, &str, &str); 3] = [
     (View::Hotkeys, glyph::KEYBOARD, "tab-hotkeys"),
-    (View::Languages, glyph::TRANSLATE, "tab-languages"),
     (View::General, glyph::SLIDERS_HORIZONTAL, "tab-general"),
     (View::About, glyph::INFO, "tab-about"),
 ];
@@ -30,11 +29,6 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                         }
                     }
                 }
-                View::Languages => {
-                    if let Some(note) = app.languages.show(ui, &app.i18n) {
-                        app.set_note(note);
-                    }
-                }
                 View::About => crate::about_view::show(app, ui),
                 _ => general(app, ui),
             }
@@ -43,35 +37,11 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     app.fit = Some((out.inner_rect.height(), out.content_size.y));
 }
 
-/// The tabs in one row: with their names when they fit, else only the open one named.
 fn tabs(app: &mut App, ui: &mut egui::Ui) {
-    let font = egui::TextStyle::Button.resolve(ui.style());
-    let color = ui.visuals().text_color();
-    let padding = 2.0 * ui.spacing().button_padding.x + ui.spacing().item_spacing.x;
-    let full: f32 = TABS
-        .iter()
-        .map(|(_, g, key)| {
-            let text = format!("{g}  {}", app.i18n.tr(key));
-            ui.fonts_mut(|f| f.layout_no_wrap(text, font.clone(), color).size().x) + padding
-        })
-        .sum();
-    let named = full <= ui.available_width();
     ui.horizontal(|ui| {
         for (view, g, key) in TABS {
             let selected = app.view == view;
-            let caption = app.i18n.tr(key);
-            let clicked = if named || selected {
-                gob_ui::tab(ui, selected, g, &caption).clicked()
-            } else {
-                ui.add(
-                    egui::Button::new(g)
-                        .corner_radius(gob_ui::RADIUS)
-                        .min_size(egui::vec2(gob_ui::TOOLBAR_BUTTON, 0.0)),
-                )
-                .on_hover_text(caption)
-                .clicked()
-            };
-            if clicked && !selected {
+            if gob_ui::tab(ui, selected, g, &app.i18n.tr(key)).clicked() && !selected {
                 app.recorder.stop();
                 app.view = view;
             }

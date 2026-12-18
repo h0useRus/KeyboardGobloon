@@ -128,7 +128,6 @@ struct Place {
 pub enum View {
     Home,
     Hotkeys,
-    Languages,
     General,
     About,
 }
@@ -182,7 +181,7 @@ pub struct App {
 }
 
 /// The first view: `--settings` (the tray menu) opens the settings. Debug builds open the
-/// view named in `KEYBOARD_GOBLOON_VIEW` (home | hotkeys | languages | general | about), to check
+/// view named in `KEYBOARD_GOBLOON_VIEW` (home | hotkeys | general | about), to check
 /// a view by screenshot without clicking.
 fn start_view() -> View {
     if std::env::args().any(|a| a == "--settings") {
@@ -193,7 +192,6 @@ fn start_view() -> View {
         .flatten();
     match wanted.as_deref() {
         Some("hotkeys") => View::Hotkeys,
-        Some("languages") => View::Languages,
         Some("general") => View::General,
         Some("about") => View::About,
         _ => View::Home,
@@ -469,7 +467,7 @@ impl eframe::App for App {
             self.poll_app();
         }
         ctx.request_repaint_after(POLL);
-        if let Some(note) = self.languages.poll(&self.i18n) {
+        if let Some(note) = self.languages.poll(&self.i18n, &ctx) {
             self.set_note(note);
         }
         // A click elsewhere closes the panel, as the system's flyouts do.

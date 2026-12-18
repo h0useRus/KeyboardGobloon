@@ -1,5 +1,5 @@
 //! The Hotkeys tab, as Monitor Gobloon's: every action with its keys on a button; a click on it
-//! records new keys, the cross removes them.
+//! records new keys, Esc cancels, Backspace clears.
 //!
 //! Recording reads the keys held down from the system (egui knows no Pause key and no left and
 //! right modifiers), collects every key pressed until all are released, and makes a hotkey of
@@ -7,11 +7,12 @@
 
 use eframe::egui::{self, RichText};
 use gob_i18n::I18n;
-use gob_ui::icon;
 use kbg_settings::{Action, Hotkey, Hotkeys, key_name};
 
 /// VK_ESCAPE: pressed alone while recording, it cancels.
 const ESCAPE: u16 = 0x1B;
+/// VK_BACK: pressed alone while recording, it clears the hotkey.
+const BACKSPACE: u16 = 0x08;
 
 #[derive(Default)]
 pub struct Recorder {
@@ -29,14 +30,13 @@ pub fn action_key(action: Action) -> &'static str {
     }
 }
 
-/// Keys as a small framed label.
-pub fn chip(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>) {
-    egui::Frame::new()
-        .fill(ui.visuals().faint_bg_color)
-        .stroke(ui.visuals().widgets.noninteractive.bg_stroke)
-        .corner_radius(4)
-        .inner_margin(egui::Margin::symmetric(6, 2))
-        .show(ui, |ui| ui.label(text));
+/// An action's keys as text; the unbound layout switch shows the Windows hotkeys it follows.
+pub fn keys_text(hotkeys: &Hotkeys, action: Action) -> String {
+    match hotkeys.get(action) {
+        Some(hotkey) => hotkey.to_string(),
+        None if action == Action::SwitchLayout => kbg_platform::system_switch_keys().join(", "),
+        None => String::new(),
+    }
 }
 
 impl Recorder {
@@ -83,26 +83,10 @@ impl Recorder {
         }
         ui.add_space(gob_ui::SPACE_S);
         ui.label(RichText::new(i18n.tr("hotkeys-intro")).small().weak());
-        ui.add_space(gob_ui::SPACE_S);
-        if ui
-            .add(
-                egui::Button::new(format!(
-                    "{}  {}",
-                    icon::ARROW_COUNTER_CLOCKWISE,
-                    i18n.tr("keys-reset")
-                ))
-                .corner_radius(gob_ui::RADIUS),
-            )
-            .clicked()
-        {
-            self.stop();
-            *hotkeys = Hotkeys::default();
-            result = Some(None);
-        }
         result
     }
 
-    /// The keys button and the cross, right to left.
+    /// The keys button.
     fn row(
         &mut self,
         ui: &mut egui::Ui,
@@ -115,26 +99,25 @@ impl Recorder {
             _ => None,
         };
         let Some(keys) = recording else {
-            if hotkeys.get(action).is_some()
-                && gob_ui::icon_button(ui, true, icon::X, &i18n.tr("keys-clear")).clicked()
-            {
-                self.stop();
-                hotkeys.set(action, None);
-                return Some(None);
-            }
             let text = match hotkeys.get(action) {
                 Some(hotkey) => RichText::new(hotkey.to_string()),
                 // Unbound, the Windows hotkey switches and the app follows.
                 None if action == Action::SwitchLayout => {
-                    let keys = kbg_platform::system_switch_keys().join(", ");
-                    RichText::new(i18n.trf("switch-system", &[("keys", keys.into())])).weak()
+                    let keys = kbg_platform::system_switch_keys();
+                    let first = keys.first().cloned().unwrap_or_default();
+                    RichText::new(first).weak()
                 }
                 None => RichText::new(i18n.tr("keys-none")).weak(),
             };
-            if key_button(ui, text, false)
-                .on_hover_text(i18n.tr("keys-record"))
-                .clicked()
-            {
+            let mut tip = i18n.tr("keys-record");
+            if action == Action::SwitchLayout && hotkeys.get(action).is_none() {
+                let keys = keys_text(hotkeys, action);
+                tip = format!(
+                    "{}\n{tip}",
+                    i18n.trf("switch-system", &[("keys", keys.into())])
+                );
+            }
+            if key_button(ui, text, false).on_hover_text(tip).clicked() {
                 self.stop();
                 self.start(action);
             }
@@ -154,12 +137,16 @@ impl Recorder {
             let names: Vec<String> = keys.iter().map(|&k| key_name(k)).collect();
             RichText::new(names.join(" + ")).color(gob_ui::accent(ui))
         };
-        let cancel = gob_ui::icon_button(ui, true, icon::X, &i18n.tr("keys-cancel")).clicked()
-            | key_button(ui, text, true).clicked();
+        let cancel = key_button(ui, text, true).clicked();
         ui.ctx().request_repaint();
         if cancel || (held.is_empty() && keys.as_slice() == [ESCAPE]) {
             self.stop();
             return None;
+        }
+        if held.is_empty() && keys.as_slice() == [BACKSPACE] {
+            self.stop();
+            hotkeys.set(action, None);
+            return Some(None);
         }
         if !held.is_empty() || keys.is_empty() {
             return None;
