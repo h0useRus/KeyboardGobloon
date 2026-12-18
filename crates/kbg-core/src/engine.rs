@@ -70,7 +70,6 @@ struct Before {
 }
 
 /// The last word typed, as keys, and the spaces typed after it.
-#[derive(Default)]
 pub struct Engine {
     word: Vec<Stroke>,
     /// Characters of the word on screen (one per stroke until a conversion says otherwise).
@@ -83,8 +82,14 @@ pub struct Engine {
     shown_in: Option<LayoutId>,
     /// The layout the word was typed in, when the detector converted it: the hotkey undoes that.
     auto_from: Option<LayoutId>,
-    /// Converts words typed in the wrong layout as they end; `None` = auto-switching is off.
+    /// Judges words as they end (wrong layout, typos) with the language packs.
     detector: Option<Detector>,
+    /// Retype words typed in the wrong layout as they end.
+    auto_switch: bool,
+    /// Fix typos as words end.
+    fix_typos: bool,
+    /// The word as typed, when a typo fix changed it: the hotkey puts it back.
+    typo: Option<String>,
     /// The word ended too short for the detector to judge, in this layout: it waits in
     /// `before` when the next word starts.
     short_in: Option<LayoutId>,
@@ -97,16 +102,40 @@ pub struct Engine {
     prefix: Vec<Before>,
 }
 
+impl Default for Engine {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Engine {
     pub fn new() -> Self {
         Self {
             word: Vec::with_capacity(MAX_WORD),
-            ..Self::default()
+            shown: 0,
+            trailing: 0,
+            overflow: false,
+            shown_in: None,
+            auto_from: None,
+            detector: None,
+            auto_switch: true,
+            fix_typos: true,
+            typo: None,
+            short_in: None,
+            before: Vec::new(),
+            before_in: None,
+            prefix: Vec::new(),
         }
     }
 
     pub fn set_detector(&mut self, detector: Option<Detector>) {
         self.detector = detector;
+    }
+
+    /// What the detector does as words end: retype wrong-layout words, fix typos.
+    pub fn set_modes(&mut self, auto_switch: bool, fix_typos: bool) {
+        self.auto_switch = auto_switch;
+        self.fix_typos = fix_typos;
     }
 
     pub fn handle(&mut self, input: Input, layouts: &dyn Layouts) -> Vec<Command> {
@@ -134,6 +163,16 @@ impl Engine {
         if action == Action::ConvertLast {
             return self.convert(layouts);
         }
+        if action == Action::FixTypo {
+            return match self.typo.take() {
+                Some(typed) => self.put_back(typed),
+                None => self
+                    .shown_in
+                    .or_else(|| layouts.current())
+                    .map(|layout| self.fix_typo(layout, layouts))
+                    .unwrap_or_default(),
+            };
+        }
         let current = self.shown_in.or_else(|| layouts.current());
         // Every other action leaves the word behind.
         self.clear();
@@ -146,7 +185,7 @@ impl Engine {
             Action::ConvertSelection => vec![Command::ConvertSelection],
             Action::ChangeCase => vec![Command::ChangeCase],
             Action::Paste(how) => vec![Command::Paste(how)],
-            Action::ConvertLast | Action::ToggleEnabled => Vec::new(),
+            Action::ConvertLast | Action::FixTypo | Action::ToggleEnabled => Vec::new(),
         }
     }
 
@@ -198,6 +237,7 @@ impl Engine {
         self.shown_in = None;
         self.auto_from = None;
         self.short_in = None;
+        self.typo = None;
         self.prefix.clear();
     }
 
@@ -231,9 +271,16 @@ impl Engine {
         let (Some(detector), Some(current)) = (&self.detector, layouts.current()) else {
             return Vec::new();
         };
-        let Some(target) = detector.detect(&self.word, current, layouts) else {
-            if detector.short(&self.word, current, layouts) {
+        let target = self
+            .auto_switch
+            .then(|| detector.detect(&self.word, current, layouts))
+            .flatten();
+        let Some(target) = target else {
+            if self.auto_switch && detector.short(&self.word, current, layouts) {
                 self.short_in = Some(current);
+            }
+            if self.fix_typos {
+                return self.fix_typo(current, layouts);
             }
             return Vec::new();
         };
@@ -258,9 +305,47 @@ impl Engine {
         commands
     }
 
+    /// Fixes a typo in the word as shown in `layout`; it can be put back with the hotkey.
+    fn fix_typo(&mut self, layout: LayoutId, layouts: &dyn Layouts) -> Vec<Command> {
+        // Its characters must still match its keys.
+        if self.shown != self.word.len() || !self.prefix.is_empty() {
+            return Vec::new();
+        }
+        let Some(detector) = &self.detector else {
+            return Vec::new();
+        };
+        let (Some(typed), Some(fixed)) = (
+            layouts.render(layout, &self.word),
+            detector.typo(&self.word, layout, layouts),
+        ) else {
+            return Vec::new();
+        };
+        let erase = self.shown + self.trailing;
+        self.shown = fixed.chars().count();
+        self.typo = Some(typed);
+        vec![Command::Replace {
+            erase,
+            text: fixed + &" ".repeat(self.trailing),
+        }]
+    }
+
+    /// Undoes a typo fix: the word as it was typed.
+    fn put_back(&mut self, typed: String) -> Vec<Command> {
+        let erase = self.shown + self.trailing;
+        self.shown = typed.chars().count();
+        vec![Command::Replace {
+            erase,
+            text: typed + &" ".repeat(self.trailing),
+        }]
+    }
+
     fn convert(&mut self, layouts: &dyn Layouts) -> Vec<Command> {
         if self.word.is_empty() {
             return Vec::new();
+        }
+        // Right after a typo fix the hotkey puts the word back first.
+        if let Some(typed) = self.typo.take() {
+            return self.put_back(typed);
         }
         // Undoing an automatic switch goes back to where the word came from.
         let target = self.auto_from.take().or_else(|| {
@@ -619,5 +704,68 @@ mod detector_tests {
         typed(&mut e, &fake, "руддщ");
         e.handle(Input::Action(Action::ConvertLast), &fake);
         assert!(typed(&mut e, &fake, " ").is_empty());
+    }
+
+    #[test]
+    fn fixes_a_typo_at_its_space_and_the_hotkey_puts_it_back() {
+        let fake = Fake::new(EN);
+        let mut e = engine();
+        assert_eq!(
+            typed(&mut e, &fake, "hrllo "),
+            [Command::Replace {
+                erase: 6,
+                text: "hello ".into()
+            }]
+        );
+        assert_eq!(
+            e.handle(Input::Action(Action::ConvertLast), &fake),
+            [Command::Replace {
+                erase: 6,
+                text: "hrllo ".into()
+            }]
+        );
+        // Once more: now the layout.
+        assert_eq!(
+            e.handle(Input::Action(Action::ConvertLast), &fake)[0],
+            Command::Replace {
+                erase: 6,
+                text: "ркддщ ".into()
+            }
+        );
+    }
+
+    #[test]
+    fn the_typo_hotkey_fixes_and_puts_back() {
+        let fake = Fake::new(EN);
+        let mut e = engine();
+        e.set_modes(true, false);
+        assert!(typed(&mut e, &fake, "hrllo ").is_empty());
+        let fix = Input::Action(Action::FixTypo);
+        assert_eq!(
+            e.handle(fix, &fake),
+            [Command::Replace {
+                erase: 6,
+                text: "hello ".into()
+            }]
+        );
+        assert_eq!(
+            e.handle(fix, &fake),
+            [Command::Replace {
+                erase: 6,
+                text: "hrllo ".into()
+            }]
+        );
+    }
+
+    #[test]
+    fn typos_stay_when_switched_off() {
+        let fake = Fake::new(EN);
+        let mut e = engine();
+        e.set_modes(true, false);
+        assert!(typed(&mut e, &fake, "hrllo ").is_empty());
+        // Typos are fixed without auto-switching too.
+        e.set_modes(false, true);
+        assert!(typed(&mut e, &fake, "ghbdtn ").is_empty());
+        assert_eq!(typed(&mut e, &fake, "hrllo ").len(), 1);
     }
 }
