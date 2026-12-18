@@ -12,6 +12,9 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 env:
   # No debug info: less to compile, link and cache. Same as release.yml.
   CARGO_PROFILE_DEV_DEBUG: "0"
@@ -33,11 +36,14 @@ jobs:
       - name: Rust toolchain
         run: rustup toolchain install && rustup show
       # Each branch keeps its own cache: the pushes after the first one build only what changed.
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # The shared UI crates follow gobloon-common-ui main, never a pinned commit.
+      - name: Latest shared UI
+        run: cargo update -p gob-ui -p gob-i18n
       - name: Format
         run: cargo fmt --all --check
       # Dependencies no crate uses any more (searches the sources, no build needed).
-      - uses: taiki-e/install-action@v2
+      - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
         with:
           tool: cargo-machete
       - name: Unused dependencies

@@ -17,6 +17,7 @@
 </p>
 
 <p align="center">
+  <a href="https://h0userus.github.io/keyboard-gobloon/"><b>Website</b></a> ·
   <a href="https://github.com/h0useRus/KeyboardGobloon/releases/latest"><b>Download</b></a> ·
   <a href="https://discord.gg/8cd9APqwG4"><b>Discord</b></a> ·
   <a href="https://www.paypal.com/paypalme/h0userus"><b>Donate with PayPal</b></a>
@@ -56,3 +57,27 @@ Builds are not code-signed yet, so Windows SmartScreen may warn on the first sta
 
 Keyboard Gobloon is free, with no ads and no tracking. If it saves you time, a
 [donation](https://www.paypal.com/paypalme/h0userus) helps keep it going.
+
+## Building
+
+Windows 10/11, Visual Studio Build Tools (C++ workload); the Rust version is pinned in
+[`rust-toolchain.toml`](rust-toolchain.toml).
+
+```sh
+cargo build --release
+target\release\KeyboardGobloon.exe
+```
+
+## Contributing
+
+Bug reports, ideas, translations, language pack fixes and code are all welcome. The
+[contribution guide](.github/CONTRIBUTING.md) explains how, in a few minutes, and most of it needs no programming.
+
+## Credits
+
+The language packs are built from [SCOWL](http://wordlist.aspell.net/), [OpenCorpora](https://opencorpora.org/),
+[wordfreq](https://github.com/rspeer/wordfreq) and Hunspell dictionaries; each pack carries its data's license.
+
+## License
+
+[MIT](LICENSE). [Code signing policy](docs/CODE_SIGNING.md).

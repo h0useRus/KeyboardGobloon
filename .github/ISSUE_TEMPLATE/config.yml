@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Read the website
+    url: https://h0userus.github.io/keyboard-gobloon/
+    about: What each hotkey and setting does, and answers to common questions.
+  - name: Ask a question on Discord
+    url: https://discord.gg/8cd9APqwG4
+    about: Quick help with a setup or "how do I…". The fastest way to get an answer.
+  - name: Start a discussion
+    url: https://github.com/h0useRus/KeyboardGobloon/discussions
+    about: Ideas that need talking through first.

@@ -1,0 +1,63 @@
+name: Something doesn't work
+description: Report a bug, a crash or something that behaves differently than it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time! A few details help a lot to find the cause quickly.
+        Not sure it is a bug? Asking on [Discord](https://discord.gg/8cd9APqwG4) first is fine too.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Settings → About shows it, e.g. `0.2.0` or `0.2.0-alpha.12`.
+      placeholder: 0.2.0
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Installed with
+      options:
+        - Installer
+        - Portable zip
+        - Built from source
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you saw, and what you expected instead.
+      placeholder: Pause erased the word but typed nothing…
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen
+      description: The steps, as short as you can. "Every time" or "only sometimes" helps too.
+      placeholder: |
+        1. Type ghbdtn in Notepad
+        2. Press Pause
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Layouts and program
+      description: Your keyboard layouts in Windows, and the program you typed in (with its version if you know it).
+      placeholder: English (US) + Russian, Telegram Desktop 5.x
+  - type: textarea
+    id: files
+    attributes:
+      label: Log and screenshot
+      description: |
+        Drag files right into this box.
+        - **Log:** `KeyboardGobloon.log` from `%APPDATA%\KeyboardGobloon` (portable copies: next to the program).
+        - **Screenshot** of the settings window, if something looks wrong.
+  - type: markdown
+    attributes:
+      value: |
+        The log holds counts and events, never what you type. Have a quick look before attaching if you like.
