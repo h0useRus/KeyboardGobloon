@@ -1,13 +1,15 @@
 # Keyboard Gobloon
 Rust replacement for the Windows language switcher: converts text typed in the wrong layout, later
 auto-switches, fixes typos and optimizes AI prompts with a local model. Part of the Gobloon family:
-conventions follow ..\JoystickGobloon (read its CLAUDE.md when something isn't covered here).
+conventions follow ..\JoystickGobloon and ..\MonitorGobloon (read their CLAUDE.md when something isn't covered
+here; Monitor Gobloon is the newest and the model for repo layout and CI).
 Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ONE crate per session.
 
 ## Layout
-- gob-i18n (Fluent) comes from the shared repo h0useRus/gobloon-common-ui by git tag (also used by Joystick Gobloon);
-  gob-ui (egui widgets) comes from there too once the settings app exists. To change them, clone it to
-  `..\gobloon-common-ui` and rename the gitignored `.cargo/config.toml.off` to `config.toml` (a `[patch]` to its crates).
+- gob-i18n (Fluent) and gob-ui (egui widgets) come from h0useRus/gobloon-common-ui `main` branch, never a tag (as
+  the other Gobloon apps): CI and releases run `cargo update -p gob-ui -p gob-i18n` first. To change them, clone it to
+  `..\gobloon-common-ui` and rename the gitignored `.cargo/config.toml.off` to `config.toml` (a `[patch]` to its crates)
+  and back when done; don't commit the Cargo.lock it changes.
   The app passes its embedded languages (`keyboard-gobloon` main.rs `LANGUAGES`: `lang/en.ftl`, `lang/ru.ftl`);
   more `lang/*.ftl` load from `<exe>/lang/`.
 - crates/kbg-core      typing engine, no OS code: `Stroke` (physical key + Shift/Caps/AltGr), `Engine::handle(Input,
@@ -73,6 +75,9 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   `python tools/icon.py` renders it with headless Chrome into the .ico (all sizes) and the 256 px PNG. Drafts of
   rejected variants in assets/icon/drafts. The tray never shows the logo: a plain green keycap with the language as two
   letters or the country flag (drafts/tray-*.svg; the user approved that design).
+- Repo files as Monitor Gobloon's: .github/CONTRIBUTING.md (crates table, translations, packs), ISSUE_TEMPLATE (bug,
+  idea), pull_request_template.md, docs/CODE_SIGNING.md (SignPath policy + privacy: the Languages tab is the only
+  network access). Keep them true when crates, network use or the log change.
 - Website: site/ is h0userus.github.io/keyboard-gobloon/ (styles.css + main.js copied from Joystick Gobloon's site -
   keep them in step; our additions in keyboard.css). website.yml pushes it to the Pages repo h0useRus/keyboard-gobloon
   on main (deploy key secret KEYBOARD_GOBLOON_DEPLOY_KEY), so the site describes the released version. User
@@ -81,13 +86,18 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
 - Branches: development on `dev`; work branches from `dev`, merged back by pull request. `main` only gets release
   requests: a PR from `dev` whose title contains the version it releases (release-request.yml). Never commit to `main`.
 - Versions come from the commits (.github/scripts/next-version.sh, same as Joystick Gobloon): Conventional Commits
-  since the latest final tag; feat -> minor, others -> patch, `type!:` -> major (minor while 0.x). Never bump by hand.
+  since the latest final tag; feat -> minor, others -> patch, `type!:` -> major (minor while 0.x); a
+  `Release-As: X.Y.Z` commit footer sets it outright. Never bump by hand.
 - Releases (release.yml): push to `main` publishes `v<version>`, push to `dev` a pre-release `v<version>-alpha.<run>`;
-  both ship the Inno Setup installer (installer/KeyboardGobloon.iss, per-user, no admin) and a portable zip.
+  both ship the Inno Setup installer (installer/KeyboardGobloon.iss, per-user, no admin) and a portable zip (with an
+  empty settings.gob, which makes it portable). A final release's notes are the release request's text (write it for
+  users); alpha builds get GitHub's generated notes.
   SignPath signing on main when SIGNPATH_API_TOKEN is set. The installer and zip bundle en.lng + ru.lng from the GitHub
   release `packs`, which packs.yml rebuilds (all languages + packs.json, files replaced in place) when packs/, the pack
   tools or kbg-pack-builder change; the settings window downloads the other languages from it. CI (ci.yml): commit messages, fmt, cargo-machete,
-  clippy -D warnings, tests on work branches and PRs.
+  clippy -D warnings, tests on work branches and PRs. Workflows: least `permissions` per job, third-party actions
+  pinned to a commit SHA (`# vX.Y.Z` comment; GitHub's own `actions/*` by tag), user-typed values (branch names,
+  inputs) through `env:`, never pasted into a script.
 - Discord: the same channels as Joystick Gobloon (secrets DISCORD_WEBHOOK, DISCORD_WEBHOOK_ALPHA hold the same
   webhook URLs); .github/scripts/discord-announce.ps1; announce.yml re-posts a release by hand.
 - Rust version pinned in rust-toolchain.toml (same as Joystick Gobloon); bump deliberately.
