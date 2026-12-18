@@ -13,7 +13,7 @@ use std::sync::mpsc::{Receiver, sync_channel};
 use gob_i18n::I18n;
 use kbg_core::{Command, Engine, Input, Layouts};
 use kbg_platform::{SystemLayouts, TrayEvent, TrayMenu};
-use kbg_settings::{Hotkeys, Settings};
+use kbg_settings::{Hotkeys, PasteAs, Settings};
 
 pub const APP_NAME: &str = "Keyboard Gobloon";
 /// Set by build.rs: CI's release version, else git describe, else the crate version.
@@ -155,6 +155,10 @@ fn run_engine(rx: Receiver<Input>) {
                         kbg_platform::switch_layout(layout);
                     }
                 }
+                // Plain text right here; the others need converters this process does not
+                // carry: the panel's exe does them without a window.
+                Command::Paste(PasteAs::Plain) => kbg_platform::paste_plain(),
+                Command::Paste(how) => start_panel(&["--paste".into(), how.id().into()]),
                 Command::ChangeCase => kbg_platform::transform_selection(|text| {
                     let changed = kbg_core::cycle_case(text);
                     (changed != text).then_some(changed)
@@ -205,13 +209,7 @@ fn main() {
             *settings.borrow_mut() = new;
         }
         // No hotkeys while the settings window records one: its keys must reach it.
-        TrayEvent::Recording(true) => kbg_platform::set_hotkeys(&Hotkeys {
-            switch_layout: None,
-            convert_last: None,
-            convert_selection: None,
-            change_case: None,
-            toggle_enabled: None,
-        }),
+        TrayEvent::Recording(true) => kbg_platform::set_hotkeys(&Hotkeys::NONE),
         TrayEvent::Recording(false) => kbg_platform::set_hotkeys(&settings.borrow().hotkeys),
     };
     kbg_platform::run_tray(menu, Rc::new(on_event));

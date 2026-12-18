@@ -25,16 +25,24 @@ theme-light = Светлая
 theme-dark = Тёмная
 
 # Hotkeys tab
-hotkeys-intro = Нажмите на клавиши и затем новое сочетание. Esc отменяет, Backspace очищает. Модификатор, нажатый отдельно (например, правый Ctrl), работает как одиночное нажатие.
+hotkeys-intro = Нажмите на клавиши и затем новое сочетание. Esc отменяет, Backspace или правый щелчок очищает: действие без клавиш выключено. Модификатор, нажатый отдельно (например, правый Ctrl), работает как одиночное нажатие.
 action-switch-layout = Сменить раскладку
 action-convert-last = Исправить последнее слово
 action-convert-selection = Исправить выделенный текст
 action-change-case = Сменить регистр выделенного
+action-paste-plain = Вставить как простой текст
+action-paste-markdown = Вставить как Markdown
+action-paste-json = Вставить как JSON
+action-paste-txt-file = Вставить как файл .txt
+action-paste-html-file = Вставить как файл .html
+action-paste-png-file = Вставить как файл .png
+action-paste-image-text = Вставить текст с картинки
 action-toggle-enabled = Включить или выключить Keyboard Gobloon
 switch-system = Windows: { $keys }
 keys-none = Не задано
 keys-press = Нажмите клавиши…
 keys-record = Нажмите и затем новые клавиши
+keys-clear = Правый щелчок очищает
 keys-moved = { $keys } было у действия «{ $action }»: теперь оно здесь.
 
 # About tab

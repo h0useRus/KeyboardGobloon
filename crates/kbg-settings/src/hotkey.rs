@@ -127,6 +127,11 @@ impl Hotkey {
         self
     }
 
+    pub const fn ctrl(mut self) -> Self {
+        self.ctrl = true;
+        self
+    }
+
     pub const fn alt(mut self) -> Self {
         self.alt = true;
         self

@@ -11,6 +11,7 @@ mod about_view;
 mod home_view;
 mod hotkeys;
 mod languages;
+mod paste;
 mod settings_view;
 mod update;
 
@@ -557,6 +558,14 @@ fn anchor() -> Option<(i32, i32)> {
 }
 
 fn main() -> eframe::Result {
+    // Started by the app for a paste hotkey: convert the clipboard and paste, without a window.
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(i) = args.iter().position(|a| a == paste::FLAG) {
+        if let Some(how) = args.get(i + 1) {
+            paste::run(how);
+        }
+        return Ok(());
+    }
     // Started by the app on start: look for a new version and install it, without a window.
     if std::env::args().any(|a| a == update::HEADLESS) {
         update::headless();

@@ -4,6 +4,7 @@ mod inject;
 mod instance;
 mod layouts;
 mod mapped;
+mod ocr;
 mod overlay;
 mod panel;
 mod selection;
@@ -22,9 +23,13 @@ pub use instance::claim as claim_instance;
 pub use layouts::language_name;
 pub use layouts::{SystemLayouts, language_letters, layout_serves, switch as switch_layout};
 pub use mapped::map_file;
+pub use ocr::recognize_text;
 pub use overlay::{configure as set_lock_overlay, sample as sample_lock_overlay};
 pub use panel::{animations, app_usage, cloak, close_window, cursor, own_usage, work_area_at};
-pub use selection::transform as transform_selection;
+pub use selection::{
+    clipboard_html, clipboard_image, clipboard_text, paste, paste_plain,
+    transform as transform_selection,
+};
 pub use system::{
     allow_foreground, autostart, focus_window, held_keys, set_autostart, system_switch_keys,
 };

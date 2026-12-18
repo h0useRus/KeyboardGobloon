@@ -26,14 +26,71 @@ pub enum Action {
     ChangeCase,
     /// Pause or resume Keyboard Gobloon (the hotkey itself keeps working).
     ToggleEnabled,
+    /// Paste the clipboard as something else: plain text, Markdown, a file...
+    Paste(PasteAs),
+}
+
+/// What a paste action makes of the clipboard (as PowerToys' Advanced Paste, all local).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PasteAs {
+    /// The text only: no font, colours or other formatting.
+    Plain,
+    /// Formatted text (HTML) as Markdown.
+    Markdown,
+    /// JSON, XML or CSV/TSV as JSON.
+    Json,
+    /// The text as a .txt file (into a folder).
+    TextFile,
+    /// The formatted text as an .html file.
+    HtmlFile,
+    /// The picture as a .png file.
+    PngFile,
+    /// The text in a picture (Windows' own text recognition).
+    ImageText,
+}
+
+impl PasteAs {
+    pub const ALL: [PasteAs; 7] = [
+        PasteAs::Plain,
+        PasteAs::Markdown,
+        PasteAs::Json,
+        PasteAs::TextFile,
+        PasteAs::HtmlFile,
+        PasteAs::PngFile,
+        PasteAs::ImageText,
+    ];
+
+    /// How it is named on the command line (`--paste markdown`) and in the translations.
+    pub fn id(self) -> &'static str {
+        match self {
+            PasteAs::Plain => "plain",
+            PasteAs::Markdown => "markdown",
+            PasteAs::Json => "json",
+            PasteAs::TextFile => "txt-file",
+            PasteAs::HtmlFile => "html-file",
+            PasteAs::PngFile => "png-file",
+            PasteAs::ImageText => "image-text",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|p| p.id() == id)
+    }
 }
 
 impl Action {
-    pub const ALL: [Action; 5] = [
+    pub const ALL: [Action; 12] = [
         Action::SwitchLayout,
         Action::ConvertLast,
         Action::ConvertSelection,
         Action::ChangeCase,
+        Action::Paste(PasteAs::Plain),
+        Action::Paste(PasteAs::Markdown),
+        Action::Paste(PasteAs::Json),
+        Action::Paste(PasteAs::TextFile),
+        Action::Paste(PasteAs::HtmlFile),
+        Action::Paste(PasteAs::PngFile),
+        Action::Paste(PasteAs::ImageText),
         Action::ToggleEnabled,
     ];
 }
@@ -60,10 +117,27 @@ pub struct Hotkeys {
     pub change_case: Option<Hotkey>,
     #[serde(with = "hotkey::text")]
     pub toggle_enabled: Option<Hotkey>,
+    #[serde(with = "hotkey::text")]
+    pub paste_plain: Option<Hotkey>,
+    // The other ways to paste have no keys until the user gives them some.
+    #[serde(with = "hotkey::text")]
+    pub paste_markdown: Option<Hotkey>,
+    #[serde(with = "hotkey::text")]
+    pub paste_json: Option<Hotkey>,
+    #[serde(with = "hotkey::text")]
+    pub paste_txt_file: Option<Hotkey>,
+    #[serde(with = "hotkey::text")]
+    pub paste_html_file: Option<Hotkey>,
+    #[serde(with = "hotkey::text")]
+    pub paste_png_file: Option<Hotkey>,
+    #[serde(with = "hotkey::text")]
+    pub paste_image_text: Option<Hotkey>,
 }
 
 /// VK_PAUSE
 const PAUSE: u16 = 0x13;
+/// The V key.
+const V: u16 = 0x56;
 
 impl Default for Hotkeys {
     fn default() -> Self {
@@ -73,11 +147,29 @@ impl Default for Hotkeys {
             convert_selection: Some(Hotkey::key(PAUSE).shift()),
             change_case: Some(Hotkey::key(PAUSE).alt()),
             toggle_enabled: None,
+            paste_plain: Some(Hotkey::key(V).ctrl().alt()),
+            ..Self::NONE
         }
     }
 }
 
 impl Hotkeys {
+    /// No hotkeys at all (while the settings record one).
+    pub const NONE: Hotkeys = Hotkeys {
+        switch_layout: None,
+        convert_last: None,
+        convert_selection: None,
+        change_case: None,
+        toggle_enabled: None,
+        paste_plain: None,
+        paste_markdown: None,
+        paste_json: None,
+        paste_txt_file: None,
+        paste_html_file: None,
+        paste_png_file: None,
+        paste_image_text: None,
+    };
+
     pub fn get(&self, action: Action) -> Option<Hotkey> {
         match action {
             Action::SwitchLayout => self.switch_layout,
@@ -85,6 +177,13 @@ impl Hotkeys {
             Action::ConvertSelection => self.convert_selection,
             Action::ChangeCase => self.change_case,
             Action::ToggleEnabled => self.toggle_enabled,
+            Action::Paste(PasteAs::Plain) => self.paste_plain,
+            Action::Paste(PasteAs::Markdown) => self.paste_markdown,
+            Action::Paste(PasteAs::Json) => self.paste_json,
+            Action::Paste(PasteAs::TextFile) => self.paste_txt_file,
+            Action::Paste(PasteAs::HtmlFile) => self.paste_html_file,
+            Action::Paste(PasteAs::PngFile) => self.paste_png_file,
+            Action::Paste(PasteAs::ImageText) => self.paste_image_text,
         }
     }
 
@@ -95,10 +194,28 @@ impl Hotkeys {
             Action::ConvertSelection => &mut self.convert_selection,
             Action::ChangeCase => &mut self.change_case,
             Action::ToggleEnabled => &mut self.toggle_enabled,
+            Action::Paste(PasteAs::Plain) => &mut self.paste_plain,
+            Action::Paste(PasteAs::Markdown) => &mut self.paste_markdown,
+            Action::Paste(PasteAs::Json) => &mut self.paste_json,
+            Action::Paste(PasteAs::TextFile) => &mut self.paste_txt_file,
+            Action::Paste(PasteAs::HtmlFile) => &mut self.paste_html_file,
+            Action::Paste(PasteAs::PngFile) => &mut self.paste_png_file,
+            Action::Paste(PasteAs::ImageText) => &mut self.paste_image_text,
         } = hotkey;
     }
 
     /// The other action already bound to `hotkey`, if any.
+    /// A file from before an action existed gets that action's default keys: when another
+    /// action holds them already, the new action stays without keys instead.
+    fn drop_clashing_defaults(&mut self) {
+        let action = Action::Paste(PasteAs::Plain);
+        if let Some(hotkey) = self.get(action)
+            && self.bound_elsewhere(action, hotkey).is_some()
+        {
+            self.set(action, None);
+        }
+    }
+
     pub fn bound_elsewhere(&self, action: Action, hotkey: Hotkey) -> Option<Action> {
         Action::ALL
             .into_iter()
@@ -215,6 +332,12 @@ impl Settings {
     /// Like [`Settings::load`] from text: a broken table or value is replaced by its default
     /// instead of losing the whole file.
     pub fn parse(text: &str) -> Self {
+        let mut settings = Self::parse_values(text);
+        settings.hotkeys.drop_clashing_defaults();
+        settings
+    }
+
+    fn parse_values(text: &str) -> Self {
         if let Ok(settings) = toml::from_str(text) {
             return settings;
         }
@@ -343,6 +466,21 @@ auto_switch = false
         assert_eq!(
             h.bound_elsewhere(Action::ConvertLast, Hotkey::key(PAUSE)),
             None
+        );
+    }
+
+    #[test]
+    fn new_defaults_give_way_to_older_keys() {
+        // A file from before paste as plain text, with its default keys on another action.
+        let s = Settings::parse("[hotkeys]\ntoggle_enabled = \"Ctrl+Alt+V\"\n");
+        assert_eq!(
+            s.hotkeys.toggle_enabled,
+            Some("Ctrl+Alt+V".parse().unwrap())
+        );
+        assert_eq!(s.hotkeys.paste_plain, None);
+        assert_eq!(
+            Settings::parse("").hotkeys.paste_plain,
+            Hotkeys::default().paste_plain
         );
     }
 }
