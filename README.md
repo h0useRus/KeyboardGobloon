@@ -36,8 +36,8 @@ stores what you type.
 - **Every hotkey is yours:** all actions, including switching the layout (Windows' own keys by
   default, or any combination or a tap of Right Ctrl), are bound in the panel's settings → Hotkeys.
 - **The language in the tray** as two letters, like the Windows switcher.
-- **Caps Lock and Num Lock on screen:** a small box shows for a moment whether you just turned
-  them on or off (bottom right, or any corner you pick).
+- **Caps Lock and Num Lock on screen:** a padlock icon shows for a moment whether you just
+  turned them on (closed) or off (open) (bottom right, or any corner you pick).
 - **One click on the tray icon** opens a small panel: turn it on or off, see your layouts and their
   language packs, your hotkeys, and the settings behind the gear.
 

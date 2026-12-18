@@ -30,8 +30,8 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   menu; registered messages from the panel: reload, recording, enabled (SendMessage: 0 asks, 1 off, 2 on, answer
   1 + on), panel-closed (a click within 400 ms after does not reopen it)); panel.rs = the panel's helpers (work area +
   DPI scale, cloak, animations setting, close a window by title, the app's memory/CPU via its tray window's process);
-  overlay.rs = the Caps Lock / Num Lock box (Joystick Gobloon's overlay style: #1b1d22 at 80 %, radius 8, icon +
-  Segoe UI text): the hook posts WM_LOCK on the key's release, the tray reads GetKeyState 30 ms later and shows a
+  overlay.rs = the Caps Lock / Num Lock tile (Joystick Gobloon's overlay style: #1b1d22 at 80 %, radius 12, only the
+  64 px padlock icon + 10 px padding, no text): the hook posts WM_LOCK on the key's release, the tray reads GetKeyState 30 ms later and shows a
   layered click-through topmost window (UpdateLayeredWindow, premultiplied DIB drawn in code, icons from
   assets/icon/lock/*.png decoded by `png` and box-scaled) at the settings' corner of the screen in front for 1.5 s,
   then a 200 ms fade (timers only while shown); only a changed state shows it. Example `lock_overlay` shows every
@@ -56,7 +56,8 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   selection actions go through selection.rs (Ctrl+C, type the result, restore the clipboard text);
   logfile.rs; build.rs embeds version + Windows resources
 - crates/keyboard-gobloon-settings  the panel -> KeyboardGobloonSettings.exe, Monitor Gobloon's panel design (eframe
-  glow: wgpu took ~400 MB; egui + gob-ui): frameless 400 px flyout above the tray icon (`--at x,y`; `--settings` from
+  glow: wgpu took ~400 MB; egui + gob-ui): frameless 400 x 516 px flyout above the tray icon (one height for every view so
+  switching never resizes it; taller content grows it, never shrinks while open) (`--at x,y`; `--settings` from
   the menu opens on General), transparent and cloaked until it fits its content, then slides in (gob-ui `Reveal`);
   closes on focus loss (posts panel-closed first), Esc, or a second tray click (the app closes it by title). Header
   (logo + name / back + Settings, heart = PayPal, gear), footer (the app's memory/CPU read every second, notes for
