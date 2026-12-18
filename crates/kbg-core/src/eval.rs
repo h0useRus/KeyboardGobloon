@@ -233,3 +233,115 @@ fn eval_short() {
         }
     }
 }
+
+/// Typos: each word of 4+ letters, typed right (any change is false), then with one slip of each
+/// kind (a neighbouring key, two keys swapped, a key missed, a key doubled) at a position picked
+/// by the word. Slips that make another dictionary word cannot be caught and are left out.
+#[test]
+#[ignore = "needs the built packs; see the module comment"]
+fn eval_typos() {
+    for code in ["en", "ru", "de", "fr", "es", "pl"] {
+        let here = id(code);
+        let pack = load(code);
+        // With English installed too, as most people have it.
+        let mut packs = vec![(here, Arc::clone(&pack))];
+        let mut installed = vec![here];
+        if code != "en" {
+            packs.push((id("en"), load("en")));
+            installed.push(id("en"));
+        }
+        let detector = Detector::new(packs);
+        let layouts = Tables { installed };
+        let list = fs::read_to_string(target().join(format!("pack-data/eval-{code}.txt"))).unwrap();
+        let (mut total, mut false_fix) = (0.0, 0.0);
+        let mut kinds = [(0.0, 0.0, 0.0); 4];
+        let mut wrong = Vec::new();
+        let mut bad = Vec::new();
+        for (n, line) in list.lines().enumerate() {
+            let (word, f) = line.split_once(' ').unwrap();
+            let f: f64 = f.parse().unwrap();
+            let Some(keys) = word
+                .chars()
+                .map(|c| layouts.stroke(here, c))
+                .collect::<Option<Vec<Stroke>>>()
+            else {
+                continue;
+            };
+            if keys.len() < 4 {
+                continue;
+            }
+            total += f;
+            if detector.typo(&keys, here, &layouts).is_some() {
+                false_fix += f;
+                wrong.push(word);
+            }
+            let i = n % keys.len();
+            let neighbour = scans()
+                .into_iter()
+                .filter(|&s| crate::typo::neighbours(keys[i].key.scan, s))
+                .map(|s| Stroke {
+                    key: Key::new(s),
+                    ..keys[i]
+                })
+                .find(|s| {
+                    layouts
+                        .render(here, std::slice::from_ref(s))
+                        .is_some_and(|t| t.chars().all(|c| pack.has_letter(c)))
+                });
+            let mut slips: [Option<Vec<Stroke>>; 4] = [None, None, None, None];
+            if let Some(s) = neighbour {
+                let mut k = keys.clone();
+                k[i] = s;
+                slips[0] = Some(k);
+            }
+            if i + 1 < keys.len() && keys[i] != keys[i + 1] {
+                let mut k = keys.clone();
+                k.swap(i, i + 1);
+                slips[1] = Some(k);
+            }
+            let mut k = keys.clone();
+            k.remove(i);
+            slips[2] = Some(k);
+            let mut k = keys.clone();
+            k.insert(i, keys[i]);
+            slips[3] = Some(k);
+            for (kind, slip) in slips.into_iter().enumerate() {
+                let Some(slip) = slip else { continue };
+                let Some(text) = layouts.render(here, &slip) else {
+                    continue;
+                };
+                if pack.frequency(&text).is_some() {
+                    continue;
+                }
+                kinds[kind].0 += f;
+                match detector.typo(&slip, here, &layouts) {
+                    Some(fixed) if fixed == word => kinds[kind].1 += f,
+                    Some(fixed) => {
+                        kinds[kind].2 += f;
+                        if bad.len() < 8 {
+                            bad.push(format!("{text}->{fixed} ({word})"));
+                        }
+                    }
+                    None => {}
+                }
+            }
+        }
+        let pct = |a: f64, b: f64| 100.0 * a / b.max(f64::MIN_POSITIVE);
+        println!(
+            "{code}: right words changed {:.3}% {:?}",
+            pct(false_fix, total),
+            &wrong[..wrong.len().min(8)]
+        );
+        for (name, (all, right, bad)) in ["neighbour", "swapped", "missed", "doubled"]
+            .iter()
+            .zip(kinds)
+        {
+            println!(
+                "    {name}: fixed {:.1}%  wrong {:.2}%",
+                pct(right, all),
+                pct(bad, all)
+            );
+        }
+        println!("    wrong fixes: {bad:?}");
+    }
+}

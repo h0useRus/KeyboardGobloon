@@ -51,6 +51,22 @@ impl Detector {
         Self { packs }
     }
 
+    /// The pack of `layout`'s language.
+    pub(crate) fn pack(&self, layout: LayoutId) -> Option<&Pack> {
+        self.packs
+            .iter()
+            .find(|(l, _)| *l == layout)
+            .map(|(_, p)| &**p)
+    }
+
+    /// The packs of the other layouts' languages.
+    pub(crate) fn packs_but(&self, layout: LayoutId) -> impl Iterator<Item = &Pack> {
+        self.packs
+            .iter()
+            .filter(move |(l, _)| *l != layout)
+            .map(|(_, p)| &**p)
+    }
+
     /// The layout `word` was meant to be typed in, when it is not `current`.
     pub fn detect(
         &self,

@@ -128,6 +128,16 @@ fn main_card(app: &mut App, ui: &mut egui::Ui) {
     {
         app.save();
     }
+    if ui
+        .add(gob_ui::switch(
+            &mut app.settings.fix_typos,
+            app.i18n.tr("general-fix-typos"),
+        ))
+        .on_hover_text(app.i18n.tr("general-fix-typos-tip"))
+        .changed()
+    {
+        app.save();
+    }
     ui.separator();
     // The hotkeys, as Monitor's sleep hotkey under each screen: small, keys on the right.
     // Rows as tall as their small text, not as a button.

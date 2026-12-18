@@ -50,7 +50,7 @@ fn remove_orphans(data: &Path, archives: &[Archive]) {
     }
 }
 
-/// A detector for the `installed` layouts that have a pack; `None` when fewer than two do.
+/// A detector for the `installed` layouts that have a pack; `None` when none does.
 /// Nothing may have the unpacked packs mapped.
 pub fn detector(installed: &[LayoutId]) -> Option<Detector> {
     let data = crate::data_dir()?;
@@ -85,5 +85,5 @@ pub fn detector(installed: &[LayoutId]) -> Option<Detector> {
         served.len(),
         installed.len()
     );
-    (served.len() >= 2).then(|| Detector::new(served))
+    (!served.is_empty()).then(|| Detector::new(served))
 }

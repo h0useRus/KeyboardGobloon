@@ -14,6 +14,7 @@ pub mod lng;
 mod pack;
 mod text;
 mod timings;
+mod typo;
 
 pub use detect::Detector;
 pub use engine::{Command, Engine, Input, Layouts, next_layout};
