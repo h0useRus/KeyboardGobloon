@@ -155,6 +155,7 @@ fn run_engine(rx: Receiver<Input>) {
                         kbg_platform::switch_layout(layout);
                     }
                 }
+                Command::PastePlain => kbg_platform::paste_plain(),
                 Command::ChangeCase => kbg_platform::transform_selection(|text| {
                     let changed = kbg_core::cycle_case(text);
                     (changed != text).then_some(changed)
@@ -205,13 +206,7 @@ fn main() {
             *settings.borrow_mut() = new;
         }
         // No hotkeys while the settings window records one: its keys must reach it.
-        TrayEvent::Recording(true) => kbg_platform::set_hotkeys(&Hotkeys {
-            switch_layout: None,
-            convert_last: None,
-            convert_selection: None,
-            change_case: None,
-            toggle_enabled: None,
-        }),
+        TrayEvent::Recording(true) => kbg_platform::set_hotkeys(&Hotkeys::NONE),
         TrayEvent::Recording(false) => kbg_platform::set_hotkeys(&settings.borrow().hotkeys),
     };
     kbg_platform::run_tray(menu, Rc::new(on_event));
