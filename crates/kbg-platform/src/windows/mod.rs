@@ -24,7 +24,7 @@ pub use layouts::{SystemLayouts, language_letters, layout_serves, switch as swit
 pub use mapped::map_file;
 pub use overlay::{configure as set_lock_overlay, sample as sample_lock_overlay};
 pub use panel::{animations, app_usage, cloak, close_window, cursor, own_usage, work_area_at};
-pub use selection::transform as transform_selection;
+pub use selection::{paste_plain, transform as transform_selection};
 pub use system::{
     allow_foreground, autostart, focus_window, held_keys, set_autostart, system_switch_keys,
 };

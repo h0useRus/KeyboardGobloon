@@ -3,7 +3,7 @@
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT,
     KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, SendInput, VIRTUAL_KEY, VK_BACK, VK_C, VK_LCONTROL,
-    VK_LMENU, VK_LSHIFT, VK_LWIN, VK_RCONTROL, VK_RETURN, VK_RMENU, VK_RSHIFT, VK_RWIN,
+    VK_LMENU, VK_LSHIFT, VK_LWIN, VK_RCONTROL, VK_RETURN, VK_RMENU, VK_RSHIFT, VK_RWIN, VK_V,
 };
 
 /// Marks our own events (`dwExtraInfo`), "KBG0".
@@ -116,6 +116,14 @@ pub fn release_modifiers() {
 }
 
 /// Ctrl+C in the focused window.
+pub fn paste() {
+    let mut inputs = Vec::with_capacity(4);
+    inputs.push(event(VK_LCONTROL, 0, KEYBD_EVENT_FLAGS(0)));
+    press(&mut inputs, VK_V);
+    inputs.push(event(VK_LCONTROL, 0, KEYEVENTF_KEYUP));
+    send(&inputs);
+}
+
 pub fn copy() {
     let mut inputs = Vec::with_capacity(4);
     inputs.push(event(VK_LCONTROL, 0, KEYBD_EVENT_FLAGS(0)));

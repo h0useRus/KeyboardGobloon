@@ -61,6 +61,8 @@ pub fn switch_layout(_layout: LayoutId) {}
 
 pub fn transform_selection(_change: impl FnOnce(&str) -> Option<String>) {}
 
+pub fn paste_plain() {}
+
 pub fn claim_instance() -> bool {
     true
 }
