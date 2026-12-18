@@ -74,7 +74,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   layout with its language pack (languages.rs: Get pack loads packs.json from the `packs` release only on that click,
   downloads checked by size + SHA-256 into <data>\packs\<code>.lng, ureq over native-tls; then Update / delete).
   settings_view.rs tabs as Monitor's (always named): Hotkeys (hotkeys.rs, Monitor's rows: click the keys to record
-  via held_keys polling, Esc cancels, Backspace clears; the app's hotkeys rest meanwhile), General (switches, then
+  via held_keys polling, Esc cancels, Backspace or a right click clears; the app's hotkeys rest meanwhile), General (switches, then
   theme icon toggles, accent colour, lock box corner, language), About (about_view.rs, Monitor's: channel combo
   Releases only / Alpha builds too, update state, Check for updates / Update now). update.rs = Monitor's updater
   (GitHub API, release pages when it refuses, SHA-256 digests, installer or portable swap by files.gob; settings.gob
