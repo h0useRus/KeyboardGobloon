@@ -26,6 +26,7 @@ pub fn action_key(action: Action) -> &'static str {
         Action::ConvertLast => "action-convert-last",
         Action::ConvertSelection => "action-convert-selection",
         Action::ChangeCase => "action-change-case",
+        Action::FixTypo => "action-fix-typo",
         Action::ToggleEnabled => "action-toggle-enabled",
         Action::Paste(PasteAs::Plain) => "action-paste-plain",
         Action::Paste(PasteAs::Markdown) => "action-paste-markdown",
@@ -86,7 +87,6 @@ impl Recorder {
                     });
                 });
             });
-            ui.add_space(gob_ui::SPACE_XS);
         }
         ui.add_space(gob_ui::SPACE_S);
         ui.label(RichText::new(i18n.tr("hotkeys-intro")).small().weak());
@@ -196,6 +196,6 @@ fn key_button(ui: &mut egui::Ui, text: RichText, recording: bool) -> egui::Respo
         egui::Button::new(text)
             .selected(recording)
             .corner_radius(gob_ui::RADIUS)
-            .min_size(egui::vec2(130.0, 28.0)),
+            .min_size(egui::vec2(130.0, 24.0)),
     )
 }

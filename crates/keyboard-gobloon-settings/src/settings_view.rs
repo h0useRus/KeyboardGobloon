@@ -78,6 +78,14 @@ fn general(app: &mut App, ui: &mut egui::Ui) {
     ui.add_space(gob_ui::SPACE_XS);
     changed |= ui
         .add(gob_ui::switch(
+            &mut app.settings.fix_typos,
+            app.i18n.tr("general-fix-typos"),
+        ))
+        .on_hover_text(app.i18n.tr("general-fix-typos-tip"))
+        .changed();
+    ui.add_space(gob_ui::SPACE_XS);
+    changed |= ui
+        .add(gob_ui::switch(
             &mut app.settings.lock_overlay,
             app.i18n.tr("general-lock-overlay"),
         ))
