@@ -96,11 +96,11 @@ pub fn work_area_at(x: i32, y: i32) -> (ScreenRect, f32) {
     }
 }
 
-/// Closes the top-level window titled `title`; false when there is none.
+/// Closes the panel window titled `title`; false when there is none.
 pub fn close_window(title: &str) -> bool {
     // SAFETY: finding a window by title and posting it a close request.
     unsafe {
-        let Ok(window) = FindWindowW(None, &HSTRING::from(title)) else {
+        let Ok(window) = FindWindowW(super::system::PANEL_CLASS, &HSTRING::from(title)) else {
             return false;
         };
         PostMessageW(Some(window), WM_CLOSE, WPARAM(0), LPARAM(0)).is_ok()

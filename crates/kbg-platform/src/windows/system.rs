@@ -14,6 +14,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
+/// The window class of the panel (winit's default on Windows): a lookup by title alone would
+/// also find an Explorer window of the "Keyboard Gobloon" install folder.
+pub(super) const PANEL_CLASS: PCWSTR = w!("Window Class");
+
 const RUN: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
 /// The value the installer and the settings window write (installer/KeyboardGobloon.iss).
 const RUN_VALUE: PCWSTR = w!("KeyboardGobloon");
@@ -97,11 +101,11 @@ pub fn held_keys() -> Vec<u16> {
         .collect()
 }
 
-/// Brings the window titled `title` to the front; false when there is none.
+/// Brings the panel window titled `title` to the front; false when there is none.
 pub fn focus_window(title: &str) -> bool {
     // SAFETY: finding and activating a top-level window by title.
     unsafe {
-        let Ok(window) = FindWindowW(None, &HSTRING::from(title)) else {
+        let Ok(window) = FindWindowW(PANEL_CLASS, &HSTRING::from(title)) else {
             return false;
         };
         if IsIconic(window).as_bool() {
