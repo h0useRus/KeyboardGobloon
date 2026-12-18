@@ -30,9 +30,16 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   menu; registered messages from the panel: reload, recording, enabled (SendMessage: 0 asks, 1 off, 2 on, answer
   1 + on), panel-closed (a click within 400 ms after does not reopen it)); panel.rs = the panel's helpers (work area +
   DPI scale, cloak, animations setting, close a window by title, the app's memory/CPU via its tray window's process);
+  overlay.rs = the Caps Lock / Num Lock box (Joystick Gobloon's overlay style: #1b1d22 at 80 %, radius 8, icon +
+  Segoe UI text): the hook posts WM_LOCK on the key's release, the tray reads GetKeyState 30 ms later and shows a
+  layered click-through topmost window (UpdateLayeredWindow, premultiplied DIB drawn in code, icons from
+  assets/icon/lock/*.png decoded by `png` and box-scaled) at the settings' corner of the screen in front for 1.5 s,
+  then a 200 ms fade (timers only while shown); only a changed state shows it. Example `lock_overlay` shows every
+  state (screenshot it); the panel posts `KeyboardGobloon.lock-preview` when a corner is picked.
   instance.rs = named mutex
 - crates/kbg-settings  settings.gob model (TOML, broken values fall back to defaults), `Hotkey` (modifiers + VK, written
-  `Shift+Pause`; a lone modifier like `RCtrl` is a tap), `Action` (every hotkey action), `data_dir`
+  `Shift+Pause`; a lone modifier like `RCtrl` is a tap), `Action` (every hotkey action), `data_dir`, `accent`,
+  `lock_overlay` + `lock_overlay_corner` (`Corner`, default bottom-right)
 - crates/kbg-pack-builder  CLI + lib, not shipped: a source folder (`source.toml`: code, KLIDs, license, alphabet, word
   lists of `word [count]`) -> `<code>.lng` (a zip) with pack.toml, words.fst (word -> Zipf x 10, 0 = no count) and
   trigrams.bin (letter-trigram costs, format in trigrams.rs), plus packs.json (size, SHA-256, URL). Deterministic zips
@@ -82,7 +89,9 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
 - Settings: TOML in %APPDATA%\KeyboardGobloon\settings.gob; a `settings.gob` next to the exe makes that folder the data
   folder (portable). Log: KeyboardGobloon.log there (`log` crate, English).
 - Logo: assets/icon/KeyboardGobloon.svg (the goblin as a green keycap, no letters: nothing language-specific);
-  `python tools/icon.py` renders it with headless Chrome into the .ico (all sizes) and the 256 px PNG. Drafts of
+  `python tools/icon.py` renders it with headless Chrome into the .ico (all sizes) and the 256 px PNG, and
+  assets/icon/lock/*.svg (the lock keys box icons: caps/num on/off, neutral, no goblin) into 128 px PNGs; their
+  variants are in assets/icon/drafts/lock (preview.html). Drafts of
   rejected variants in assets/icon/drafts. The tray never shows the logo: a plain green keycap with the language as two
   letters or the country flag (drafts/tray-*.svg; the user approved that design).
 - Repo files as Monitor Gobloon's: .github/CONTRIBUTING.md (crates table, translations, packs), ISSUE_TEMPLATE (bug,
