@@ -1,6 +1,6 @@
-//! The Caps Lock / Num Lock overlay: for a moment after the key, a small box near a corner of
-//! the screen with the key's icon and state, in Joystick Gobloon's overlay style (dark, 80 %
-//! opaque, rounded). A layered window of the tray thread: never takes clicks or the focus, drawn
+//! The Caps Lock / Num Lock overlay: for a moment after the key, a tile near a corner of the
+//! screen with the key's icon (padlock closed = on, open = off), in Joystick Gobloon's overlay
+//! style (dark, 80 % opaque, rounded). A layered window of the tray thread: never takes clicks or the focus, drawn
 //! once per change into a bitmap (no UI library), then faded out. Nothing is kept while hidden.
 
 use std::cell::RefCell;
@@ -9,11 +9,9 @@ use kbg_settings::Corner;
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, SIZE, WPARAM};
 use windows::Win32::Graphics::Gdi::{AC_SRC_ALPHA, AC_SRC_OVER, BLENDFUNCTION};
 use windows::Win32::Graphics::Gdi::{
-    ANTIALIASED_QUALITY, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CLIP_DEFAULT_PRECIS,
-    CreateCompatibleDC, CreateDIBSection, CreateFontW, DEFAULT_CHARSET, DIB_RGB_COLORS, DeleteDC,
-    DeleteObject, FF_DONTCARE, FW_NORMAL, GetDC, GetMonitorInfoW, GetTextExtentPoint32W, HDC,
-    HFONT, HGDIOBJ, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow, OUT_DEFAULT_PRECIS,
-    ReleaseDC, SelectObject, SetBkMode, SetTextColor, TRANSPARENT, TextOutW,
+    BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, CreateDIBSection, DIB_RGB_COLORS,
+    DeleteDC, DeleteObject, GetDC, GetMonitorInfoW, HDC, HGDIOBJ, MONITOR_DEFAULTTONEAREST,
+    MONITORINFO, MonitorFromWindow, ReleaseDC, SelectObject,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
@@ -26,8 +24,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::w;
 
-use crate::LockTexts;
-
 /// How long the box stays before it fades, and the fade.
 const HOLD_MS: u32 = 1500;
 const FADE_MS: u32 = 200;
@@ -35,24 +31,15 @@ const FADE_STEP_MS: u32 = 16;
 const TIMER_HOLD: usize = 1;
 const TIMER_FADE: usize = 2;
 
-/// Sizes in pixels at 96 DPI, as Joystick Gobloon's overlay (a bit roomier for the icon).
-const ICON: f32 = 32.0;
-const PAD_LEFT: f32 = 12.0;
-const PAD_RIGHT: f32 = 18.0;
-const PAD_Y: f32 = 10.0;
-const GAP: f32 = 10.0;
-const FONT: f32 = 16.0;
-const RADIUS: f32 = 8.0;
+/// Sizes in pixels at 96 DPI: a 64 px icon on a tile.
+const ICON: f32 = 64.0;
+const PAD: f32 = 10.0;
+const RADIUS: f32 = 12.0;
 /// From the edges of the work area.
 const MARGIN: f32 = 24.0;
 
-/// Joystick Gobloon's overlay background (#1b1d22 at 80 %) and a light text.
+/// Joystick Gobloon's overlay background (#1b1d22 at 80 %).
 const BACKGROUND: (f32, f32, f32, f32) = (27.0 / 255.0, 29.0 / 255.0, 34.0 / 255.0, 0.8);
-const TEXT: (f32, f32, f32) = (
-    0xe8 as f32 / 255.0,
-    0xea as f32 / 255.0,
-    0xee as f32 / 255.0,
-);
 
 const CAPS_ON: &[u8] = include_bytes!("../../../../assets/icon/lock/caps-on.png");
 const CAPS_OFF: &[u8] = include_bytes!("../../../../assets/icon/lock/caps-off.png");
@@ -62,7 +49,6 @@ const NUM_OFF: &[u8] = include_bytes!("../../../../assets/icon/lock/num-off.png"
 struct Overlay {
     on: bool,
     corner: Corner,
-    texts: LockTexts,
     /// The lock states last seen: only a change shows the box.
     caps: bool,
     num: bool,
@@ -85,20 +71,18 @@ fn locks() -> (bool, bool) {
     }
 }
 
-/// Turns the overlay on or off, where it shows and its texts. Call it on the tray thread.
-pub fn configure(on: bool, corner: Corner, texts: LockTexts) {
+/// Turns the overlay on or off and where it shows. Call it on the tray thread.
+pub fn configure(on: bool, corner: Corner) {
     let (caps, num) = locks();
     OVERLAY.with_borrow_mut(|o| match o {
         Some(o) => {
             o.on = on;
             o.corner = corner;
-            o.texts = texts;
         }
         None => {
             *o = Some(Overlay {
                 on,
                 corner,
-                texts,
                 caps,
                 num,
                 window: None,
@@ -126,60 +110,34 @@ pub fn lock_key_released() {
             return None;
         }
         let (is_caps, on) = what?;
-        let text = match (is_caps, on) {
-            (true, true) => o.texts.caps_on.clone(),
-            (true, false) => o.texts.caps_off.clone(),
-            (false, true) => o.texts.num_on.clone(),
-            (false, false) => o.texts.num_off.clone(),
-        };
-        let icon = match (is_caps, on) {
-            (true, true) => CAPS_ON,
-            (true, false) => CAPS_OFF,
-            (false, true) => NUM_ON,
-            (false, false) => NUM_OFF,
-        };
-        Some((icon, text, o.corner))
+        Some((icon(is_caps, on), o.corner))
     });
-    if let Some((icon, text, corner)) = shown {
-        show(icon, &text, corner);
+    if let Some((icon, corner)) = shown {
+        show(icon, corner);
     }
 }
 
-/// Shows the box for the current Caps Lock state, as a sample (a corner picked in the panel).
-pub fn preview() {
-    let (caps, _) = locks();
-    let shown = OVERLAY.with_borrow(|o| {
-        let o = o.as_ref()?;
-        let (icon, text) = if caps {
-            (CAPS_ON, o.texts.caps_on.clone())
-        } else {
-            (CAPS_OFF, o.texts.caps_off.clone())
-        };
-        Some((icon, text, o.corner))
-    });
-    if let Some((icon, text, corner)) = shown {
-        show(icon, &text, corner);
-    }
-}
-
-/// Every box at once, one per corner, for checking the drawing (example `lock_overlay`).
-#[doc(hidden)]
-pub fn sample(caps: bool, on: bool, corner: Corner) {
-    let icon = match (caps, on) {
+fn icon(caps: bool, on: bool) -> &'static [u8] {
+    match (caps, on) {
         (true, true) => CAPS_ON,
         (true, false) => CAPS_OFF,
         (false, true) => NUM_ON,
         (false, false) => NUM_OFF,
-    };
-    let text = OVERLAY.with_borrow(|o| {
-        o.as_ref().map(|o| match (caps, on) {
-            (true, true) => o.texts.caps_on.clone(),
-            (true, false) => o.texts.caps_off.clone(),
-            (false, true) => o.texts.num_on.clone(),
-            (false, false) => o.texts.num_off.clone(),
-        })
-    });
-    show(icon, &text.unwrap_or_default(), corner);
+    }
+}
+
+/// Shows the tile for the current Caps Lock state, as a sample (a corner picked in the panel).
+pub fn preview() {
+    let (caps, _) = locks();
+    if let Some(corner) = OVERLAY.with_borrow(|o| o.as_ref().map(|o| o.corner)) {
+        show(icon(true, caps), corner);
+    }
+}
+
+/// Shows one state's tile, for checking the drawing (example `lock_overlay`).
+#[doc(hidden)]
+pub fn sample(caps: bool, on: bool, corner: Corner) {
+    show(icon(caps, on), corner);
 }
 
 unsafe extern "system" fn window_proc(
@@ -301,10 +259,10 @@ fn screen() -> (windows::Win32::Foundation::RECT, f32) {
     }
 }
 
-fn show(icon: &[u8], text: &str, corner: Corner) {
+fn show(icon: &[u8], corner: Corner) {
     let Some(window) = window() else { return };
     let (work, scale) = screen();
-    let Some(picture) = draw(icon, text, scale) else {
+    let Some(picture) = draw(icon, scale) else {
         return;
     };
     let margin = (MARGIN * scale).round() as i32;
@@ -427,57 +385,6 @@ unsafe fn dib(
     Some((bitmap, bits.cast()))
 }
 
-/// The text's coverage (white on black, grey-scale anti-aliased), one byte per pixel, and its
-/// size.
-fn text_mask(text: &str, px: i32) -> Option<(i32, i32, Vec<u8>)> {
-    let wide: Vec<u16> = text.encode_utf16().collect();
-    // SAFETY: GDI objects made here are selected out and deleted before returning; the bits
-    // stay valid while the DIB section lives.
-    unsafe {
-        let dc = CreateCompatibleDC(None);
-        let font: HFONT = CreateFontW(
-            -px,
-            0,
-            0,
-            0,
-            FW_NORMAL.0 as i32,
-            0,
-            0,
-            0,
-            DEFAULT_CHARSET,
-            OUT_DEFAULT_PRECIS,
-            CLIP_DEFAULT_PRECIS,
-            ANTIALIASED_QUALITY,
-            FF_DONTCARE.0 as u32,
-            w!("Segoe UI"),
-        );
-        let old_font = SelectObject(dc, HGDIOBJ(font.0));
-        let mut size = SIZE::default();
-        let _ = GetTextExtentPoint32W(dc, &wide, &mut size);
-        let (w, h) = (size.cx.max(1), size.cy.max(1));
-        let result = dib(dc, w, h).map(|(bitmap, bits)| {
-            let old_bitmap = SelectObject(dc, HGDIOBJ(bitmap.0));
-            SetBkMode(dc, TRANSPARENT);
-            SetTextColor(dc, COLORREF(0x00FF_FFFF));
-            let _ = TextOutW(dc, 0, 0, &wide);
-            let pixels = std::slice::from_raw_parts(bits as *const u8, (w * h * 4) as usize);
-            let mask = pixels
-                .as_chunks::<4>()
-                .0
-                .iter()
-                .map(|p| p[0].max(p[1]).max(p[2]))
-                .collect();
-            SelectObject(dc, old_bitmap);
-            let _ = DeleteObject(HGDIOBJ(bitmap.0));
-            (w, h, mask)
-        });
-        SelectObject(dc, old_font);
-        let _ = DeleteObject(HGDIOBJ(font.0));
-        let _ = DeleteDC(dc);
-        result
-    }
-}
-
 /// The icon PNG as straight RGBA, scaled to `size` pixels square by averaging (box filter).
 fn icon_pixels(png_bytes: &[u8], size: usize) -> Option<Vec<[f32; 4]>> {
     let mut decoder = png::Decoder::new(std::io::Cursor::new(png_bytes));
@@ -521,27 +428,20 @@ fn rounded(x: f32, y: f32, w: f32, h: f32, r: f32) -> f32 {
     (0.5 - distance).clamp(0.0, 1.0)
 }
 
-/// The box with the icon and the text, at `scale` (1.0 = 96 DPI).
-fn draw(icon: &[u8], text: &str, scale: f32) -> Option<Picture> {
-    let s = |v: f32| (v * scale).round() as i32;
-    let icon_size = s(ICON);
-    let (text_w, text_h, mask) = text_mask(text, s(FONT))?;
-    let width = s(PAD_LEFT) + icon_size + s(GAP) + text_w + s(PAD_RIGHT);
-    let height = icon_size.max(text_h) + 2 * s(PAD_Y);
+/// The tile with the icon, at `scale` (1.0 = 96 DPI).
+fn draw(icon: &[u8], scale: f32) -> Option<Picture> {
+    let icon_size = (ICON * scale).round() as i32;
+    let pad = (PAD * scale).round() as i32;
+    let size = icon_size + 2 * pad;
     let icon = icon_pixels(icon, icon_size as usize)?;
-    let icon_x = s(PAD_LEFT);
-    let icon_y = (height - icon_size) / 2;
-    let text_x = icon_x + icon_size + s(GAP);
-    let text_y = (height - text_h) / 2;
-    let (fw, fh, r) = (width as f32, height as f32, RADIUS * scale);
-    let mut bgra = Vec::with_capacity((width * height * 4) as usize);
-    for y in 0..height {
-        for x in 0..width {
-            let box_cover = rounded(x as f32 + 0.5, y as f32 + 0.5, fw, fh, r);
-            let a = BACKGROUND.3 * box_cover;
+    let (f, r) = (size as f32, RADIUS * scale);
+    let mut bgra = Vec::with_capacity((size * size * 4) as usize);
+    for y in 0..size {
+        for x in 0..size {
+            let a = BACKGROUND.3 * rounded(x as f32 + 0.5, y as f32 + 0.5, f, f, r);
             // Premultiplied red, green, blue, alpha.
             let mut px = [BACKGROUND.0 * a, BACKGROUND.1 * a, BACKGROUND.2 * a, a];
-            let (ix, iy) = (x - icon_x, y - icon_y);
+            let (ix, iy) = (x - pad, y - pad);
             if (0..icon_size).contains(&ix) && (0..icon_size).contains(&iy) {
                 let p = icon[(iy * icon_size + ix) as usize];
                 let keep = 1.0 - p[3];
@@ -552,24 +452,13 @@ fn draw(icon: &[u8], text: &str, scale: f32) -> Option<Picture> {
                     p[3] + px[3] * keep,
                 ];
             }
-            let (tx, ty) = (x - text_x, y - text_y);
-            if (0..text_w).contains(&tx) && (0..text_h).contains(&ty) {
-                let c = f32::from(mask[(ty * text_w + tx) as usize]) / 255.0;
-                let keep = 1.0 - c;
-                px = [
-                    TEXT.0 * c + px[0] * keep,
-                    TEXT.1 * c + px[1] * keep,
-                    TEXT.2 * c + px[2] * keep,
-                    c + px[3] * keep,
-                ];
-            }
             let byte = |v: f32| (v * 255.0).round().clamp(0.0, 255.0) as u8;
             bgra.extend([byte(px[2]), byte(px[1]), byte(px[0]), byte(px[3])]);
         }
     }
     Some(Picture {
-        width,
-        height,
+        width: size,
+        height: size,
         bgra,
     })
 }

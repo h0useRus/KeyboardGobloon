@@ -52,12 +52,3 @@ pub struct Usage {
     /// CPU time so far, kernel + user, in 100 ns units.
     pub cpu_time: u64,
 }
-
-/// The Caps Lock / Num Lock overlay's texts, already translated.
-#[derive(Clone, Debug, Default)]
-pub struct LockTexts {
-    pub caps_on: String,
-    pub caps_off: String,
-    pub num_on: String,
-    pub num_off: String,
-}

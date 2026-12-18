@@ -87,13 +87,8 @@ home-not-fixed = Слова на этом языке исправляют тол
 home-pack-get = Скачать пакет
 home-pack-get-tip = Скачивает пакет этого языка из релизов программы на GitHub, чтобы исправлять слова, набранные не в той раскладке
 
-# Caps Lock / Num Lock overlay
-lock-caps-on = Caps Lock включён
-lock-caps-off = Caps Lock выключен
-lock-num-on = Num Lock включён
-lock-num-off = Num Lock выключен
 general-lock-overlay = Показывать Caps Lock и Num Lock на экране
-general-lock-overlay-tip = На мгновение после нажатия Caps Lock или Num Lock небольшое окно показывает, включён он теперь или выключен.
+general-lock-overlay-tip = На мгновение после нажатия Caps Lock или Num Lock значок замка показывает, включён он теперь (закрыт) или выключен (открыт).
 general-lock-corner = Окно клавиш
 corner-top-left = Вверху слева
 corner-top-center = Вверху по центру

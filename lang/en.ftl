@@ -87,13 +87,8 @@ home-not-fixed = Only the hotkeys fix words in this language
 home-pack-get = Get pack
 home-pack-get-tip = Downloads this language's pack from the app's GitHub releases, to fix words typed in the wrong layout
 
-# Caps Lock / Num Lock overlay
-lock-caps-on = Caps Lock on
-lock-caps-off = Caps Lock off
-lock-num-on = Num Lock on
-lock-num-off = Num Lock off
 general-lock-overlay = Show Caps Lock and Num Lock on screen
-general-lock-overlay-tip = For a moment after you press Caps Lock or Num Lock, a small box shows whether it is now on or off.
+general-lock-overlay-tip = For a moment after you press Caps Lock or Num Lock, a padlock icon shows whether it is now on (closed) or off (open).
 general-lock-corner = Lock keys box
 corner-top-left = Top left
 corner-top-center = Top centre
