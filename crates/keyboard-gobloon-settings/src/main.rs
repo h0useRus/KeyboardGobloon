@@ -486,7 +486,15 @@ impl eframe::App for App {
         // A click elsewhere closes the panel, as the system's flyouts do.
         match ctx.input(|i| i.viewport().focused) {
             Some(true) => self.focused_once = true,
-            Some(false) if self.focused_once && self.place.positioned => {
+            // Not while an update downloads: closing would drop it.
+            Some(false)
+                if self.focused_once
+                    && self.place.positioned
+                    && !matches!(
+                        self.updater.state(),
+                        update::UpdateState::Downloading { .. }
+                    ) =>
+            {
                 self.focused_once = false;
                 self.close(&ctx, true);
             }

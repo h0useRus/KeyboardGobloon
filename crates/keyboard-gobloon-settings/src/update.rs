@@ -412,7 +412,12 @@ fn newest(
 
 /// Downloads (and for portable copies unpacks) the update into a temporary folder.
 fn prepare(release: &Release) -> Result<Prepared, String> {
-    let dir = std::env::temp_dir().join(format!("KeyboardGobloon-update-{}", release.version));
+    // Per process: the check on start and the panel may download the same version at once.
+    let dir = std::env::temp_dir().join(format!(
+        "KeyboardGobloon-update-{}-{}",
+        release.version,
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let bytes = agent()
@@ -424,19 +429,21 @@ fn prepare(release: &Release) -> Result<Prepared, String> {
         .limit(200 * 1024 * 1024)
         .read_to_vec()
         .map_err(|e| e.to_string())?;
-    if let Some(digest) = release
+    // Never an update without its digest (as the release pages' path).
+    let Some(digest) = release
         .asset
         .digest
         .as_deref()
         .and_then(|d| d.strip_prefix("sha256:"))
-    {
-        let got = sha256_hex(&bytes);
-        if !got.eq_ignore_ascii_case(digest) {
-            return Err(format!(
-                "{}: SHA-256 {got}, expected {digest}",
-                release.asset.name
-            ));
-        }
+    else {
+        return Err(format!("{}: no SHA-256 digest", release.asset.name));
+    };
+    let got = sha256_hex(&bytes);
+    if !got.eq_ignore_ascii_case(digest) {
+        return Err(format!(
+            "{}: SHA-256 {got}, expected {digest}",
+            release.asset.name
+        ));
     }
     let file = dir.join(&release.asset.name);
     std::fs::write(&file, &bytes).map_err(|e| e.to_string())?;
@@ -515,8 +522,11 @@ fn sha256_hex(bytes: &[u8]) -> String {
 pub fn apply(prepared: &Prepared) -> Result<(), String> {
     match prepared {
         Prepared::Installer(setup) => {
+            // The installer waits for the app to exit: it is asked only once the installer runs,
+            // so a setup that cannot start leaves the app running.
+            kbg_platform::run_installer(setup)?;
             kbg_platform::quit_app();
-            kbg_platform::run_installer(setup)
+            Ok(())
         }
         Prepared::Portable(new) => {
             let dir = exe_dir().ok_or("no exe folder")?;
