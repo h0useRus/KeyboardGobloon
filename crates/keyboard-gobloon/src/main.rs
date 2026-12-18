@@ -7,7 +7,7 @@ mod packs;
 use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU8, AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, sync_channel};
 
 use gob_i18n::I18n;
@@ -31,11 +31,20 @@ const SETTINGS_EXE: &str = "KeyboardGobloonSettings.exe";
 const INPUT_QUEUE: usize = 256;
 
 /// Bumped when the engine thread must load the language packs again (start, settings saved);
-/// 0 = auto-switching off.
+/// 0 = neither auto-switching nor typo fixing.
 static DETECTOR: AtomicU32 = AtomicU32::new(0);
+/// What the engine does as words end: [`AUTO_SWITCH`] and [`FIX_TYPOS`].
+static MODES: AtomicU8 = AtomicU8::new(0);
+const AUTO_SWITCH: u8 = 1;
+const FIX_TYPOS: u8 = 2;
 
-fn want_detector(on: bool) {
+fn want_detector(settings: &Settings) {
     static NEXT: AtomicU32 = AtomicU32::new(1);
+    let modes = (if settings.auto_switch { AUTO_SWITCH } else { 0 })
+        | (if settings.fix_typos { FIX_TYPOS } else { 0 });
+    MODES.store(modes, Ordering::Relaxed);
+    // Packs also for the typo hotkey alone.
+    let on = modes != 0 || settings.hotkeys.fix_typo.is_some();
     let wanted = if on {
         NEXT.fetch_add(1, Ordering::Relaxed)
     } else {
@@ -139,6 +148,8 @@ fn run_engine(rx: Receiver<Input>) {
                 .flatten();
             engine.set_detector(detector);
         }
+        let modes = MODES.load(Ordering::Relaxed);
+        engine.set_modes(modes & AUTO_SWITCH != 0, modes & FIX_TYPOS != 0);
         for command in engine.handle(input, &layouts) {
             match command {
                 Command::Replace { erase, text } => kbg_platform::replace(erase, &text),
@@ -181,7 +192,7 @@ fn main() {
         start_panel(&["--update".into()]);
     }
     kbg_platform::set_hotkeys(&settings.hotkeys);
-    want_detector(settings.auto_switch);
+    want_detector(&settings);
     let texts = i18n(&settings);
     let menu = tray_menu(&texts);
     set_lock_overlay(&settings);
@@ -201,7 +212,7 @@ fn main() {
             let new = load_settings();
             kbg_platform::set_hotkeys(&new.hotkeys);
             // Also picks up layouts added in Windows since.
-            want_detector(new.auto_switch);
+            want_detector(&new);
             let texts = i18n(&new);
             kbg_platform::set_tray_menu(tray_menu(&texts));
             set_lock_overlay(&new);
