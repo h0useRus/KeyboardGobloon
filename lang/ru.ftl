@@ -30,6 +30,7 @@ action-switch-layout = Сменить раскладку
 action-convert-last = Исправить последнее слово
 action-convert-selection = Исправить выделенный текст
 action-change-case = Сменить регистр выделенного
+action-paste-plain = Вставить как простой текст
 action-toggle-enabled = Включить или выключить Keyboard Gobloon
 switch-system = Windows: { $keys }
 keys-none = Не задано

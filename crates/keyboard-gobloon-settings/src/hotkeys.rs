@@ -27,6 +27,7 @@ pub fn action_key(action: Action) -> &'static str {
         Action::ConvertSelection => "action-convert-selection",
         Action::ChangeCase => "action-change-case",
         Action::ToggleEnabled => "action-toggle-enabled",
+        Action::PastePlain => "action-paste-plain",
     }
 }
 

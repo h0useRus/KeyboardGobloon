@@ -30,6 +30,7 @@ action-switch-layout = Switch the layout
 action-convert-last = Fix the last word
 action-convert-selection = Fix the selected text
 action-change-case = Change the case of the selection
+action-paste-plain = Paste as plain text
 action-toggle-enabled = Turn Keyboard Gobloon on or off
 switch-system = Windows: { $keys }
 keys-none = Not set
