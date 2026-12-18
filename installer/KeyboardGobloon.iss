@@ -35,9 +35,9 @@ WizardStyle=modern
 ; all users too).
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
-; The running app holds this mutex (kbg-platform instance.rs): setup and uninstall ask to
-; close it first.
-AppMutex=KeyboardGobloon.instance
+; The running app and the open panel hold these mutexes (kbg-platform instance.rs, update.rs):
+; setup and uninstall ask to close them first.
+AppMutex=KeyboardGobloon.instance,KeyboardGobloon.panel
 
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
@@ -55,7 +55,7 @@ Name: "desktopicon"; Description: "{cm:DesktopIcon}"; Flags: unchecked
 
 [Files]
 Source: "..\target\release\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
-; The settings window (opened from the tray).
+; The panel (opened from the tray icon).
 Source: "..\target\release\KeyboardGobloonSettings.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\lang\*.ftl"; DestDir: "{app}\lang"; Flags: ignoreversion
 ; English and Russian language packs (release.yml downloads them from the `packs` release).
@@ -73,3 +73,29 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; An update started by the panel (/UPDATE=1, silent): start the app again.
+Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: IsUpdate
+
+[Code]
+{ Started by Keyboard Gobloon's updater (the panel runs the new setup with /UPDATE=1). }
+function IsUpdate(): Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;
+
+{ An update: the app and the panel are closing; give them up to 15 seconds. }
+function InitializeSetup(): Boolean;
+var
+  Waited: Integer;
+begin
+  if IsUpdate() then
+  begin
+    Waited := 0;
+    while CheckForMutexes('KeyboardGobloon.instance,KeyboardGobloon.panel') and (Waited < 15000) do
+    begin
+      Sleep(250);
+      Waited := Waited + 250;
+    end;
+  end;
+  Result := True;
+end;

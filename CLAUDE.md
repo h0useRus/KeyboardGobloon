@@ -26,9 +26,22 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   inject.rs = SendInput (Backspaces + KEYEVENTF_UNICODE, dwExtraInfo "KBG0"); layouts.rs = HKLs, ToUnicodeEx with
   flag 4 (keeps dead-key state), WM_INPUTLANGCHANGEREQUEST to the foreground window, `layout_serves` (HKL vs a
   pack's KLIDs by main language); mapped.rs = read-only file mappings for packs (not private memory); tray.rs = hidden window +
-  Shell_NotifyIcon on the main thread (re-added on TaskbarCreated); instance.rs = named mutex
+  Shell_NotifyIcon on the main thread (re-added on TaskbarCreated; left click = `TrayEvent::OpenPanel`, right click =
+  menu; registered messages from the panel: reload, recording, enabled (SendMessage: 0 asks, 1 off, 2 on, answer
+  1 + on), panel-closed (a click within 400 ms after does not reopen it)); panel.rs = the panel's helpers (work area +
+  DPI scale, cloak, animations setting, close a window by title, the app's memory/CPU via its tray window's process);
+  overlay.rs = the Caps Lock / Num Lock tile (Joystick Gobloon's overlay style: #1b1d22 at 80 %, radius 12, only the
+  64 px padlock icon + 10 px padding, no text): the hook posts WM_LOCK on the key's release, the tray reads GetKeyState 30 ms later and shows a
+  layered click-through topmost window (UpdateLayeredWindow, premultiplied DIB drawn in code, icons from
+  assets/icon/lock/*.png decoded by `png` and box-scaled) at the settings' corner of the screen in front for 1.5 s,
+  then a 200 ms fade (timers only while shown); only a changed state shows it. Example `lock_overlay` shows every
+  state (screenshot it); the panel posts `KeyboardGobloon.lock-preview` when a corner is picked.
+  instance.rs = named mutex; update.rs = updates' Windows parts (installed copy = unins000.exe next to the exe,
+  silent installer /UPDATE=1, quit_app = WM_CLOSE to the tray window + its pid, wait_for_process, the panel's mutex
+  `KeyboardGobloon.panel` the installer waits for)
 - crates/kbg-settings  settings.gob model (TOML, broken values fall back to defaults), `Hotkey` (modifiers + VK, written
-  `Shift+Pause`; a lone modifier like `RCtrl` is a tap), `Action` (every hotkey action), `data_dir`
+  `Shift+Pause`; a lone modifier like `RCtrl` is a tap), `Action` (every hotkey action), `data_dir`, `accent`,
+  `lock_overlay` + `lock_overlay_corner` (`Corner`, default bottom-right)
 - crates/kbg-pack-builder  CLI + lib, not shipped: a source folder (`source.toml`: code, KLIDs, license, alphabet, word
   lists of `word [count]`) -> `<code>.lng` (a zip) with pack.toml, words.fst (word -> Zipf x 10, 0 = no count) and
   trigrams.bin (letter-trigram costs, format in trigrams.rs), plus packs.json (size, SHA-256, URL). Deterministic zips
@@ -44,13 +57,28 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   `Detector` on the engine thread, again after every settings save (`auto_switch` off = none);
   selection actions go through selection.rs (Ctrl+C, type the result, restore the clipboard text);
   logfile.rs; build.rs embeds version + Windows resources
-- crates/keyboard-gobloon-settings  settings window -> KeyboardGobloonSettings.exe (eframe with the glow renderer:
-  wgpu took ~400 MB; egui + gob-ui, Joystick Gobloon's look): General (autostart, theme buttons, language), Hotkeys
-  (record via held_keys polling; the app's hotkeys rest while recording), Languages (languages.rs: packs.json from the
-  `packs` release on first open, downloads checked by size + SHA-256 into <data>\packs\<code>.lng, ureq over native-tls),
-  About. Saves on every change and posts
-  `KeyboardGobloon.reload` to the app's hidden window (class `KeyboardGobloon.tray`). Debug builds open a tab from
-  env `KEYBOARD_GOBLOON_TAB` = general | hotkeys | languages | about (for screenshots)
+- crates/keyboard-gobloon-settings  the panel -> KeyboardGobloonSettings.exe, Monitor Gobloon's panel design (eframe
+  glow: wgpu took ~400 MB; egui + gob-ui): frameless 400 x 650 px flyout above the tray icon (one height for every view so
+  switching never resizes it; taller content grows it, never shrinks while open) (`--at x,y`; `--settings` from
+  the menu opens on General), transparent and cloaked until it fits its content, then slides in (gob-ui `Reveal`);
+  closes on focus loss (posts panel-closed first), Esc, or a second tray click (the app closes it by title). Header
+  (logo + name / back + Settings, heart = PayPal, gear), footer (the app's memory/CPU read every second, notes for
+  6 s, version). home_view.rs: cards as Monitor's screen cards (accent mark, strong title, small weak line, a button on the
+  right): Keyboard Gobloon (Turn on/off via the app, auto-switch, hotkeys at a glance), then one card per installed
+  layout with its language pack (languages.rs: Get pack loads packs.json from the `packs` release only on that click,
+  downloads checked by size + SHA-256 into <data>\packs\<code>.lng, ureq over native-tls; then Update / delete).
+  settings_view.rs tabs as Monitor's (always named): Hotkeys (hotkeys.rs, Monitor's rows: click the keys to record
+  via held_keys polling, Esc cancels, Backspace clears; the app's hotkeys rest meanwhile), General (switches, then
+  theme icon toggles, accent colour, lock box corner, language), About (about_view.rs, Monitor's: channel combo
+  Releases only / Alpha builds too, update state, Check for updates / Update now). update.rs = Monitor's updater
+  (GitHub API, release pages when it refuses, SHA-256 digests, installer or portable swap by files.gob; settings.gob
+  never touched): the panel does it so the app has no HTTP client; on start the app runs `KeyboardGobloonSettings.exe
+  --update` (setting `check_updates`, release builds) which checks and installs without a window. Installing asks the
+  app to exit; the installer (Check: IsUpdate) or the new portable app (`--wait-pid`) starts it again; .old files are
+  removed when the panel next starts. Saves on every change and posts
+  `KeyboardGobloon.reload` to the app's hidden window (class `KeyboardGobloon.tray`). `KEYBOARD_GOBLOON_DEMO=1` = a
+  normal window with a made-up app state, nothing saved; debug builds open the view in `KEYBOARD_GOBLOON_VIEW` =
+  home | hotkeys | general | about (screenshots: PrintWindow, never clicks)
 
 ## Rules
 - **No AI attribution, ever** (the user's top rule): no "Co-Authored-By: Claude", no "Generated with Claude Code",
@@ -72,12 +100,14 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
 - Settings: TOML in %APPDATA%\KeyboardGobloon\settings.gob; a `settings.gob` next to the exe makes that folder the data
   folder (portable). Log: KeyboardGobloon.log there (`log` crate, English).
 - Logo: assets/icon/KeyboardGobloon.svg (the goblin as a green keycap, no letters: nothing language-specific);
-  `python tools/icon.py` renders it with headless Chrome into the .ico (all sizes) and the 256 px PNG. Drafts of
+  `python tools/icon.py` renders it with headless Chrome into the .ico (all sizes) and the 256 px PNG, and
+  assets/icon/lock/*.svg (the lock keys box icons: caps/num on/off, neutral, no goblin) into 128 px PNGs; their
+  variants are in assets/icon/drafts/lock (preview.html). Drafts of
   rejected variants in assets/icon/drafts. The tray never shows the logo: a plain green keycap with the language as two
   letters or the country flag (drafts/tray-*.svg; the user approved that design).
 - Repo files as Monitor Gobloon's: .github/CONTRIBUTING.md (crates table, translations, packs), ISSUE_TEMPLATE (bug,
-  idea), pull_request_template.md, docs/CODE_SIGNING.md (SignPath policy + privacy: the Languages tab is the only
-  network access). Keep them true when crates, network use or the log change.
+  idea), pull_request_template.md, docs/CODE_SIGNING.md (SignPath policy + privacy: updates and Get pack on Home
+  are the only network access, both from the panel's exe). Keep them true when crates, network use or the log change.
 - Website: site/ is h0userus.github.io/keyboard-gobloon/ (styles.css + main.js copied from Joystick Gobloon's site -
   keep them in step; our additions in keyboard.css). website.yml pushes it to the Pages repo h0useRus/keyboard-gobloon
   on main (deploy key secret KEYBOARD_GOBLOON_DEPLOY_KEY), so the site describes the released version. User
@@ -90,11 +120,11 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   `Release-As: X.Y.Z` commit footer sets it outright. Never bump by hand.
 - Releases (release.yml): push to `main` publishes `v<version>`, push to `dev` a pre-release `v<version>-alpha.<run>`;
   both ship the Inno Setup installer (installer/KeyboardGobloon.iss, per-user, no admin) and a portable zip (with an
-  empty settings.gob, which makes it portable). A final release's notes are the release request's text (write it for
+  empty settings.gob, which makes it portable, and files.gob: the files an update replaces). A final release's notes are the release request's text (write it for
   users); alpha builds get GitHub's generated notes.
   SignPath signing on main when SIGNPATH_API_TOKEN is set. The installer and zip bundle en.lng + ru.lng from the GitHub
   release `packs`, which packs.yml rebuilds (all languages + packs.json, files replaced in place) when packs/, the pack
-  tools or kbg-pack-builder change; the settings window downloads the other languages from it. CI (ci.yml): commit messages, fmt, cargo-machete,
+  tools or kbg-pack-builder change; the panel's Get pack buttons download the other languages from it. CI (ci.yml): commit messages, fmt, cargo-machete,
   clippy -D warnings, tests on work branches and PRs. Workflows: least `permissions` per job, third-party actions
   pinned to a commit SHA (`# vX.Y.Z` comment; GitHub's own `actions/*` by tag), user-typed values (branch names,
   inputs) through `env:`, never pasted into a script.

@@ -11,15 +11,19 @@ kbg-settings.workspace = true
 log.workspace = true
 
 [target.'cfg(windows)'.dependencies]
+# The Caps Lock / Num Lock overlay's icons (assets/icon/lock/*.png), decoded when shown.
+png = "0.18"
 windows = { workspace = true, features = [
     "Win32_Foundation",
     "Win32_Globalization",
+    "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
     "Win32_Security",
     "Win32_System_DataExchange",
     "Win32_System_LibraryLoader",
     "Win32_System_Memory",
     "Win32_System_Ole",
+    "Win32_System_ProcessStatus",
     "Win32_System_Registry",
     "Win32_System_SystemInformation",
     "Win32_System_Threading",

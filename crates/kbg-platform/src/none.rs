@@ -7,7 +7,7 @@ use std::sync::mpsc::SyncSender;
 use kbg_core::{Input, LayoutId, Layouts, Stroke};
 use kbg_settings::Hotkeys;
 
-use crate::{TrayEvent, TrayMenu};
+use crate::{ScreenRect, TrayEvent, TrayMenu, Usage};
 
 pub struct InputHook;
 
@@ -115,3 +115,86 @@ pub fn focus_window(_title: &str) -> bool {
 }
 
 pub fn allow_foreground() {}
+
+pub fn language_name(_layout: LayoutId) -> String {
+    String::new()
+}
+
+pub fn app_enabled() -> Option<bool> {
+    None
+}
+
+pub fn set_app_enabled(_on: bool) -> Option<bool> {
+    None
+}
+
+pub fn notify_panel_closed() -> bool {
+    false
+}
+
+pub fn animations() -> bool {
+    true
+}
+
+pub fn cloak(_window: isize, _on: bool) {}
+
+pub fn cursor() -> (i32, i32) {
+    (0, 0)
+}
+
+pub fn work_area_at(_x: i32, _y: i32) -> (ScreenRect, f32) {
+    (
+        ScreenRect {
+            x: 0,
+            y: 0,
+            w: 1280,
+            h: 720,
+        },
+        1.0,
+    )
+}
+
+pub fn close_window(_title: &str) -> bool {
+    false
+}
+
+pub fn own_usage() -> Usage {
+    Usage::default()
+}
+
+pub fn app_usage() -> Option<Usage> {
+    None
+}
+
+pub fn set_lock_overlay(_on: bool, _corner: kbg_settings::Corner) {}
+
+pub fn preview_lock_overlay() -> bool {
+    false
+}
+
+#[doc(hidden)]
+pub fn sample_lock_overlay(_caps: bool, _on: bool, _corner: kbg_settings::Corner) {}
+
+pub fn installed_copy(_exe_dir: &std::path::Path) -> bool {
+    false
+}
+
+pub fn update_asset(installed: bool) -> &'static str {
+    if installed {
+        "-setup.exe"
+    } else {
+        "-portable.zip"
+    }
+}
+
+pub fn run_installer(_setup: &std::path::Path) -> Result<(), String> {
+    Err("updates need Windows".into())
+}
+
+pub fn wait_for_process(_pid: u32, _timeout: std::time::Duration) {}
+
+pub fn quit_app() -> Option<u32> {
+    None
+}
+
+pub fn mark_panel() {}

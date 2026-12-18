@@ -24,7 +24,7 @@ pub const LANGUAGES: &[(&str, &str)] = &[
     ("ru", include_str!("../../../lang/ru.ftl")),
 ];
 
-/// The settings window next to this exe; its window title is the product name.
+/// The settings panel next to this exe; its window title is the product name.
 const SETTINGS_EXE: &str = "KeyboardGobloonSettings.exe";
 
 /// Room for bursts of keys while the engine thread is busy typing a conversion.
@@ -76,11 +76,27 @@ fn tray_menu(i18n: &I18n) -> TrayMenu {
     }
 }
 
-/// Opens the settings window, or brings it to the front when it is open already.
-fn open_settings() {
-    if kbg_platform::focus_window(APP_NAME) {
-        return;
+/// The Caps Lock / Num Lock overlay as the settings say.
+fn set_lock_overlay(settings: &Settings) {
+    kbg_platform::set_lock_overlay(settings.lock_overlay, settings.lock_overlay_corner);
+}
+
+/// `--wait-pid <pid>` (an update restarted the app): waits, at most 15 s, for the copy it
+/// replaces to exit, so the single-instance check does not see it.
+fn wait_for_previous() {
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(pid) = args
+        .iter()
+        .position(|a| a == "--wait-pid")
+        .and_then(|i| args.get(i + 1))
+        .and_then(|p| p.parse::<u32>().ok())
+    {
+        kbg_platform::wait_for_process(pid, std::time::Duration::from_secs(15));
     }
+}
+
+/// Starts the settings panel with `args`.
+fn start_panel(args: &[String]) {
     let Some(exe) = std::env::current_exe()
         .ok()
         .and_then(|exe| exe.parent().map(|dir| dir.join(SETTINGS_EXE)))
@@ -88,8 +104,22 @@ fn open_settings() {
         return;
     };
     kbg_platform::allow_foreground();
-    if let Err(e) = std::process::Command::new(&exe).spawn() {
+    if let Err(e) = std::process::Command::new(&exe).args(args).spawn() {
         log::error!("{} could not be started: {e}", exe.display());
+    }
+}
+
+/// A click on the tray icon: the panel opens next to it (`x`, `y`), or closes when it is open.
+fn toggle_panel(x: i32, y: i32) {
+    if !kbg_platform::close_window(APP_NAME) {
+        start_panel(&["--at".into(), format!("{x},{y}")]);
+    }
+}
+
+/// "Settings…" in the menu: the panel opens on its settings, or comes to the front.
+fn open_settings() {
+    if !kbg_platform::focus_window(APP_NAME) {
+        start_panel(&["--settings".into()]);
     }
 }
 
@@ -136,14 +166,21 @@ fn run_engine(rx: Receiver<Input>) {
 }
 
 fn main() {
+    wait_for_previous();
     if !kbg_platform::claim_instance() {
         return;
     }
     logfile::init();
     let settings = load_settings();
+    // The panel's exe looks for a new version without a window: no HTTP client in this process.
+    if settings.check_updates && !cfg!(debug_assertions) {
+        start_panel(&["--update".into()]);
+    }
     kbg_platform::set_hotkeys(&settings.hotkeys);
     want_detector(settings.auto_switch);
-    let menu = tray_menu(&i18n(&settings));
+    let texts = i18n(&settings);
+    let menu = tray_menu(&texts);
+    set_lock_overlay(&settings);
     let (tx, rx) = sync_channel(INPUT_QUEUE);
     let Some(hook) = kbg_platform::start_input(tx) else {
         log::error!("no keyboard input: exiting");
@@ -154,13 +191,16 @@ fn main() {
         .spawn(move || run_engine(rx));
     let settings = Rc::new(RefCell::new(settings));
     let on_event = move |event| match event {
+        TrayEvent::OpenPanel { x, y } => toggle_panel(x, y),
         TrayEvent::OpenSettings => open_settings(),
         TrayEvent::Reload => {
             let new = load_settings();
             kbg_platform::set_hotkeys(&new.hotkeys);
             // Also picks up layouts added in Windows since.
             want_detector(new.auto_switch);
-            kbg_platform::set_tray_menu(tray_menu(&i18n(&new)));
+            let texts = i18n(&new);
+            kbg_platform::set_tray_menu(tray_menu(&texts));
+            set_lock_overlay(&new);
             log::info!("settings reloaded");
             *settings.borrow_mut() = new;
         }

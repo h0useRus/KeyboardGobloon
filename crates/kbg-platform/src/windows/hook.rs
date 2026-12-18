@@ -172,6 +172,9 @@ impl State {
         if !down {
             // Switch keys act on release: the tray looks at the layout again.
             super::tray::notify_input();
+            if matches!(vk, VK_CAPITAL | VK_NUMLOCK) {
+                super::tray::notify_lock_key();
+            }
         }
         if let Some(bit) = modifier(vk) {
             if down {

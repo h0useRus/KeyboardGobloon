@@ -24,9 +24,31 @@ pub struct TrayMenu {
 
 /// What the tray asks of the app; handled on the tray's thread.
 pub enum TrayEvent {
+    /// A left click on the icon, at this point (physical pixels): open the panel there, or
+    /// close it when it is open.
+    OpenPanel { x: i32, y: i32 },
+    /// "Settings…" in the menu.
     OpenSettings,
     /// The settings window saved settings.gob.
     Reload,
     /// The settings window records a hotkey (true) or stopped (false): hotkeys rest meanwhile.
     Recording(bool),
+}
+
+/// A rectangle on the screen, in physical pixels.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ScreenRect {
+    pub x: i32,
+    pub y: i32,
+    pub w: i32,
+    pub h: i32,
+}
+
+/// What a process uses.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Usage {
+    /// Private bytes.
+    pub memory: u64,
+    /// CPU time so far, kernel + user, in 100 ns units.
+    pub cpu_time: u64,
 }

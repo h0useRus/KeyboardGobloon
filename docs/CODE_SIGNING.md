@@ -12,7 +12,7 @@ Final releases of Keyboard Gobloon published on the
 - the installer `KeyboardGobloon-<version>-setup.exe`.
 
 Pre-release (alpha) builds are not signed. Language packs (`.lng` files) are data, not programs: they are not
-signed; the settings window checks each download against the size and SHA-256 listed in `packs.json`.
+signed; the panel checks each download against the size and SHA-256 listed in `packs.json`.
 
 Every signed file is built from the source code in this repository by GitHub Actions
 ([release.yml](../.github/workflows/release.yml)) and submitted to SignPath from that workflow;
@@ -38,8 +38,16 @@ layout, and stores its settings and log in `%APPDATA%\KeyboardGobloon`. What you
 stored or sent: the log holds counts and events only. Links in the *About* tab open in the web browser
 only when you click them.
 
-Network access happens only in the settings window's *Languages* tab: when you open it, it reads the
-list of language packs (`packs.json`) from this project's GitHub releases, and it downloads a pack from
-there when you press its download or update button.
+Network access goes only to this project's GitHub releases, in two cases:
+
+- **Updates:** on start (when *Check for a new version on startup and install it* is on, the default)
+  and when you press *Check for updates* in the *About* tab, it asks GitHub for the newest release of
+  the chosen channel (releases only, or alpha builds too), and downloads and installs it when it is
+  newer. Downloads are checked against the SHA-256 digest GitHub keeps for every release file.
+- **Language packs:** when you press *Get pack* on a keyboard layout in the panel, it reads the list of
+  language packs (`packs.json`) and downloads that language's pack (and *Update* a newer version).
+
+The background app itself never connects anywhere: the panel's program does both, also the check on
+start (`KeyboardGobloonSettings.exe --update`, without a window).
 
 No personal data, telemetry or usage statistics are collected or sent.

@@ -5,7 +5,9 @@ use std::ffi::c_void;
 
 use kbg_core::{Key, LayoutId, Layouts, Stroke};
 use windows::Win32::Foundation::{LPARAM, WPARAM};
-use windows::Win32::Globalization::{GetLocaleInfoW, LOCALE_SISO639LANGNAME};
+use windows::Win32::Globalization::{
+    GetLocaleInfoW, LOCALE_SISO639LANGNAME, LOCALE_SLOCALIZEDLANGUAGENAME,
+};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyboardLayout, GetKeyboardLayoutList, HKL, MAPVK_VK_TO_VSC_EX, MAPVK_VSC_TO_VK_EX,
     MapVirtualKeyExW, ToUnicodeEx, VK_CAPITAL, VK_CONTROL, VK_LCONTROL, VK_MENU, VK_RMENU,
@@ -129,6 +131,15 @@ pub fn language_letters(layout: LayoutId) -> String {
         return "??".into();
     }
     code.chars().take(2).collect::<String>().to_uppercase()
+}
+
+/// The layout's language by name, in the language of Windows (`English`, `Russian`).
+pub fn language_name(layout: LayoutId) -> String {
+    let lang = (layout.0 & 0xFFFF) as u32;
+    let mut buf = [0u16; 128];
+    // SAFETY: the buffer is as long as the slice says.
+    let len = unsafe { GetLocaleInfoW(lang, LOCALE_SLOCALIZEDLANGUAGENAME, Some(&mut buf)) };
+    String::from_utf16_lossy(buf.get(..(len.max(1) as usize - 1)).unwrap_or(&[]))
 }
 
 /// Whether `layout` types the language of one of `klids` (keyboard layout ids like `00000419`).
