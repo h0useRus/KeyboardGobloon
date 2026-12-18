@@ -15,7 +15,13 @@ use windows::Win32::System::Memory::{
 };
 use windows::Win32::System::Ole::CF_UNICODETEXT;
 
+use std::os::windows::ffi::OsStrExt;
+
+use windows::Win32::System::DataExchange::RegisterClipboardFormatW;
+use windows::core::{PCWSTR, w};
+
 use super::inject;
+use crate::{ClipboardImage, Pasted};
 
 /// How long the window may take to put the selection on the clipboard.
 const COPY_WAIT: Duration = Duration::from_millis(400);
@@ -104,20 +110,8 @@ impl Clipboard {
             if HANDLE_FORMATS.contains(&format) || ole_format(format) {
                 continue;
             }
-            // SAFETY: the clipboard is open; the memory is locked while it is copied.
-            let bytes = unsafe {
-                let Ok(handle) = GetClipboardData(format) else {
-                    continue;
-                };
-                let memory = HGLOBAL(handle.0);
-                let size = GlobalSize(memory);
-                let ptr = GlobalLock(memory) as *const u8;
-                if ptr.is_null() {
-                    continue;
-                }
-                let bytes = std::slice::from_raw_parts(ptr, size).to_vec();
-                let _ = GlobalUnlock(memory);
-                bytes
+            let Some(bytes) = self.bytes(format) else {
+                continue;
             };
             total += bytes.len();
             if total > limit {
@@ -130,22 +124,12 @@ impl Clipboard {
 
     /// Puts `saved` back, all formats.
     fn restore(&self, saved: &[(u32, Vec<u8>)]) {
-        // SAFETY: the clipboard is open; each block is filled before it is handed over, and
-        // belongs to the clipboard afterwards.
+        // SAFETY: the clipboard is open.
         unsafe {
             let _ = EmptyClipboard();
-            for (format, bytes) in saved {
-                let Ok(memory) = GlobalAlloc(GMEM_MOVEABLE, bytes.len().max(1)) else {
-                    continue;
-                };
-                let ptr = GlobalLock(memory) as *mut u8;
-                if ptr.is_null() {
-                    continue;
-                }
-                std::ptr::copy_nonoverlapping(bytes.as_ptr(), ptr, bytes.len());
-                let _ = GlobalUnlock(memory);
-                let _ = SetClipboardData(*format, Some(HANDLE(memory.0)));
-            }
+        }
+        for (format, bytes) in saved {
+            self.put(*format, bytes);
         }
     }
 }
@@ -161,30 +145,72 @@ fn ole_format(format: u32) -> bool {
     }
 }
 
-/// Pastes the clipboard's text without its formatting: the clipboard holds only the text for one
-/// Ctrl+V, then gets everything back, so the next Ctrl+V pastes as before (unless something
-/// new was copied meanwhile). Nothing happens when the clipboard holds no text.
+/// Pastes the clipboard's text without its formatting ([`paste`] with its own text). Nothing
+/// happens when the clipboard holds no text.
 pub fn paste_plain() {
+    if let Some(text) = clipboard_text() {
+        paste(Pasted::Text(text), false);
+    }
+}
+
+/// The clipboard's text.
+pub fn clipboard_text() -> Option<String> {
+    Clipboard::open()?.text()
+}
+
+/// The clipboard's formatted text, as the `HTML Format` Windows programs share (a header with
+/// offsets, then the page; UTF-8).
+pub fn clipboard_html() -> Option<String> {
+    let clipboard = Clipboard::open()?;
+    let bytes = clipboard.bytes(registered(w!("HTML Format"))?)?;
+    let end = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
+    Some(String::from_utf8_lossy(&bytes[..end]).into_owned())
+}
+
+/// The clipboard's picture: the PNG browsers and many programs put there, else the bitmap.
+pub fn clipboard_image() -> Option<ClipboardImage> {
+    let clipboard = Clipboard::open()?;
+    if let Some(png) = registered(w!("PNG")).and_then(|f| clipboard.bytes(f)) {
+        return Some(ClipboardImage::Png(png));
+    }
+    // CF_DIBV5, then CF_DIB (Windows makes each from the other).
+    [17, 8]
+        .into_iter()
+        .find_map(|f| clipboard.bytes(f))
+        .map(ClipboardImage::Dib)
+}
+
+/// A registered clipboard format's number.
+fn registered(name: PCWSTR) -> Option<u32> {
+    // SAFETY: a constant name.
+    let format = unsafe { RegisterClipboardFormatW(name) };
+    (format != 0).then_some(format)
+}
+
+/// Pastes `content` into the window in front: the clipboard holds only it for one Ctrl+V, then
+/// gets everything back, so the next Ctrl+V pastes as before (unless something new was copied
+/// meanwhile). `wait`: return once the clipboard is back (a process about to exit); else it comes
+/// back from a short thread, not to hold up typing.
+pub fn paste(content: Pasted, wait: bool) {
     inject::release_modifiers();
     let saved = {
         let Some(clipboard) = Clipboard::open() else {
             return;
         };
-        let Some(text) = clipboard.text() else {
-            return;
-        };
         let saved = clipboard.save(MAX_SAVED);
         if saved.is_none() {
-            log::info!("clipboard too large to keep: plain text stays on it");
+            log::info!("clipboard too large to keep: the pasted content stays on it");
         }
-        clipboard.set_text(&text);
+        match &content {
+            Pasted::Text(text) => clipboard.set_text(text),
+            Pasted::Files(files) => clipboard.set_files(files),
+        }
         saved
     };
     // SAFETY: a plain counter.
     let ours = unsafe { GetClipboardSequenceNumber() };
     inject::paste();
     let Some(saved) = saved else { return };
-    // Waiting here would hold up typing: the clipboard comes back from a short thread.
     let restore = move || {
         std::thread::sleep(PASTE_WAIT);
         // SAFETY: as above.
@@ -195,11 +221,78 @@ pub fn paste_plain() {
             clipboard.restore(&saved);
         }
     };
+    if wait {
+        restore();
+        return;
+    }
     if let Err(e) = std::thread::Builder::new()
         .name("kbg-paste".into())
         .spawn(restore)
     {
         log::warn!("clipboard not restored: {e}");
+    }
+}
+
+impl Clipboard {
+    /// One format's data, when it is memory.
+    fn bytes(&self, format: u32) -> Option<Vec<u8>> {
+        // SAFETY: the clipboard is open; the memory is locked while it is copied.
+        unsafe {
+            IsClipboardFormatAvailable(format).ok()?;
+            let handle = GetClipboardData(format).ok()?;
+            let memory = HGLOBAL(handle.0);
+            let size = GlobalSize(memory);
+            let ptr = GlobalLock(memory) as *const u8;
+            if ptr.is_null() {
+                return None;
+            }
+            let bytes = std::slice::from_raw_parts(ptr, size).to_vec();
+            let _ = GlobalUnlock(memory);
+            Some(bytes)
+        }
+    }
+
+    /// Files to paste into a folder (as Explorer copies them): CF_HDROP, copied not moved.
+    fn set_files(&self, files: &[std::path::PathBuf]) {
+        // DROPFILES: offset of the list, a point, two flags (the last: wide names).
+        let mut block: Vec<u8> = Vec::new();
+        block.extend(20u32.to_le_bytes());
+        block.extend([0u8; 8]);
+        block.extend(0u32.to_le_bytes());
+        block.extend(1u32.to_le_bytes());
+        for file in files {
+            for unit in file.as_os_str().encode_wide().chain([0]) {
+                block.extend(unit.to_le_bytes());
+            }
+        }
+        block.extend([0u8, 0]);
+        // SAFETY: the clipboard is open (see `put`).
+        unsafe {
+            let _ = EmptyClipboard();
+        }
+        self.put(15, &block);
+        if let Some(effect) = registered(w!("Preferred DropEffect")) {
+            // DROPEFFECT_COPY
+            self.put(effect, &1u32.to_le_bytes());
+        }
+    }
+
+    /// Adds one format's data.
+    fn put(&self, format: u32, bytes: &[u8]) {
+        // SAFETY: the clipboard is open; the block is filled before it is handed over, and
+        // belongs to the clipboard afterwards.
+        unsafe {
+            let Ok(memory) = GlobalAlloc(GMEM_MOVEABLE, bytes.len().max(1)) else {
+                return;
+            };
+            let ptr = GlobalLock(memory) as *mut u8;
+            if ptr.is_null() {
+                return;
+            }
+            std::ptr::copy_nonoverlapping(bytes.as_ptr(), ptr, bytes.len());
+            let _ = GlobalUnlock(memory);
+            let _ = SetClipboardData(format, Some(HANDLE(memory.0)));
+        }
     }
 }
 

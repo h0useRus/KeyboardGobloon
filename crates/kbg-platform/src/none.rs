@@ -63,6 +63,24 @@ pub fn transform_selection(_change: impl FnOnce(&str) -> Option<String>) {}
 
 pub fn paste_plain() {}
 
+pub fn paste(_content: crate::Pasted, _wait: bool) {}
+
+pub fn clipboard_text() -> Option<String> {
+    None
+}
+
+pub fn clipboard_html() -> Option<String> {
+    None
+}
+
+pub fn clipboard_image() -> Option<crate::ClipboardImage> {
+    None
+}
+
+pub fn recognize_text(_width: u32, _height: u32, _bgra: &[u8]) -> Result<String, String> {
+    Err("text recognition needs Windows".into())
+}
+
 pub fn claim_instance() -> bool {
     true
 }

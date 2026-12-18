@@ -44,6 +44,23 @@ pub struct ScreenRect {
     pub h: i32,
 }
 
+/// What a paste puts on the clipboard for its one Ctrl+V.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Pasted {
+    Text(String),
+    /// Files, pasted into a folder as copies.
+    Files(Vec<std::path::PathBuf>),
+}
+
+/// A picture on the clipboard, as it was there.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ClipboardImage {
+    /// A PNG file's bytes.
+    Png(Vec<u8>),
+    /// A device-independent bitmap: BITMAPINFOHEADER (or a V5 header), colour masks, pixels.
+    Dib(Vec<u8>),
+}
+
 /// What a process uses.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Usage {
