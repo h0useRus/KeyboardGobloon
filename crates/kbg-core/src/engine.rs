@@ -5,6 +5,8 @@ use crate::keys::{LayoutId, Stroke};
 
 /// Longest word kept; longer ones are not converted (nobody mistypes a whole line as one word).
 const MAX_WORD: usize = 64;
+/// Short words kept waiting for the next word (`I a ...`).
+const MAX_BEFORE: usize = 3;
 
 /// What the platform reports from the keyboard and mouse.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,6 +60,13 @@ pub fn next_layout(layouts: &dyn Layouts, current: LayoutId) -> Option<LayoutId>
     installed.get(next).copied().filter(|&l| l != current)
 }
 
+/// A word before the last one, as keys, with the characters it shows and the spaces after it.
+struct Before {
+    word: Vec<Stroke>,
+    shown: usize,
+    spaces: usize,
+}
+
 /// The last word typed, as keys, and the spaces typed after it.
 #[derive(Default)]
 pub struct Engine {
@@ -74,6 +83,16 @@ pub struct Engine {
     auto_from: Option<LayoutId>,
     /// Converts words typed in the wrong layout as they end; `None` = auto-switching is off.
     detector: Option<Detector>,
+    /// The word ended too short for the detector to judge, in this layout: it waits in
+    /// `before` when the next word starts.
+    short_in: Option<LayoutId>,
+    /// Short words right before this one (oldest first), all typed in `before_in`: when the
+    /// detector moves the next word to another layout, those that belong there go along
+    /// (`Ш ьфлу` becomes `I make`, not `Ш make`).
+    before: Vec<Before>,
+    before_in: Option<LayoutId>,
+    /// The words before this one that were converted with it, shown in `shown_in` too.
+    prefix: Vec<Before>,
 }
 
 impl Engine {
@@ -130,7 +149,7 @@ impl Engine {
 
     fn text(&mut self, stroke: Stroke) {
         if self.trailing > 0 {
-            self.clear();
+            self.next_word();
         }
         if self.overflow {
             return;
@@ -147,6 +166,10 @@ impl Engine {
     fn backspace(&mut self) {
         if self.trailing > 0 {
             self.trailing -= 1;
+            if self.trailing == 0 {
+                // Back into the word: it is judged again at its next space.
+                self.short_in = None;
+            }
         } else if self.overflow || self.shown != self.word.len() {
             // Inside a word we don't know, or one whose characters no longer match its keys.
             self.clear();
@@ -159,16 +182,45 @@ impl Engine {
     }
 
     fn clear(&mut self) {
+        self.clear_word();
+        self.before.clear();
+        self.before_in = None;
+    }
+
+    fn clear_word(&mut self) {
         self.word.clear();
         self.shown = 0;
         self.trailing = 0;
         self.overflow = false;
         self.shown_in = None;
         self.auto_from = None;
+        self.short_in = None;
+        self.prefix.clear();
+    }
+
+    /// A new word starts after spaces: a short word the detector could not judge waits for it,
+    /// anything else ends what came before.
+    fn next_word(&mut self) {
+        let waits = self
+            .short_in
+            .filter(|&l| self.before_in.is_none_or(|b| b == l) && self.before.len() < MAX_BEFORE);
+        let Some(layout) = waits else {
+            self.clear();
+            return;
+        };
+        let word = std::mem::replace(&mut self.word, Vec::with_capacity(MAX_WORD));
+        self.before.push(Before {
+            word,
+            shown: self.shown,
+            spaces: self.trailing,
+        });
+        self.before_in = Some(layout);
+        self.clear_word();
     }
 
     /// The word just got its first space: retype it if the detector says it is in the wrong layout.
     fn word_ended(&mut self, layouts: &dyn Layouts) -> Vec<Command> {
+        self.short_in = None;
         // A word we converted already, or one whose characters no longer match its keys.
         if self.shown_in.is_some() || self.shown != self.word.len() {
             return Vec::new();
@@ -177,8 +229,25 @@ impl Engine {
             return Vec::new();
         };
         let Some(target) = detector.detect(&self.word, current, layouts) else {
+            if detector.short(&self.word, current, layouts) {
+                self.short_in = Some(current);
+            }
             return Vec::new();
         };
+        // The short words right before it that belong to the target layout go along.
+        if self.before_in == Some(current) {
+            let along = self
+                .before
+                .iter()
+                .rev()
+                .take_while(|b| {
+                    b.shown == b.word.len() && detector.follows(&b.word, current, target, layouts)
+                })
+                .count();
+            self.prefix = self.before.split_off(self.before.len() - along);
+        }
+        self.before.clear();
+        self.before_in = None;
         let commands = self.convert_to(target, layouts);
         if !commands.is_empty() {
             self.auto_from = Some(current);
@@ -206,10 +275,25 @@ impl Engine {
         let Some(word) = layouts.render(target, &self.word) else {
             return Vec::new();
         };
-        let erase = self.shown + self.trailing;
+        let Some(before) = self
+            .prefix
+            .iter()
+            .map(|b| layouts.render(target, &b.word))
+            .collect::<Option<Vec<String>>>()
+        else {
+            return Vec::new();
+        };
+        let mut erase = self.shown + self.trailing;
+        let mut text = String::new();
+        for (b, rendered) in self.prefix.iter_mut().zip(before) {
+            erase += b.shown + b.spaces;
+            b.shown = rendered.chars().count();
+            text += &rendered;
+            text += &" ".repeat(b.spaces);
+        }
         self.shown = word.chars().count();
         self.shown_in = Some(target);
-        let text = word + &" ".repeat(self.trailing);
+        let text = text + &word + &" ".repeat(self.trailing);
         vec![
             Command::Replace { erase, text },
             Command::SwitchLayout(target),
@@ -454,6 +538,74 @@ mod detector_tests {
         assert!(typed(&mut e, &fake, "hello ").is_empty());
         e.set_detector(None);
         assert!(typed(&mut e, &fake, "ghbdtn ").is_empty());
+    }
+
+    #[test]
+    fn a_short_word_before_goes_along() {
+        // "I make" typed in Russian; only `make` is long enough to judge.
+        let fake = Fake::new(RU);
+        let mut e = engine();
+        assert!(typed(&mut e, &fake, "Ш ").is_empty());
+        assert_eq!(
+            typed(&mut e, &fake, "руддщ "),
+            [
+                Command::Replace {
+                    erase: 8,
+                    text: "I hello ".into()
+                },
+                Command::SwitchLayout(EN)
+            ]
+        );
+        // The hotkey undoes both.
+        assert_eq!(
+            e.handle(Input::Action(Action::ConvertLast), &fake),
+            [
+                Command::Replace {
+                    erase: 8,
+                    text: "Ш руддщ ".into()
+                },
+                Command::SwitchLayout(RU)
+            ]
+        );
+    }
+
+    #[test]
+    fn a_short_word_of_its_own_language_stays() {
+        // я in Russian, then an English word typed in Russian.
+        let fake = Fake::new(RU);
+        let mut e = engine();
+        typed(&mut e, &fake, "я ");
+        assert_eq!(
+            typed(&mut e, &fake, "руддщ "),
+            [
+                Command::Replace {
+                    erase: 6,
+                    text: "hello ".into()
+                },
+                Command::SwitchLayout(EN)
+            ]
+        );
+        // A break (Enter, a click) in between: the short word is not touched.
+        let mut e = engine();
+        typed(&mut e, &fake, "Ш ");
+        e.handle(Input::Break, &fake);
+        assert_eq!(
+            typed(&mut e, &fake, "руддщ ")[0],
+            Command::Replace {
+                erase: 6,
+                text: "hello ".into()
+            }
+        );
+        // A judged word in between ends the wait.
+        let mut e = engine();
+        typed(&mut e, &fake, "Ш кот ");
+        assert_eq!(
+            typed(&mut e, &fake, "руддщ ")[0],
+            Command::Replace {
+                erase: 6,
+                text: "hello ".into()
+            }
+        );
     }
 
     #[test]
