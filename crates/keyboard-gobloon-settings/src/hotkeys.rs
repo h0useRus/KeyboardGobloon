@@ -1,5 +1,5 @@
 //! The Hotkeys tab, as Monitor Gobloon's: every action with its keys on a button; a click on it
-//! records new keys, Esc cancels, Backspace clears.
+//! records new keys, Esc cancels, Backspace clears; a right click clears it too.
 //!
 //! Recording reads the keys held down from the system (egui knows no Pause key and no left and
 //! right modifiers), collects every key pressed until all are released, and makes a hotkey of
@@ -124,7 +124,16 @@ impl Recorder {
                     i18n.trf("switch-system", &[("keys", keys.into())])
                 );
             }
-            if key_button(ui, text, false).on_hover_text(tip).clicked() {
+            if hotkeys.get(action).is_some() {
+                tip = format!("{tip}\n{}", i18n.tr("keys-clear"));
+            }
+            let button = key_button(ui, text, false).on_hover_text(tip);
+            if button.secondary_clicked() && hotkeys.get(action).is_some() {
+                self.stop();
+                hotkeys.set(action, None);
+                return Some(None);
+            }
+            if button.clicked() {
                 self.stop();
                 self.start(action);
             }
@@ -144,13 +153,15 @@ impl Recorder {
             let names: Vec<String> = keys.iter().map(|&k| key_name(k)).collect();
             RichText::new(names.join(" + ")).color(gob_ui::accent(ui))
         };
-        let cancel = key_button(ui, text, true).clicked();
+        let button = key_button(ui, text, true);
+        let cancel = button.clicked();
+        let clear = button.secondary_clicked();
         ui.ctx().request_repaint();
         if cancel || (held.is_empty() && keys.as_slice() == [ESCAPE]) {
             self.stop();
             return None;
         }
-        if held.is_empty() && keys.as_slice() == [BACKSPACE] {
+        if clear || (held.is_empty() && keys.as_slice() == [BACKSPACE]) {
             self.stop();
             hotkeys.set(action, None);
             return Some(None);
@@ -179,7 +190,7 @@ impl Recorder {
     }
 }
 
-/// The button that shows an action's keys; a click records new ones.
+/// The button that shows an action's keys; a click records new ones, a right click clears them.
 fn key_button(ui: &mut egui::Ui, text: RichText, recording: bool) -> egui::Response {
     ui.add(
         egui::Button::new(text)

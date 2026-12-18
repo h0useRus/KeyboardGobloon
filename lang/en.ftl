@@ -25,7 +25,7 @@ theme-light = Light
 theme-dark = Dark
 
 # Hotkeys tab
-hotkeys-intro = Click a key and press the new combination. Esc cancels, Backspace clears: an action without keys is off. A modifier pressed alone, such as Right Ctrl, works as a tap.
+hotkeys-intro = Click a key and press the new combination. Esc cancels, Backspace or a right click clears: an action without keys is off. A modifier pressed alone, such as Right Ctrl, works as a tap.
 action-switch-layout = Switch the layout
 action-convert-last = Fix the last word
 action-convert-selection = Fix the selected text
@@ -42,6 +42,7 @@ switch-system = Windows: { $keys }
 keys-none = Not set
 keys-press = Press the keys…
 keys-record = Click and press the new keys
+keys-clear = Right-click to clear
 keys-moved = { $keys } was used by “{ $action }”: it moved here.
 
 # About tab
