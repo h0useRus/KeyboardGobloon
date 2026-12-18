@@ -33,6 +33,8 @@ stores what you type.
 
 - **Selected text:** Shift+Pause retypes the selection in the other layout, Alt+Pause cycles its case
   (lower, UPPER, Title).
+- **Paste as plain text:** Ctrl+Alt+V pastes only the text, without the font and colours it was copied
+  with (no dark background from a dark app); Ctrl+V still pastes everything.
 - **Every hotkey is yours:** all actions, including switching the layout (Windows' own keys by
   default, or any combination or a tap of Right Ctrl), are bound in the panel's settings → Hotkeys.
 - **The language in the tray** as two letters, like the Windows switcher.

@@ -56,6 +56,9 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   the languages of installed layouts into `<data>\packs\<code>\` (when missing or another version) and maps them into a
   `Detector` on the engine thread, again after every settings save (`auto_switch` off = none);
   selection actions go through selection.rs (Ctrl+C, type the result, restore the clipboard text);
+  paste as plain text (default Ctrl+Alt+V, Office's Paste Special key) = selection.rs `paste_plain`: saves every
+  memory format (not GDI handles or OLE's DataObject/Ole Private Data, at most 32 MB), leaves only the text, Ctrl+V,
+  and 700 ms later on a short thread puts all formats back unless something new was copied;
   logfile.rs; build.rs embeds version + Windows resources
 - crates/keyboard-gobloon-settings  the panel -> KeyboardGobloonSettings.exe, Monitor Gobloon's panel design (eframe
   glow: wgpu took ~400 MB; egui + gob-ui): frameless 400 x 650 px flyout above the tray icon (one height for every view so
