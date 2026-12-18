@@ -13,7 +13,7 @@ use std::sync::mpsc::{Receiver, sync_channel};
 use gob_i18n::I18n;
 use kbg_core::{Command, Engine, Input, Layouts};
 use kbg_platform::{SystemLayouts, TrayEvent, TrayMenu};
-use kbg_settings::{Hotkeys, Settings};
+use kbg_settings::{Hotkeys, PasteAs, Settings};
 
 pub const APP_NAME: &str = "Keyboard Gobloon";
 /// Set by build.rs: CI's release version, else git describe, else the crate version.
@@ -155,7 +155,10 @@ fn run_engine(rx: Receiver<Input>) {
                         kbg_platform::switch_layout(layout);
                     }
                 }
-                Command::PastePlain => kbg_platform::paste_plain(),
+                // Plain text right here; the others need converters this process does not
+                // carry: the panel's exe does them without a window.
+                Command::Paste(PasteAs::Plain) => kbg_platform::paste_plain(),
+                Command::Paste(how) => start_panel(&["--paste".into(), how.id().into()]),
                 Command::ChangeCase => kbg_platform::transform_selection(|text| {
                     let changed = kbg_core::cycle_case(text);
                     (changed != text).then_some(changed)
