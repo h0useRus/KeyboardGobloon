@@ -3,7 +3,7 @@ name = "keyboard-gobloon-settings"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Keyboard Gobloon's settings window: a separate process, started from the tray, so the app stays light"
+description = "Keyboard Gobloon's panel next to the tray icon: a separate process, started from the tray, so the app stays light"
 
 [[bin]]
 name = "KeyboardGobloonSettings"
@@ -16,6 +16,8 @@ kbg-settings.workspace = true
 gob-i18n.workspace = true
 gob-ui.workspace = true
 eframe.workspace = true
+# The panel's window handle, for hiding it from view until its content is ready.
+raw-window-handle = "0.6"
 # The Languages tab: the pack catalog and downloads, over Windows' own TLS.
 serde.workspace = true
 serde_json = "1"

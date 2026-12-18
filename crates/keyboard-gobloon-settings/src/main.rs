@@ -1,28 +1,30 @@
-//! Keyboard Gobloon's settings window. A process of its own, started from the tray: the app in
-//! the background never loads a UI library. Every change is saved to settings.gob at once and
-//! the running app is told to read it again.
+//! Keyboard Gobloon's panel: one small window next to the tray icon with the main switches,
+//! the layouts and their language packs, the hotkeys, and the settings behind the gear (as
+//! Monitor Gobloon's). A process of its own, started from the tray and gone when closed (a
+//! click elsewhere, Esc, or the tray icon again): the app in the background never loads a UI
+//! library. Every change is saved to settings.gob at once and the app is told to read it again.
 
 // Release builds run without a console window.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod about_view;
+mod home_view;
 mod hotkeys;
 mod languages;
+mod settings_view;
 
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Color32, RichText, Vec2};
 use gob_i18n::I18n;
-use gob_ui::{Palette, Palettes, icon};
+use gob_ui::{Palette, Palettes, Reveal, RevealFrom, icon as glyph};
 use kbg_settings::{Settings, Theme};
 
-/// The window title: the app finds an open settings window by it (keyboard-gobloon main.rs).
+/// The window title: the app finds the open panel by it (keyboard-gobloon main.rs).
 pub const APP_NAME: &str = "Keyboard Gobloon";
 pub const VERSION: &str = env!("KEYBOARD_GOBLOON_VERSION");
-const AUTHOR: &str = "Denis Ibragimov";
 const APP_EXE: &str = "KeyboardGobloon.exe";
-const WEBSITE: &str = "https://h0userus.github.io/keyboard-gobloon/";
-const REPO: &str = "https://github.com/h0useRus/KeyboardGobloon";
-const DONATE_URL: &str = "https://www.paypal.com/paypalme/h0userus";
 const LOGO_PNG: &[u8] = include_bytes!("../../../assets/icon/KeyboardGobloon-256.png");
 
 /// The same languages as the app.
@@ -31,7 +33,7 @@ pub const LANGUAGES: &[(&str, &str)] = &[
     ("ru", include_str!("../../../lang/ru.ftl")),
 ];
 
-/// Goblin green, as Joystick Gobloon.
+/// Goblin green, as the other Gobloon apps.
 const PALETTES: Palettes = Palettes {
     dark: Palette {
         accent: Color32::from_rgb(0x8c, 0xc8, 0x2c),
@@ -47,24 +49,34 @@ const PALETTES: Palettes = Palettes {
     },
 };
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Tab {
-    General,
-    Hotkeys,
-    Languages,
-    About,
-}
+/// The Gobloon green, as `[r, g, b]` (the dark theme's accent).
+pub const DEFAULT_ACCENT: [u8; 3] = [0x8c, 0xc8, 0x2c];
 
-struct App {
-    i18n: I18n,
-    settings: Settings,
-    dir: Option<PathBuf>,
-    tab: Tab,
-    logo: egui::TextureHandle,
-    autostart: bool,
-    recorder: hotkeys::Recorder,
-    languages: languages::Languages,
-    status: Option<String>,
+/// How much darker the light theme's accent is than the dark one's (on white it needs more
+/// contrast), as the green has.
+const LIGHT_SHADE: f32 = 0.8;
+
+/// The panel's width in points; its height follows the content, up to the screen's.
+const WIDTH: f32 = 400.0;
+/// Before the content is laid out: the window then fits it.
+const START_HEIGHT: f32 = 300.0;
+const MIN_HEIGHT: f32 = 200.0;
+/// How often the app's on/off state and use are read while the panel is open.
+const POLL: Duration = Duration::from_secs(1);
+/// How long a note (a pack downloaded, an error) stays in the footer.
+const NOTE_FOR: Duration = Duration::from_secs(6);
+/// The entrance starts by then even if the window did not fit its content yet.
+const REVEAL_WAIT: f64 = 1.0;
+
+/// The palettes with the accent the user picked, as the other Gobloon apps do.
+pub fn palettes(accent: Option<[u8; 3]>) -> Palettes {
+    let mut p = PALETTES;
+    if let Some([r, g, b]) = accent {
+        p.dark.accent = Color32::from_rgb(r, g, b);
+        let darker = |c: u8| (f32::from(c) * LIGHT_SHADE).round() as u8;
+        p.light.accent = Color32::from_rgb(darker(r), darker(g), darker(b));
+    }
+    p
 }
 
 fn theme_preference(theme: Theme) -> egui::ThemePreference {
@@ -75,7 +87,16 @@ fn theme_preference(theme: Theme) -> egui::ThemePreference {
     }
 }
 
-fn set_language(i18n: &mut I18n, code: &str) {
+/// Colours and theme from the settings.
+pub fn apply_style(ctx: &egui::Context, settings: &Settings) {
+    gob_ui::apply(
+        ctx,
+        &palettes(settings.accent),
+        theme_preference(settings.theme),
+    );
+}
+
+pub fn set_language(i18n: &mut I18n, code: &str) {
     let code = Some(code.to_string())
         .filter(|c| !c.is_empty())
         .or_else(kbg_platform::user_language)
@@ -83,23 +104,104 @@ fn set_language(i18n: &mut I18n, code: &str) {
     i18n.set_language(&code);
 }
 
-/// Debug builds open the tab named in `KEYBOARD_GOBLOON_TAB` (general | hotkeys | languages |
-/// about), to
-/// check a page by screenshot without clicking.
-fn start_tab() -> Tab {
+/// KeyboardGobloon.exe, next to this exe.
+pub fn app_exe() -> Option<PathBuf> {
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|d| d.join(APP_EXE)))
+}
+
+/// Where the panel sits (logical pixels): it grows from the edge next to the taskbar.
+#[derive(Clone, Copy)]
+struct Place {
+    x: f32,
+    /// The work area's top and bottom, less a margin.
+    top: f32,
+    bottom: f32,
+    /// The taskbar is at the top: the panel hangs from `top`.
+    from_top: bool,
+    /// False: a normal window (the demo), only its size changes.
+    positioned: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum View {
+    Home,
+    Hotkeys,
+    Languages,
+    General,
+    About,
+}
+
+/// The running app as last read.
+#[derive(Clone, Copy, Default)]
+pub struct AppState {
+    /// `None`: the app does not run.
+    pub enabled: Option<bool>,
+    /// Private bytes.
+    pub memory: u64,
+    /// CPU over the last interval, in tenths of a percent of the whole machine.
+    pub cpu_tenths: u32,
+}
+
+/// The last reading of the app's CPU time, for the next interval.
+struct Sample {
+    at: Instant,
+    cpu_time: u64,
+}
+
+pub struct App {
+    pub i18n: I18n,
+    pub settings: Settings,
+    pub dir: Option<PathBuf>,
+    pub view: View,
+    pub logo: egui::TextureHandle,
+    pub autostart: bool,
+    pub recorder: hotkeys::Recorder,
+    pub languages: languages::Languages,
+    pub app: AppState,
+    /// Made-up state, no app and nothing saved (KEYBOARD_GOBLOON_DEMO=1, for screenshots).
+    pub demo: bool,
+    /// The accent changed while the picker is being dragged: saved once the mouse is let go.
+    pub accent_unsaved: bool,
+    /// This frame's scroll area: its visible height and its content's height.
+    pub fit: Option<(f32, f32)>,
+    note: Option<(String, Instant)>,
+    sample: Option<Sample>,
+    polled: Option<Instant>,
+    /// The panel had the focus once: losing it now closes the panel.
+    focused_once: bool,
+    place: Place,
+    /// The inner height last asked for.
+    height: f32,
+    /// The panel stays see-through until its content is laid out and fitted, then slides in
+    /// from the taskbar: starting up and the first resize are not seen.
+    reveal: Reveal,
+    /// The window, hidden from view (cloaked) until the entrance starts.
+    window: Option<isize>,
+}
+
+/// The first view: `--settings` (the tray menu) opens the settings. Debug builds open the
+/// view named in `KEYBOARD_GOBLOON_VIEW` (home | hotkeys | languages | general | about), to check
+/// a view by screenshot without clicking.
+fn start_view() -> View {
+    if std::env::args().any(|a| a == "--settings") {
+        return View::General;
+    }
     let wanted = cfg!(debug_assertions)
-        .then(|| std::env::var("KEYBOARD_GOBLOON_TAB").ok())
+        .then(|| std::env::var("KEYBOARD_GOBLOON_VIEW").ok())
         .flatten();
     match wanted.as_deref() {
-        Some("hotkeys") => Tab::Hotkeys,
-        Some("languages") => Tab::Languages,
-        Some("about") => Tab::About,
-        _ => Tab::General,
+        Some("hotkeys") => View::Hotkeys,
+        Some("languages") => View::Languages,
+        Some("general") => View::General,
+        Some("about") => View::About,
+        _ => View::Home,
     }
 }
 
 impl App {
-    fn new(cc: &eframe::CreationContext<'_>) -> Self {
+    fn new(cc: &eframe::CreationContext<'_>, demo: bool, place: Place) -> Self {
         let dir = kbg_settings::data_dir(kbg_platform::default_data_dir).map(Path::to_path_buf);
         let settings = dir.as_deref().map(Settings::load).unwrap_or_default();
         let lang_dir = std::env::current_exe()
@@ -110,7 +212,7 @@ impl App {
         let mut fonts = egui::FontDefinitions::default();
         gob_ui::add_icon_font(&mut fonts);
         cc.egui_ctx.set_fonts(fonts);
-        gob_ui::apply(&cc.egui_ctx, &PALETTES, theme_preference(settings.theme));
+        apply_style(&cc.egui_ctx, &settings);
         let logo = eframe::icon_data::from_png_bytes(LOGO_PNG).expect("embedded logo is a PNG");
         let logo = cc.egui_ctx.load_texture(
             "logo",
@@ -120,270 +222,398 @@ impl App {
             ),
             egui::TextureOptions::LINEAR,
         );
+        let window = window_id(cc);
+        if let Some(w) = window {
+            kbg_platform::cloak(w, true);
+        }
         let languages = languages::Languages::new(dir.clone());
-        Self {
+        let mut app = Self {
             i18n,
             settings,
             dir,
-            tab: start_tab(),
+            view: start_view(),
             logo,
             autostart: kbg_platform::autostart(),
             recorder: hotkeys::Recorder::default(),
             languages,
-            status: None,
-        }
+            app: AppState::default(),
+            demo,
+            accent_unsaved: false,
+            fit: None,
+            note: None,
+            sample: None,
+            polled: None,
+            focused_once: false,
+            place,
+            height: START_HEIGHT.min(place.bottom - place.top),
+            reveal: Reveal::new(
+                if place.from_top {
+                    RevealFrom::Above
+                } else {
+                    RevealFrom::Below
+                },
+                kbg_platform::animations(),
+            ),
+            window,
+        };
+        app.poll_app();
+        app
     }
 
     /// Writes settings.gob and tells the running app.
-    fn save(&mut self) {
-        let Some(dir) = &self.dir else { return };
-        if let Err(e) = self.settings.save(dir) {
-            self.status = Some(e.to_string());
+    pub fn save(&mut self) {
+        if self.demo {
             return;
         }
-        let key = if kbg_platform::notify_app() {
-            "status-saved"
+        let Some(dir) = &self.dir else { return };
+        if let Err(e) = self.settings.save(dir) {
+            self.set_note(e.to_string());
+            return;
+        }
+        kbg_platform::notify_app();
+    }
+
+    /// A short note in the footer (a pack downloaded, something that failed).
+    pub fn set_note(&mut self, text: String) {
+        self.note = Some((text, Instant::now()));
+    }
+
+    /// Turns the running app on or off.
+    pub fn set_enabled(&mut self, on: bool) {
+        if self.demo {
+            self.app.enabled = Some(on);
         } else {
-            "status-not-running"
+            self.app.enabled = kbg_platform::set_app_enabled(on);
+        }
+    }
+
+    /// Reads the app's on/off state and what it uses.
+    fn poll_app(&mut self) {
+        let now = Instant::now();
+        self.polled = Some(now);
+        if self.demo {
+            self.app = AppState {
+                enabled: Some(self.app.enabled.unwrap_or(true)),
+                memory: 2_200_000,
+                cpu_tenths: 0,
+            };
+            return;
+        }
+        self.app.enabled = kbg_platform::app_enabled();
+        let Some(usage) = kbg_platform::app_usage() else {
+            self.sample = None;
+            return;
         };
-        self.status = Some(self.i18n.tr(key));
+        self.app.memory = usage.memory;
+        if let Some(last) = &self.sample {
+            let wall = now.duration_since(last.at).as_nanos() as u64 / 100;
+            let cpus = std::thread::available_parallelism().map_or(1, |n| n.get()) as u64;
+            let used = usage.cpu_time.saturating_sub(last.cpu_time);
+            self.app.cpu_tenths = (used * 1000 / (wall * cpus).max(1)) as u32;
+        }
+        self.sample = Some(Sample {
+            at: now,
+            cpu_time: usage.cpu_time,
+        });
     }
 
-    fn general(&mut self, ui: &mut egui::Ui) {
-        let i18n = &self.i18n;
-        section_title(ui, icon::POWER, &i18n.tr("general-startup"));
-        if ui
-            .add(gob_ui::switch(
-                &mut self.autostart,
-                i18n.tr("general-autostart"),
-            ))
-            .changed()
-        {
-            let app = std::env::current_exe()
-                .ok()
-                .and_then(|exe| exe.parent().map(|d| d.join(APP_EXE)));
-            let done = app.is_some_and(|app| kbg_platform::set_autostart(&app, self.autostart));
-            if !done {
-                self.autostart = kbg_platform::autostart();
-                self.status = Some(i18n.tr("status-autostart-failed"));
-            }
-        }
-        ui.add_space(gob_ui::SPACE_L);
-
-        section_title(ui, icon::KEYBOARD, &i18n.tr("general-typing"));
-        if ui
-            .add(gob_ui::switch(
-                &mut self.settings.auto_switch,
-                i18n.tr("general-auto-switch"),
-            ))
-            .on_hover_text(i18n.tr("general-auto-switch-tip"))
-            .changed()
-        {
-            self.save();
-        }
-        let i18n = &self.i18n;
-        ui.add_space(gob_ui::SPACE_L);
-
-        section_title(ui, icon::PALETTE, &i18n.tr("general-appearance"));
-        let mut changed = false;
-        // Three theme buttons, as in Joystick Gobloon.
+    fn header(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            for (theme, glyph, key) in [
-                (Theme::Light, icon::SUN, "theme-light"),
-                (Theme::Dark, icon::MOON, "theme-dark"),
-                (Theme::System, icon::MONITOR, "theme-system"),
-            ] {
-                let selected = self.settings.theme == theme;
-                let text = RichText::new(format!("{glyph}  {}", i18n.tr(key)));
-                let button = egui::Button::new(text)
-                    .selected(selected)
-                    .corner_radius(gob_ui::RADIUS)
-                    .min_size(Vec2::new(96.0, 30.0));
-                let tip = if theme == Theme::System {
-                    i18n.tr("theme-system-tip")
-                } else {
-                    i18n.tr(key)
-                };
-                if ui.add(button).on_hover_text(tip).clicked() && !selected {
-                    self.settings.theme = theme;
-                    changed = true;
+            ui.set_min_height(gob_ui::TOOLBAR_BUTTON);
+            if self.view == View::Home {
+                ui.add(egui::Image::new(&self.logo).fit_to_exact_size(Vec2::splat(24.0)));
+                ui.label(RichText::new(APP_NAME).size(15.0).strong());
+            } else {
+                if gob_ui::icon_button(ui, true, glyph::ARROW_LEFT, &self.i18n.tr("panel-back"))
+                    .clicked()
+                {
+                    self.recorder.stop();
+                    self.view = View::Home;
                 }
+                ui.label(
+                    RichText::new(self.i18n.tr("panel-settings"))
+                        .size(15.0)
+                        .strong(),
+                );
             }
-        });
-        ui.add_space(gob_ui::SPACE_M);
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(icon::GLOBE).size(gob_ui::ICON_SIZE))
-                .on_hover_text(i18n.tr("general-language"));
-            let system = i18n.tr("general-language-system");
-            let languages = i18n.languages();
-            let shown = languages
-                .iter()
-                .find(|(code, _)| *code == self.settings.language)
-                .map_or(system.clone(), |(_, name)| name.clone());
-            egui::ComboBox::from_id_salt("language")
-                .selected_text(shown)
-                .show_ui(ui, |ui| {
-                    changed |= ui
-                        .selectable_value(&mut self.settings.language, String::new(), system)
-                        .changed();
-                    for (code, name) in languages {
-                        changed |= ui
-                            .selectable_value(&mut self.settings.language, code, name)
-                            .changed();
-                    }
-                });
-        });
-        if changed {
-            set_language(&mut self.i18n, &self.settings.language);
-            gob_ui::apply(ui.ctx(), &PALETTES, theme_preference(self.settings.theme));
-            self.save();
-        }
-    }
-
-    fn about(&self, ui: &mut egui::Ui) {
-        let i18n = &self.i18n;
-        let accent = gob_ui::accent(ui);
-        ui.add_space(gob_ui::SPACE_M);
-        ui.vertical_centered(|ui| {
-            ui.set_max_width(440.0);
-            ui.add(egui::Image::new(&self.logo).fit_to_exact_size(Vec2::splat(96.0)));
-            ui.add_space(gob_ui::SPACE_S);
-            ui.label(RichText::new(APP_NAME).size(24.0).strong());
-            // Version chip; alpha builds (x.y.z-alpha.n) are marked.
-            let alpha = VERSION.contains('-');
-            let text = if alpha {
-                format!("v{VERSION}  ·  {}", i18n.tr("about-alpha"))
-            } else {
-                format!("v{VERSION}")
-            };
-            let fill = if alpha {
-                ui.visuals().warn_fg_color.gamma_multiply(0.18)
-            } else {
-                accent.gamma_multiply(0.18)
-            };
-            ui.add(
-                egui::Button::new(RichText::new(text).small().strong())
-                    .fill(fill)
-                    .stroke(egui::Stroke::NONE)
-                    .corner_radius(10)
-                    .sense(egui::Sense::hover()),
-            );
-            ui.add_space(gob_ui::SPACE_M);
-            ui.label(RichText::new(i18n.tr("about-text")).size(15.0));
-            ui.add_space(gob_ui::SPACE_L);
-            // Support: the one accented call to action.
-            let support = egui::Button::new(
-                RichText::new(format!("{}  {}", icon::HEART, i18n.tr("about-support")))
-                    .size(15.0)
-                    .color(ui.visuals().strong_text_color()),
-            )
-            .fill(accent.gamma_multiply(0.45))
-            .stroke(egui::Stroke::new(1.0_f32, accent))
-            .corner_radius(gob_ui::RADIUS)
-            .min_size(Vec2::new(220.0, 36.0));
-            if ui
-                .add(support)
-                .on_hover_text(i18n.tr("about-support-tip"))
-                .clicked()
-            {
-                ui.ctx().open_url(egui::OpenUrl::new_tab(DONATE_URL));
-            }
-            ui.add_space(gob_ui::SPACE_M);
-            ui.horizontal_wrapped(|ui| {
-                let links = [
-                    (icon::GLOBE, "about-website", WEBSITE.to_string()),
-                    (icon::GITHUB_LOGO, "about-source", REPO.to_string()),
-                    (icon::BUG, "about-issues", format!("{REPO}/issues")),
-                ];
-                for (glyph, key, url) in links {
-                    ui.hyperlink_to(format!("{glyph}  {}", i18n.tr(key)), url);
-                    ui.add_space(gob_ui::SPACE_M);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let settings = self.view != View::Home;
+                if gob_ui::icon_toggle(ui, settings, glyph::GEAR, &self.i18n.tr("panel-settings"))
+                    .clicked()
+                {
+                    self.recorder.stop();
+                    self.view = if settings { View::Home } else { View::General };
+                }
+                // Support development (PayPal), as on the About page.
+                let tip = format!(
+                    "{} · {}",
+                    self.i18n.tr("about-support"),
+                    self.i18n.tr("about-support-tip")
+                );
+                if gob_ui::icon_button(ui, true, glyph::HEART, &tip).clicked() {
+                    ui.ctx()
+                        .open_url(egui::OpenUrl::new_tab(about_view::DONATE_URL));
+                }
+                if self.app.enabled.is_none() && self.view != View::Home {
+                    gob_ui::warn_mark(ui, glyph::WARNING, &self.i18n.tr("panel-no-app"));
                 }
             });
-            ui.add_space(gob_ui::SPACE_L);
-            ui.separator();
-            ui.label(RichText::new(i18n.trf("about-created", &[("name", AUTHOR.into())])).weak());
-            ui.label(RichText::new(i18n.tr("about-license")).weak());
         });
     }
-}
 
-fn section_title(ui: &mut egui::Ui, glyph: &str, title: &str) {
-    ui.label(RichText::new(format!("{glyph}  {title}")).strong());
-    ui.add_space(gob_ui::SPACE_XS);
+    fn footer(&mut self, ui: &mut egui::Ui) {
+        if self
+            .note
+            .as_ref()
+            .is_some_and(|(_, at)| at.elapsed() > NOTE_FOR)
+        {
+            self.note = None;
+        }
+        ui.horizontal(|ui| {
+            if let Some((text, _)) = &self.note {
+                ui.add(egui::Label::new(RichText::new(text).small()).truncate())
+                    .on_hover_text(text);
+            } else if self.app.enabled.is_some() {
+                let a = self.app;
+                let text = self.i18n.trf(
+                    "panel-usage",
+                    &[
+                        (
+                            "mem",
+                            format!("{:.1}", a.memory as f64 / 1_048_576.0).into(),
+                        ),
+                        (
+                            "cpu",
+                            format!("{}.{}", a.cpu_tenths / 10, a.cpu_tenths % 10).into(),
+                        ),
+                    ],
+                );
+                let own = kbg_platform::own_usage().memory;
+                let tip = self.i18n.trf(
+                    "panel-usage-tip",
+                    &[("panel", format!("{:.0}", own as f64 / 1_048_576.0).into())],
+                );
+                ui.label(RichText::new(text).small().weak())
+                    .on_hover_text(tip);
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.label(RichText::new(format!("v{VERSION}")).small().weak());
+            });
+        });
+    }
+
+    /// Tall enough for everything, so nothing scrolls, up to the height of the screen; then the
+    /// view scrolls inside. Grows away from the taskbar. True when the window already has the
+    /// size this frame was laid out for.
+    fn fit_content(&mut self, ctx: &egui::Context) -> bool {
+        let Some((visible, content)) = self.fit.take() else {
+            return false;
+        };
+        let max = (self.place.bottom - self.place.top).floor();
+        // From the window's real height: a resize asked for may not have landed yet.
+        let now = ctx.viewport_rect().height();
+        let wanted = (now - visible + content)
+            .ceil()
+            .clamp(MIN_HEIGHT.min(max), max);
+        if (wanted - self.height).abs() < 1.0 {
+            return (now - self.height).abs() < 1.0;
+        }
+        self.height = wanted;
+        ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(Vec2::new(WIDTH, wanted)));
+        if self.place.positioned {
+            let y = if self.place.from_top {
+                self.place.top
+            } else {
+                self.place.bottom - wanted
+            };
+            ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(
+                self.place.x,
+                y,
+            )));
+        }
+        false
+    }
+
+    /// Starts the entrance once the window fits its content (or after a moment anyway).
+    fn reveal_when_ready(&mut self, ctx: &egui::Context, fitted: bool) {
+        if self.reveal.started() {
+            return;
+        }
+        let time = ctx.input(|i| i.time);
+        if fitted || time > REVEAL_WAIT {
+            self.reveal.start(ctx);
+            if let Some(w) = self.window {
+                kbg_platform::cloak(w, false);
+            }
+        } else {
+            // A resize repaints by itself; this only catches the timeout and a resize that
+            // landed without one.
+            ctx.request_repaint_after(Duration::from_millis(50));
+        }
+    }
+
+    /// Closes the panel. On losing the focus, the tray is told first: the click on its icon
+    /// that took the focus must find the panel closing, or the tray opens it again.
+    fn close(&mut self, ctx: &egui::Context, focus_lost: bool) {
+        if focus_lost && !self.demo {
+            kbg_platform::notify_panel_closed();
+        }
+        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+    }
 }
 
 impl eframe::App for App {
     fn ui(&mut self, root: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        egui::Panel::bottom("status").show(root, |ui| {
-            ui.add_space(gob_ui::SPACE_XS);
-            ui.label(RichText::new(self.status.clone().unwrap_or_default()).weak());
-        });
-        egui::CentralPanel::default().show(root, |ui| {
-            ui.horizontal(|ui| {
-                for (tab, glyph, key) in [
-                    (Tab::General, icon::SLIDERS_HORIZONTAL, "tab-general"),
-                    (Tab::Hotkeys, icon::KEYBOARD, "tab-hotkeys"),
-                    (Tab::Languages, icon::TRANSLATE, "tab-languages"),
-                    (Tab::About, icon::INFO, "tab-about"),
-                ] {
-                    if gob_ui::tab(ui, self.tab == tab, glyph, &self.i18n.tr(key)).clicked() {
-                        self.tab = tab;
-                    }
+        let ctx = root.ctx().clone();
+        if self.polled.is_none_or(|at| at.elapsed() >= POLL) {
+            self.poll_app();
+        }
+        ctx.request_repaint_after(POLL);
+        if let Some(note) = self.languages.poll(&self.i18n) {
+            self.set_note(note);
+        }
+        // A click elsewhere closes the panel, as the system's flyouts do.
+        match ctx.input(|i| i.viewport().focused) {
+            Some(true) => self.focused_once = true,
+            Some(false) if self.focused_once && self.place.positioned => {
+                self.focused_once = false;
+                self.close(&ctx, true);
+            }
+            _ => {}
+        }
+        if !self.recorder.recording() && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.close(&ctx, false);
+        }
+
+        let frame = egui::Frame::central_panel(root.style())
+            .inner_margin(egui::Margin::same(gob_ui::SPACE_M as i8));
+        self.reveal.frame(&ctx).show(root, |root| {
+            egui::CentralPanel::default().frame(frame).show(root, |ui| {
+                self.header(ui);
+                ui.add_space(gob_ui::SPACE_XS);
+                egui::Panel::bottom("footer")
+                    .frame(egui::Frame::NONE)
+                    .show(ui, |ui| {
+                        ui.separator();
+                        self.footer(ui);
+                    });
+                match self.view {
+                    View::Home => home_view::show(self, ui),
+                    _ => settings_view::show(self, ui),
                 }
             });
-            ui.separator();
-            ui.add_space(gob_ui::SPACE_S);
-            match self.tab {
-                Tab::General => self.general(ui),
-                Tab::Hotkeys => {
-                    if let Some(status) =
-                        self.recorder
-                            .show(ui, &self.i18n, &mut self.settings.hotkeys)
-                    {
-                        self.save();
-                        if let Some(note) = status {
-                            self.status = Some(note);
-                        }
-                    }
-                }
-                Tab::Languages => {
-                    if let Some(note) = self.languages.show(ui, &self.i18n) {
-                        self.status = Some(note);
-                    }
-                }
-                Tab::About => self.about(ui),
-            }
         });
+        let fitted = self.fit_content(&ctx);
+        self.reveal_when_ready(&ctx, fitted);
+    }
+
+    /// See-through until the content paints itself (see `reveal`).
+    fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
+        Reveal::CLEAR
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
-        // The app's hotkeys come back even when the window closes mid-recording.
+        // The app's hotkeys come back even when the panel closes mid-recording.
         self.recorder.stop();
     }
 }
 
+/// The native window's id, for kbg-platform.
+fn window_id(cc: &eframe::CreationContext<'_>) -> Option<isize> {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    match cc.window_handle().ok()?.as_raw() {
+        RawWindowHandle::Win32(h) => Some(h.hwnd.get()),
+        _ => None,
+    }
+}
+
+/// `--at x,y`: where the tray icon was clicked (physical pixels).
+fn anchor() -> Option<(i32, i32)> {
+    let args: Vec<String> = std::env::args().collect();
+    args.iter()
+        .position(|a| a == "--at")
+        .and_then(|i| args.get(i + 1))
+        .and_then(|v| v.split_once(','))
+        .and_then(|(x, y)| Some((x.trim().parse().ok()?, y.trim().parse().ok()?)))
+}
+
 fn main() -> eframe::Result {
-    // One settings window: a second start brings the first to the front.
-    if kbg_platform::focus_window(APP_NAME) {
+    let demo = std::env::var("KEYBOARD_GOBLOON_DEMO").is_ok_and(|v| v == "1");
+    // One panel: a second start brings the first to the front.
+    if !demo && kbg_platform::focus_window(APP_NAME) {
         return Ok(());
     }
+    // Next to the tray icon (or the pointer: "Settings…" in the menu), inside the work area of
+    // its screen. The demo opens as a normal window unless placed like the real panel.
+    let at = anchor();
+    let (ax, ay) = at.unwrap_or_else(kbg_platform::cursor);
+    let (work, scale) = kbg_platform::work_area_at(ax, ay);
+    let w = (WIDTH * scale) as i32;
+    let margin = (12.0 * scale) as i32;
+    let left = work.x + margin;
+    let x = (ax - w / 2).clamp(left, (work.x + work.w - w - margin).max(left));
+    let place = Place {
+        x: x as f32 / scale,
+        top: (work.y + margin) as f32 / scale,
+        bottom: (work.y + work.h - margin) as f32 / scale,
+        // The taskbar at the top puts the panel below it.
+        from_top: ay < work.y + work.h / 2,
+        positioned: !demo || at.is_some(),
+    };
+    let height = START_HEIGHT.min(place.bottom - place.top);
+    let y = if place.from_top {
+        place.top
+    } else {
+        place.bottom - height
+    };
+
     let icon = eframe::icon_data::from_png_bytes(LOGO_PNG).expect("embedded logo is a PNG");
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_title(APP_NAME)
+        .with_inner_size([WIDTH, height])
+        .with_resizable(false)
+        // The entrance: see-through until the content is ready (App::reveal).
+        .with_transparent(true)
+        .with_icon(icon);
+    if place.positioned {
+        viewport = viewport
+            .with_decorations(false)
+            .with_always_on_top()
+            .with_taskbar(false)
+            .with_position([place.x, y]);
+    }
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_title(APP_NAME)
-            .with_inner_size([620.0, 520.0])
-            .with_min_inner_size([520.0, 420.0])
-            .with_icon(icon),
+        viewport,
         ..Default::default()
     };
-    eframe::run_native(APP_NAME, options, Box::new(|cc| Ok(Box::new(App::new(cc)))))
+    eframe::run_native(
+        APP_NAME,
+        options,
+        Box::new(move |cc| Ok(Box::new(App::new(cc, demo, place)))),
+    )
 }
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
     fn every_language_has_every_key() {
-        assert_eq!(gob_i18n::check_complete(super::LANGUAGES), Ok(()));
+        assert_eq!(gob_i18n::check_complete(LANGUAGES), Ok(()));
+    }
+
+    #[test]
+    fn default_accent_is_the_green() {
+        let [r, g, b] = DEFAULT_ACCENT;
+        assert_eq!(PALETTES.dark.accent, Color32::from_rgb(r, g, b));
+        assert_eq!(palettes(None), PALETTES);
+    }
+
+    #[test]
+    fn picked_accent_is_darker_in_the_light_theme() {
+        let p = palettes(Some([200, 100, 50]));
+        assert_eq!(p.dark.accent, Color32::from_rgb(200, 100, 50));
+        assert_eq!(p.light.accent, Color32::from_rgb(160, 80, 40));
+        assert_eq!(p.dark.panel, PALETTES.dark.panel);
     }
 }

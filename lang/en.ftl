@@ -5,28 +5,28 @@ tray-enabled = Enabled
 tray-settings = Settings…
 tray-exit = Exit
 
-# Settings window: tabs
+# Settings tabs (behind the gear)
 tab-general = General
 tab-hotkeys = Hotkeys
 tab-languages = Languages
 tab-about = About
 
 # General tab
-general-startup = Startup
 general-autostart = Start with Windows
-general-typing = Typing
 general-auto-switch = Fix words typed in the wrong layout
 general-auto-switch-tip = When a word ends, Keyboard Gobloon retypes it in the right layout and switches to it. Pause right after undoes it. Works for languages with a language pack (English, Russian).
-general-appearance = Appearance
 general-language = Language
-general-language-system = Same as Windows
+general-theme = Theme
+general-accent = Accent colour
+general-accent-reset = Back to the Gobloon green
+general-language-system = Windows' language
 theme-system = System
 theme-system-tip = Light or dark, as set in Windows
 theme-light = Light
 theme-dark = Dark
 
 # Hotkeys tab
-hotkeys-intro = Click the record button and press the new keys. A modifier pressed and released alone, such as Right Ctrl, works as a tap.
+hotkeys-intro = Click an action's keys and press the new ones; Esc cancels. A modifier pressed and released alone, such as Right Ctrl, works as a tap.
 action-switch-layout = Switch the layout
 action-convert-last = Fix the last word
 action-convert-selection = Fix the selected text
@@ -35,7 +35,7 @@ action-toggle-enabled = Turn Keyboard Gobloon on or off
 switch-system = Windows: { $keys }
 keys-none = Not set
 keys-press = Press the keys…
-keys-record = Record a hotkey
+keys-record = Click and press the new keys
 keys-clear = Remove the hotkey
 keys-cancel = Cancel
 keys-moved = { $keys } was used by “{ $action }”: it moved here.
@@ -50,6 +50,7 @@ about-support-tip = Contribute via PayPal
 about-website = Website
 about-source = Source code
 about-issues = Report a bug
+about-releases = Releases
 about-license = Free and open source under the MIT license.
 
 # Languages tab
@@ -64,10 +65,31 @@ languages-loading = Loading the list of languages…
 languages-offline = Could not load the list of languages: { $error }
 languages-retry = Try again
 
-# Status line
-status-saved = Saved.
-status-not-running = Saved. Keyboard Gobloon is not running: the settings apply when it starts.
+# Notes in the footer
 status-autostart-failed = Could not change starting with Windows.
 status-pack-downloaded = { $name } downloaded.
 status-pack-failed = { $name } could not be downloaded: { $error }
 status-pack-deleted = { $name } deleted.
+
+# Panel: header, footer
+panel-settings = Settings
+panel-back = Back
+panel-usage = Keyboard Gobloon: { $mem } MB · CPU { $cpu } %
+panel-usage-tip = What the background app uses (memory, and CPU over the last second). This panel uses { $panel } MB while open, and nothing once closed.
+panel-no-app = Keyboard Gobloon is not running: nothing is fixed while you type. Settings changed here apply when it starts.
+panel-start = Start Keyboard Gobloon
+panel-starting = Starting Keyboard Gobloon…
+
+# Panel: home view
+home-enabled = Keyboard Gobloon is on
+home-enabled-tip = Off, it fixes nothing and its hotkeys rest (except the one that turns it on)
+home-layouts = Keyboard layouts
+home-no-layouts = No keyboard layouts found.
+home-pack-ready = Auto-switch
+home-pack-ready-tip = A language pack is installed: words typed in the wrong layout are fixed.
+home-pack-off = Pack installed
+home-pack-off-tip = A language pack is installed; automatic switching is turned off.
+home-pack-get = Get pack
+home-pack-get-tip = Download this language's pack to fix words typed in the wrong layout
+home-hotkeys = Hotkeys
+home-edit = Change

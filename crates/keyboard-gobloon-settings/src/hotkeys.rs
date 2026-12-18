@@ -1,4 +1,5 @@
-//! The Hotkeys tab: every action with its hotkey, a record button and a remove button.
+//! The Hotkeys tab, as Monitor Gobloon's: every action with its keys on a button; a click on it
+//! records new keys, the cross removes them.
 //!
 //! Recording reads the keys held down from the system (egui knows no Pause key and no left and
 //! right modifiers), collects every key pressed until all are released, and makes a hotkey of
@@ -18,7 +19,7 @@ pub struct Recorder {
     recording: Option<(Action, Vec<u16>)>,
 }
 
-fn action_key(action: Action) -> &'static str {
+pub fn action_key(action: Action) -> &'static str {
     match action {
         Action::SwitchLayout => "action-switch-layout",
         Action::ConvertLast => "action-convert-last",
@@ -28,7 +29,8 @@ fn action_key(action: Action) -> &'static str {
     }
 }
 
-fn chip(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>) {
+/// Keys as a small framed label.
+pub fn chip(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>) {
     egui::Frame::new()
         .fill(ui.visuals().faint_bg_color)
         .stroke(ui.visuals().widgets.noninteractive.bg_stroke)
@@ -43,15 +45,20 @@ impl Recorder {
         kbg_platform::notify_recording(true);
     }
 
-    /// Ends recording without a change (also when the window closes).
+    /// Ends recording without a change (also when the panel closes or the tab changes).
     pub fn stop(&mut self) {
         if self.recording.take().is_some() {
             kbg_platform::notify_recording(false);
         }
     }
 
+    /// A hotkey is being recorded (Esc belongs to it then).
+    pub fn recording(&self) -> bool {
+        self.recording.is_some()
+    }
+
     /// Draws the tab. `Some` when the hotkeys changed and must be saved, with a note for the
-    /// status line when a hotkey moved from another action.
+    /// footer when a hotkey moved from another action.
     pub fn show(
         &mut self,
         ui: &mut egui::Ui,
@@ -59,29 +66,33 @@ impl Recorder {
         hotkeys: &mut Hotkeys,
     ) -> Option<Option<String>> {
         let mut result = None;
-        ui.label(RichText::new(i18n.tr("hotkeys-intro")).weak());
-        ui.add_space(gob_ui::SPACE_M);
-        egui::Grid::new("hotkeys")
-            .num_columns(2)
-            .spacing([gob_ui::SPACE_L, gob_ui::SPACE_S])
-            .show(ui, |ui| {
-                for action in Action::ALL {
-                    ui.label(i18n.tr(action_key(action)));
-                    ui.horizontal(|ui| {
-                        if let Some(change) = self.row(ui, i18n, hotkeys, action) {
-                            result = Some(change);
-                        }
+        for action in Action::ALL {
+            ui.horizontal(|ui| {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if let Some(change) = self.row(ui, i18n, hotkeys, action) {
+                        result = Some(change);
+                    }
+                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        let text = i18n.tr(action_key(action));
+                        ui.add(egui::Label::new(text.clone()).truncate())
+                            .on_hover_text(text);
                     });
-                    ui.end_row();
-                }
+                });
             });
-        ui.add_space(gob_ui::SPACE_L);
+            ui.add_space(gob_ui::SPACE_XS);
+        }
+        ui.add_space(gob_ui::SPACE_S);
+        ui.label(RichText::new(i18n.tr("hotkeys-intro")).small().weak());
+        ui.add_space(gob_ui::SPACE_S);
         if ui
-            .button(format!(
-                "{}  {}",
-                icon::ARROW_COUNTER_CLOCKWISE,
-                i18n.tr("keys-reset")
-            ))
+            .add(
+                egui::Button::new(format!(
+                    "{}  {}",
+                    icon::ARROW_COUNTER_CLOCKWISE,
+                    i18n.tr("keys-reset")
+                ))
+                .corner_radius(gob_ui::RADIUS),
+            )
             .clicked()
         {
             self.stop();
@@ -91,6 +102,7 @@ impl Recorder {
         result
     }
 
+    /// The keys button and the cross, right to left.
     fn row(
         &mut self,
         ui: &mut egui::Ui,
@@ -103,27 +115,28 @@ impl Recorder {
             _ => None,
         };
         let Some(keys) = recording else {
-            match hotkeys.get(action) {
-                Some(hotkey) => chip(ui, hotkey.to_string()),
-                None if action == Action::SwitchLayout => {
-                    let keys = kbg_platform::system_switch_keys().join(", ");
-                    ui.label(
-                        RichText::new(i18n.trf("switch-system", &[("keys", keys.into())])).weak(),
-                    );
-                }
-                None => {
-                    ui.label(RichText::new(i18n.tr("keys-none")).weak());
-                }
-            }
-            if gob_ui::record_button(ui, &i18n.tr("keys-record")).clicked() {
-                self.stop();
-                self.start(action);
-            }
             if hotkeys.get(action).is_some()
                 && gob_ui::icon_button(ui, true, icon::X, &i18n.tr("keys-clear")).clicked()
             {
+                self.stop();
                 hotkeys.set(action, None);
                 return Some(None);
+            }
+            let text = match hotkeys.get(action) {
+                Some(hotkey) => RichText::new(hotkey.to_string()),
+                // Unbound, the Windows hotkey switches and the app follows.
+                None if action == Action::SwitchLayout => {
+                    let keys = kbg_platform::system_switch_keys().join(", ");
+                    RichText::new(i18n.trf("switch-system", &[("keys", keys.into())])).weak()
+                }
+                None => RichText::new(i18n.tr("keys-none")).weak(),
+            };
+            if key_button(ui, text, false)
+                .on_hover_text(i18n.tr("keys-record"))
+                .clicked()
+            {
+                self.stop();
+                self.start(action);
             }
             return None;
         };
@@ -135,13 +148,14 @@ impl Recorder {
                 keys.push(*k);
             }
         }
-        if keys.is_empty() {
-            ui.label(RichText::new(i18n.tr("keys-press")).italics());
+        let text = if keys.is_empty() {
+            RichText::new(i18n.tr("keys-press")).color(gob_ui::accent(ui))
         } else {
-            let text: Vec<String> = keys.iter().map(|&k| key_name(k)).collect();
-            chip(ui, text.join(" + "));
-        }
-        let cancel = gob_ui::icon_button(ui, true, icon::X, &i18n.tr("keys-cancel")).clicked();
+            let names: Vec<String> = keys.iter().map(|&k| key_name(k)).collect();
+            RichText::new(names.join(" + ")).color(gob_ui::accent(ui))
+        };
+        let cancel = gob_ui::icon_button(ui, true, icon::X, &i18n.tr("keys-cancel")).clicked()
+            | key_button(ui, text, true).clicked();
         ui.ctx().request_repaint();
         if cancel || (held.is_empty() && keys.as_slice() == [ESCAPE]) {
             self.stop();
@@ -169,4 +183,14 @@ impl Recorder {
         hotkeys.set(action, Some(hotkey));
         Some(note)
     }
+}
+
+/// The button that shows an action's keys; a click records new ones.
+fn key_button(ui: &mut egui::Ui, text: RichText, recording: bool) -> egui::Response {
+    ui.add(
+        egui::Button::new(text)
+            .selected(recording)
+            .corner_radius(gob_ui::RADIUS)
+            .min_size(egui::vec2(130.0, 28.0)),
+    )
 }

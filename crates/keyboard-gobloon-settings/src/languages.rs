@@ -155,8 +155,15 @@ impl Languages {
         });
     }
 
-    /// Answers from the threads; a status line note when something finished.
-    fn poll(&mut self, i18n: &I18n) -> Option<String> {
+    /// Whether a pack here serves `layout` (auto-switching works for it).
+    pub fn serves(&self, layout: kbg_core::LayoutId) -> bool {
+        self.archives
+            .iter()
+            .any(|a| kbg_platform::layout_serves(layout, &a.manifest.layouts))
+    }
+
+    /// Answers from the threads (every frame, on any view); a note when something finished.
+    pub fn poll(&mut self, i18n: &I18n) -> Option<String> {
         let mut note = None;
         while let Ok(done) = self.rx.try_recv() {
             match done {
@@ -192,8 +199,8 @@ impl Languages {
         if self.catalog.is_none() {
             self.load_catalog(ui.ctx());
         }
-        let mut note = self.poll(i18n);
-        ui.label(RichText::new(i18n.tr("languages-intro")).weak());
+        let mut note = None;
+        ui.label(RichText::new(i18n.tr("languages-intro")).small().weak());
         ui.add_space(gob_ui::SPACE_M);
 
         let installed_layouts = kbg_platform::SystemLayouts.installed();
