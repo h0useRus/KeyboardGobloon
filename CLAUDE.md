@@ -26,7 +26,11 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   inject.rs = SendInput (Backspaces + KEYEVENTF_UNICODE, dwExtraInfo "KBG0"); layouts.rs = HKLs, ToUnicodeEx with
   flag 4 (keeps dead-key state), WM_INPUTLANGCHANGEREQUEST to the foreground window, `layout_serves` (HKL vs a
   pack's KLIDs by main language); mapped.rs = read-only file mappings for packs (not private memory); tray.rs = hidden window +
-  Shell_NotifyIcon on the main thread (re-added on TaskbarCreated); instance.rs = named mutex
+  Shell_NotifyIcon on the main thread (re-added on TaskbarCreated; left click = `TrayEvent::OpenPanel`, right click =
+  menu; registered messages from the panel: reload, recording, enabled (SendMessage: 0 asks, 1 off, 2 on, answer
+  1 + on), panel-closed (a click within 400 ms after does not reopen it)); panel.rs = the panel's helpers (work area +
+  DPI scale, cloak, animations setting, close a window by title, the app's memory/CPU via its tray window's process);
+  instance.rs = named mutex
 - crates/kbg-settings  settings.gob model (TOML, broken values fall back to defaults), `Hotkey` (modifiers + VK, written
   `Shift+Pause`; a lone modifier like `RCtrl` is a tap), `Action` (every hotkey action), `data_dir`
 - crates/kbg-pack-builder  CLI + lib, not shipped: a source folder (`source.toml`: code, KLIDs, license, alphabet, word
@@ -44,13 +48,19 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   `Detector` on the engine thread, again after every settings save (`auto_switch` off = none);
   selection actions go through selection.rs (Ctrl+C, type the result, restore the clipboard text);
   logfile.rs; build.rs embeds version + Windows resources
-- crates/keyboard-gobloon-settings  settings window -> KeyboardGobloonSettings.exe (eframe with the glow renderer:
-  wgpu took ~400 MB; egui + gob-ui, Joystick Gobloon's look): General (autostart, theme buttons, language), Hotkeys
-  (record via held_keys polling; the app's hotkeys rest while recording), Languages (languages.rs: packs.json from the
-  `packs` release on first open, downloads checked by size + SHA-256 into <data>\packs\<code>.lng, ureq over native-tls),
-  About. Saves on every change and posts
-  `KeyboardGobloon.reload` to the app's hidden window (class `KeyboardGobloon.tray`). Debug builds open a tab from
-  env `KEYBOARD_GOBLOON_TAB` = general | hotkeys | languages | about (for screenshots)
+- crates/keyboard-gobloon-settings  the panel -> KeyboardGobloonSettings.exe, Monitor Gobloon's panel design (eframe
+  glow: wgpu took ~400 MB; egui + gob-ui): frameless 400 px flyout above the tray icon (`--at x,y`; `--settings` from
+  the menu opens on General), transparent and cloaked until it fits its content, then slides in (gob-ui `Reveal`);
+  closes on focus loss (posts panel-closed first), Esc, or a second tray click (the app closes it by title). Header
+  (logo + name / back + Settings, heart = PayPal, gear), footer (the app's memory/CPU read every second, notes for
+  6 s, version). home_view.rs: on/off (via the app), auto-switch, installed layouts with their pack state, hotkeys at
+  a glance. settings_view.rs tabs: Hotkeys (hotkeys.rs, Monitor's rows: click the keys to record via held_keys
+  polling; the app's hotkeys rest meanwhile), Languages (languages.rs: packs.json from the `packs` release on first
+  open, downloads checked by size + SHA-256 into <data>\packs\<code>.lng, ureq over native-tls), General (switches,
+  then theme icon toggles, accent colour, language), About (about_view.rs). Saves on every change and posts
+  `KeyboardGobloon.reload` to the app's hidden window (class `KeyboardGobloon.tray`). `KEYBOARD_GOBLOON_DEMO=1` = a
+  normal window with a made-up app state, nothing saved; debug builds open the view in `KEYBOARD_GOBLOON_VIEW` =
+  home | hotkeys | languages | general | about (screenshots: PrintWindow, never clicks)
 
 ## Rules
 - **No AI attribution, ever** (the user's top rule): no "Co-Authored-By: Claude", no "Generated with Claude Code",
@@ -94,7 +104,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   users); alpha builds get GitHub's generated notes.
   SignPath signing on main when SIGNPATH_API_TOKEN is set. The installer and zip bundle en.lng + ru.lng from the GitHub
   release `packs`, which packs.yml rebuilds (all languages + packs.json, files replaced in place) when packs/, the pack
-  tools or kbg-pack-builder change; the settings window downloads the other languages from it. CI (ci.yml): commit messages, fmt, cargo-machete,
+  tools or kbg-pack-builder change; the panel's Languages tab downloads the other languages from it. CI (ci.yml): commit messages, fmt, cargo-machete,
   clippy -D warnings, tests on work branches and PRs. Workflows: least `permissions` per job, third-party actions
   pinned to a commit SHA (`# vX.Y.Z` comment; GitHub's own `actions/*` by tag), user-typed values (branch names,
   inputs) through `env:`, never pasted into a script.

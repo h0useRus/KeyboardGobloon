@@ -34,8 +34,10 @@ stores what you type.
 - **Selected text:** Shift+Pause retypes the selection in the other layout, Alt+Pause cycles its case
   (lower, UPPER, Title).
 - **Every hotkey is yours:** all actions, including switching the layout (Windows' own keys by
-  default, or any combination or a tap of Right Ctrl), are bound in Settings → Hotkeys.
+  default, or any combination or a tap of Right Ctrl), are bound in the panel's settings → Hotkeys.
 - **The language in the tray** as two letters, like the Windows switcher.
+- **One click on the tray icon** opens a small panel: turn it on or off, see your layouts and their
+  language packs, your hotkeys, and the settings behind the gear.
 
 ## Coming next
 

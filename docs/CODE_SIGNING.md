@@ -12,7 +12,7 @@ Final releases of Keyboard Gobloon published on the
 - the installer `KeyboardGobloon-<version>-setup.exe`.
 
 Pre-release (alpha) builds are not signed. Language packs (`.lng` files) are data, not programs: they are not
-signed; the settings window checks each download against the size and SHA-256 listed in `packs.json`.
+signed; the panel checks each download against the size and SHA-256 listed in `packs.json`.
 
 Every signed file is built from the source code in this repository by GitHub Actions
 ([release.yml](../.github/workflows/release.yml)) and submitted to SignPath from that workflow;
@@ -38,7 +38,7 @@ layout, and stores its settings and log in `%APPDATA%\KeyboardGobloon`. What you
 stored or sent: the log holds counts and events only. Links in the *About* tab open in the web browser
 only when you click them.
 
-Network access happens only in the settings window's *Languages* tab: when you open it, it reads the
+Network access happens only in the panel's *Languages* tab: when you open it, it reads the
 list of language packs (`packs.json`) from this project's GitHub releases, and it downloads a pack from
 there when you press its download or update button.
 

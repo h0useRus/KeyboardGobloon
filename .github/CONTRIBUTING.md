@@ -26,7 +26,7 @@ telling how it works with their layouts and programs.
 3. **The program you typed in:** Notepad, a browser, Word, a terminal… Some programs, and windows running as
    administrator, handle typed text their own way.
 
-Plus the version (Settings → About) and the steps.
+Plus the version (bottom right of the panel) and the steps.
 
 ## Translations
 
@@ -36,7 +36,7 @@ lines in an issue.
 
 A new language: copy `en.ftl` to `<code>.ftl` (e.g. `pl.ftl`), translate the text after each `=`, and keep the
 keys and `{ $placeholders }` as they are. To try it without building, put a `lang` folder with your file next to
-`KeyboardGobloon.exe` and pick it in Settings → General. "Keyboard Gobloon" stays untranslated.
+`KeyboardGobloon.exe` and pick it in the panel's settings (the gear) → General. "Keyboard Gobloon" stays untranslated.
 
 ## Language packs
 
@@ -47,7 +47,7 @@ shouldn't (or the other way round) are worth an issue: name the language, the la
 
 ## Code
 
-Keyboard Gobloon is written in Rust; the settings window uses [egui](https://github.com/emilk/egui). The Rust
+Keyboard Gobloon is written in Rust; the panel uses [egui](https://github.com/emilk/egui). The Rust
 version is pinned in [`rust-toolchain.toml`](../rust-toolchain.toml); `rustup` installs it on the first build.
 Windows 10/11 with Visual Studio Build Tools (C++ workload).
 
@@ -60,12 +60,13 @@ target\debug\KeyboardGobloon.exe
 ```
 
 Debug builds use their own window and instance names, so they run next to an installed copy. While it runs, the app
-watches the keyboard and mouse system-wide and takes the Pause key.
+watches the keyboard and mouse system-wide and takes the Pause key. `KEYBOARD_GOBLOON_DEMO=1` opens the panel as a
+normal window with a made-up app state and saves nothing, no app needed.
 
 | Crate | What it does |
 | --- | --- |
 | `keyboard-gobloon` | The tray app (`KeyboardGobloon.exe`): runs the typing engine, loads the language packs |
-| `keyboard-gobloon-settings` | The settings window (`KeyboardGobloonSettings.exe`, egui), open only while you use it |
+| `keyboard-gobloon-settings` | The panel next to the tray icon (`KeyboardGobloonSettings.exe`, egui), open only while you use it |
 | `kbg-core` | Plain logic with tests: the typing engine and the layout detector, no Windows calls |
 | `kbg-platform` | Every Windows call: keyboard hook, typing, layouts, tray, selection |
 | `kbg-settings` | The settings file and hotkeys |
