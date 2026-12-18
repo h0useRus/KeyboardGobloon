@@ -106,6 +106,42 @@ impl Hotkeys {
     }
 }
 
+/// Where on the screen the Caps Lock / Num Lock overlay shows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Corner {
+    TopLeft,
+    TopCenter,
+    TopRight,
+    BottomLeft,
+    BottomCenter,
+    #[default]
+    BottomRight,
+}
+
+impl Corner {
+    pub const ALL: [Corner; 6] = [
+        Corner::TopLeft,
+        Corner::TopCenter,
+        Corner::TopRight,
+        Corner::BottomLeft,
+        Corner::BottomCenter,
+        Corner::BottomRight,
+    ];
+
+    /// Its name in settings.gob (`bottom-right`), also its i18n key's end.
+    pub fn id(self) -> &'static str {
+        match self {
+            Corner::TopLeft => "top-left",
+            Corner::TopCenter => "top-center",
+            Corner::TopRight => "top-right",
+            Corner::BottomLeft => "bottom-left",
+            Corner::BottomCenter => "bottom-center",
+            Corner::BottomRight => "bottom-right",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -117,6 +153,9 @@ pub struct Settings {
     pub accent: Option<[u8; 3]>,
     /// Retype words typed in the wrong layout as they end (needs the languages' packs).
     pub auto_switch: bool,
+    /// Show Caps Lock and Num Lock changes on the screen for a moment.
+    pub lock_overlay: bool,
+    pub lock_overlay_corner: Corner,
     pub hotkeys: Hotkeys,
 }
 
@@ -127,6 +166,8 @@ impl Default for Settings {
             theme: Theme::default(),
             accent: None,
             auto_switch: true,
+            lock_overlay: true,
+            lock_overlay_corner: Corner::default(),
             hotkeys: Hotkeys::default(),
         }
     }
@@ -178,6 +219,12 @@ impl Settings {
         if let Some(Ok(v)) = field("auto_switch").map(toml::Value::try_into) {
             settings.auto_switch = v;
         }
+        if let Some(Ok(v)) = field("lock_overlay").map(toml::Value::try_into) {
+            settings.lock_overlay = v;
+        }
+        if let Some(Ok(v)) = field("lock_overlay_corner").map(toml::Value::try_into) {
+            settings.lock_overlay_corner = v;
+        }
         if let Some(toml::Value::Table(hotkeys)) = field("hotkeys") {
             for (name, value) in hotkeys {
                 let one = toml::Table::from_iter([(name, value)]);
@@ -215,6 +262,8 @@ mod tests {
             theme: Theme::Dark,
             accent: Some([200, 100, 50]),
             auto_switch: false,
+            lock_overlay: false,
+            lock_overlay_corner: Corner::TopCenter,
             ..Default::default()
         };
         s.hotkeys.switch_layout = Some("RCtrl".parse().unwrap());
@@ -234,6 +283,13 @@ mod tests {
         assert_eq!(s.theme, Theme::System);
         assert!(s.auto_switch);
         assert_eq!(s.accent, None);
+        assert!(s.lock_overlay);
+        let corner = Settings::parse("theme = 1\nlock_overlay_corner = \"top-left\"\n");
+        assert_eq!(corner.lock_overlay_corner, Corner::TopLeft);
+        assert_eq!(
+            Settings::parse("theme = 1\nlock_overlay_corner = \"middle\"\n").lock_overlay_corner,
+            Corner::BottomRight
+        );
         assert_eq!(Settings::parse("accent = [1, 2]\n").accent, None);
         assert!(
             !Settings::parse(
