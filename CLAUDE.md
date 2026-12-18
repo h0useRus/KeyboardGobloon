@@ -36,7 +36,9 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   assets/icon/lock/*.png decoded by `png` and box-scaled) at the settings' corner of the screen in front for 1.5 s,
   then a 200 ms fade (timers only while shown); only a changed state shows it. Example `lock_overlay` shows every
   state (screenshot it); the panel posts `KeyboardGobloon.lock-preview` when a corner is picked.
-  instance.rs = named mutex
+  instance.rs = named mutex; update.rs = updates' Windows parts (installed copy = unins000.exe next to the exe,
+  silent installer /UPDATE=1, quit_app = WM_CLOSE to the tray window + its pid, wait_for_process, the panel's mutex
+  `KeyboardGobloon.panel` the installer waits for)
 - crates/kbg-settings  settings.gob model (TOML, broken values fall back to defaults), `Hotkey` (modifiers + VK, written
   `Shift+Pause`; a lone modifier like `RCtrl` is a tap), `Action` (every hotkey action), `data_dir`, `accent`,
   `lock_overlay` + `lock_overlay_corner` (`Corner`, default bottom-right)
@@ -56,7 +58,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   selection actions go through selection.rs (Ctrl+C, type the result, restore the clipboard text);
   logfile.rs; build.rs embeds version + Windows resources
 - crates/keyboard-gobloon-settings  the panel -> KeyboardGobloonSettings.exe, Monitor Gobloon's panel design (eframe
-  glow: wgpu took ~400 MB; egui + gob-ui): frameless 400 x 516 px flyout above the tray icon (one height for every view so
+  glow: wgpu took ~400 MB; egui + gob-ui): frameless 400 x 650 px flyout above the tray icon (one height for every view so
   switching never resizes it; taller content grows it, never shrinks while open) (`--at x,y`; `--settings` from
   the menu opens on General), transparent and cloaked until it fits its content, then slides in (gob-ui `Reveal`);
   closes on focus loss (posts panel-closed first), Esc, or a second tray click (the app closes it by title). Header
@@ -67,7 +69,13 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   downloads checked by size + SHA-256 into <data>\packs\<code>.lng, ureq over native-tls; then Update / delete).
   settings_view.rs tabs as Monitor's (always named): Hotkeys (hotkeys.rs, Monitor's rows: click the keys to record
   via held_keys polling, Esc cancels, Backspace clears; the app's hotkeys rest meanwhile), General (switches, then
-  theme icon toggles, accent colour, lock box corner, language), About (about_view.rs). Saves on every change and posts
+  theme icon toggles, accent colour, lock box corner, language), About (about_view.rs, Monitor's: channel combo
+  Releases only / Alpha builds too, update state, Check for updates / Update now). update.rs = Monitor's updater
+  (GitHub API, release pages when it refuses, SHA-256 digests, installer or portable swap by files.gob; settings.gob
+  never touched): the panel does it so the app has no HTTP client; on start the app runs `KeyboardGobloonSettings.exe
+  --update` (setting `check_updates`, release builds) which checks and installs without a window. Installing asks the
+  app to exit; the installer (Check: IsUpdate) or the new portable app (`--wait-pid`) starts it again; .old files are
+  removed when the panel next starts. Saves on every change and posts
   `KeyboardGobloon.reload` to the app's hidden window (class `KeyboardGobloon.tray`). `KEYBOARD_GOBLOON_DEMO=1` = a
   normal window with a made-up app state, nothing saved; debug builds open the view in `KEYBOARD_GOBLOON_VIEW` =
   home | hotkeys | general | about (screenshots: PrintWindow, never clicks)
@@ -98,8 +106,8 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   rejected variants in assets/icon/drafts. The tray never shows the logo: a plain green keycap with the language as two
   letters or the country flag (drafts/tray-*.svg; the user approved that design).
 - Repo files as Monitor Gobloon's: .github/CONTRIBUTING.md (crates table, translations, packs), ISSUE_TEMPLATE (bug,
-  idea), pull_request_template.md, docs/CODE_SIGNING.md (SignPath policy + privacy: Get pack on Home is the only
-  network access). Keep them true when crates, network use or the log change.
+  idea), pull_request_template.md, docs/CODE_SIGNING.md (SignPath policy + privacy: updates and Get pack on Home
+  are the only network access, both from the panel's exe). Keep them true when crates, network use or the log change.
 - Website: site/ is h0userus.github.io/keyboard-gobloon/ (styles.css + main.js copied from Joystick Gobloon's site -
   keep them in step; our additions in keyboard.css). website.yml pushes it to the Pages repo h0useRus/keyboard-gobloon
   on main (deploy key secret KEYBOARD_GOBLOON_DEPLOY_KEY), so the site describes the released version. User
@@ -112,7 +120,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   `Release-As: X.Y.Z` commit footer sets it outright. Never bump by hand.
 - Releases (release.yml): push to `main` publishes `v<version>`, push to `dev` a pre-release `v<version>-alpha.<run>`;
   both ship the Inno Setup installer (installer/KeyboardGobloon.iss, per-user, no admin) and a portable zip (with an
-  empty settings.gob, which makes it portable). A final release's notes are the release request's text (write it for
+  empty settings.gob, which makes it portable, and files.gob: the files an update replaces). A final release's notes are the release request's text (write it for
   users); alpha builds get GitHub's generated notes.
   SignPath signing on main when SIGNPATH_API_TOKEN is set. The installer and zip bundle en.lng + ru.lng from the GitHub
   release `packs`, which packs.yml rebuilds (all languages + packs.json, files replaced in place) when packs/, the pack

@@ -40,6 +40,8 @@ stores what you type.
   turned them on (closed) or off (open) (bottom right, or any corner you pick).
 - **One click on the tray icon** opens a small panel: turn it on or off, see your layouts and their
   language packs, your hotkeys, and the settings behind the gear.
+- **Updates itself** from GitHub releases on start (or from About → Check for updates), final
+  releases only or alpha builds too; installed and portable copies alike.
 
 ## Coming next
 
