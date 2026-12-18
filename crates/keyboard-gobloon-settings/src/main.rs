@@ -56,11 +56,12 @@ pub const DEFAULT_ACCENT: [u8; 3] = [0x8c, 0xc8, 0x2c];
 /// contrast), as the green has.
 const LIGHT_SHADE: f32 = 0.8;
 
-/// The panel's width in points; its height follows the content, up to the screen's.
+/// The panel's width in points.
 const WIDTH: f32 = 400.0;
-/// Before the content is laid out: the window then fits it.
-const START_HEIGHT: f32 = 300.0;
-const MIN_HEIGHT: f32 = 200.0;
+/// Its height in points, the same on every view (the tallest, About, fits): switching views
+/// never resizes it. Content taller than that (many layouts, a longer translation) makes it
+/// grow, never shrink back while open, and never past the screen.
+const HEIGHT: f32 = 516.0;
 /// How often the app's on/off state and use are read while the panel is open.
 const POLL: Duration = Duration::from_secs(1);
 /// How long a note (a pack downloaded, an error) stays in the footer.
@@ -243,7 +244,7 @@ impl App {
             polled: None,
             focused_once: false,
             place,
-            height: START_HEIGHT.min(place.bottom - place.top),
+            height: HEIGHT.min(place.bottom - place.top),
             reveal: Reveal::new(
                 if place.from_top {
                     RevealFrom::Above
@@ -412,7 +413,9 @@ impl App {
         let now = ctx.viewport_rect().height();
         let wanted = (now - visible + content)
             .ceil()
-            .clamp(MIN_HEIGHT.min(max), max);
+            .max(HEIGHT)
+            .max(self.height)
+            .min(max);
         if (wanted - self.height).abs() < 1.0 {
             return (now - self.height).abs() < 1.0;
         }
@@ -558,7 +561,7 @@ fn main() -> eframe::Result {
         from_top: ay < work.y + work.h / 2,
         positioned: !demo || at.is_some(),
     };
-    let height = START_HEIGHT.min(place.bottom - place.top);
+    let height = HEIGHT.min(place.bottom - place.top);
     let y = if place.from_top {
         place.top
     } else {
