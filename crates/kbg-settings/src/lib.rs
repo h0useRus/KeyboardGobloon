@@ -205,6 +205,17 @@ impl Hotkeys {
     }
 
     /// The other action already bound to `hotkey`, if any.
+    /// A file from before an action existed gets that action's default keys: when another
+    /// action holds them already, the new action stays without keys instead.
+    fn drop_clashing_defaults(&mut self) {
+        let action = Action::Paste(PasteAs::Plain);
+        if let Some(hotkey) = self.get(action)
+            && self.bound_elsewhere(action, hotkey).is_some()
+        {
+            self.set(action, None);
+        }
+    }
+
     pub fn bound_elsewhere(&self, action: Action, hotkey: Hotkey) -> Option<Action> {
         Action::ALL
             .into_iter()
@@ -321,6 +332,12 @@ impl Settings {
     /// Like [`Settings::load`] from text: a broken table or value is replaced by its default
     /// instead of losing the whole file.
     pub fn parse(text: &str) -> Self {
+        let mut settings = Self::parse_values(text);
+        settings.hotkeys.drop_clashing_defaults();
+        settings
+    }
+
+    fn parse_values(text: &str) -> Self {
         if let Ok(settings) = toml::from_str(text) {
             return settings;
         }
@@ -449,6 +466,21 @@ auto_switch = false
         assert_eq!(
             h.bound_elsewhere(Action::ConvertLast, Hotkey::key(PAUSE)),
             None
+        );
+    }
+
+    #[test]
+    fn new_defaults_give_way_to_older_keys() {
+        // A file from before paste as plain text, with its default keys on another action.
+        let s = Settings::parse("[hotkeys]\ntoggle_enabled = \"Ctrl+Alt+V\"\n");
+        assert_eq!(
+            s.hotkeys.toggle_enabled,
+            Some("Ctrl+Alt+V".parse().unwrap())
+        );
+        assert_eq!(s.hotkeys.paste_plain, None);
+        assert_eq!(
+            Settings::parse("").hotkeys.paste_plain,
+            Hotkeys::default().paste_plain
         );
     }
 }
