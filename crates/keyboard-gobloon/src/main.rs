@@ -81,6 +81,20 @@ fn set_lock_overlay(settings: &Settings) {
     kbg_platform::set_lock_overlay(settings.lock_overlay, settings.lock_overlay_corner);
 }
 
+/// `--wait-pid <pid>` (an update restarted the app): waits, at most 15 s, for the copy it
+/// replaces to exit, so the single-instance check does not see it.
+fn wait_for_previous() {
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(pid) = args
+        .iter()
+        .position(|a| a == "--wait-pid")
+        .and_then(|i| args.get(i + 1))
+        .and_then(|p| p.parse::<u32>().ok())
+    {
+        kbg_platform::wait_for_process(pid, std::time::Duration::from_secs(15));
+    }
+}
+
 /// Starts the settings panel with `args`.
 fn start_panel(args: &[String]) {
     let Some(exe) = std::env::current_exe()
@@ -152,11 +166,16 @@ fn run_engine(rx: Receiver<Input>) {
 }
 
 fn main() {
+    wait_for_previous();
     if !kbg_platform::claim_instance() {
         return;
     }
     logfile::init();
     let settings = load_settings();
+    // The panel's exe looks for a new version without a window: no HTTP client in this process.
+    if settings.check_updates && !cfg!(debug_assertions) {
+        start_panel(&["--update".into()]);
+    }
     kbg_platform::set_hotkeys(&settings.hotkeys);
     want_detector(settings.auto_switch);
     let texts = i18n(&settings);
