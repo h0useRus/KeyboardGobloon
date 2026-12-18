@@ -93,3 +93,18 @@ home-pack-get = Скачать пакет
 home-pack-get-tip = Скачать пакет этого языка, чтобы исправлять слова, набранные не в той раскладке
 home-hotkeys = Горячие клавиши
 home-edit = Изменить
+
+# Caps Lock / Num Lock overlay
+lock-caps-on = Caps Lock включён
+lock-caps-off = Caps Lock выключен
+lock-num-on = Num Lock включён
+lock-num-off = Num Lock выключен
+general-lock-overlay = Показывать Caps Lock и Num Lock на экране
+general-lock-overlay-tip = На мгновение после нажатия Caps Lock или Num Lock небольшое окно показывает, включён он теперь или выключен.
+general-lock-corner = Окно клавиш
+corner-top-left = Вверху слева
+corner-top-center = Вверху по центру
+corner-top-right = Вверху справа
+corner-bottom-left = Внизу слева
+corner-bottom-center = Внизу по центру
+corner-bottom-right = Внизу справа

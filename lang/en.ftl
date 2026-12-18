@@ -93,3 +93,18 @@ home-pack-get = Get pack
 home-pack-get-tip = Download this language's pack to fix words typed in the wrong layout
 home-hotkeys = Hotkeys
 home-edit = Change
+
+# Caps Lock / Num Lock overlay
+lock-caps-on = Caps Lock on
+lock-caps-off = Caps Lock off
+lock-num-on = Num Lock on
+lock-num-off = Num Lock off
+general-lock-overlay = Show Caps Lock and Num Lock on screen
+general-lock-overlay-tip = For a moment after you press Caps Lock or Num Lock, a small box shows whether it is now on or off.
+general-lock-corner = Lock keys box
+corner-top-left = Top left
+corner-top-center = Top centre
+corner-top-right = Top right
+corner-bottom-left = Bottom left
+corner-bottom-center = Bottom centre
+corner-bottom-right = Bottom right

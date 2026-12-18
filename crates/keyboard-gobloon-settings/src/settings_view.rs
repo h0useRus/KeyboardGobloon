@@ -3,7 +3,7 @@
 
 use eframe::egui;
 use gob_ui::icon as glyph;
-use kbg_settings::Theme;
+use kbg_settings::{Corner, Theme};
 
 use crate::{App, View};
 
@@ -105,6 +105,14 @@ fn general(app: &mut App, ui: &mut egui::Ui) {
         ))
         .on_hover_text(app.i18n.tr("general-auto-switch-tip"))
         .changed();
+    ui.add_space(gob_ui::SPACE_XS);
+    changed |= ui
+        .add(gob_ui::switch(
+            &mut app.settings.lock_overlay,
+            app.i18n.tr("general-lock-overlay"),
+        ))
+        .on_hover_text(app.i18n.tr("general-lock-overlay-tip"))
+        .changed();
     ui.add_space(gob_ui::SPACE_M);
     egui::Grid::new("general")
         .num_columns(2)
@@ -154,6 +162,28 @@ fn general(app: &mut App, ui: &mut egui::Ui) {
                     changed = true;
                 }
             });
+            ui.end_row();
+
+            ui.label(app.i18n.tr("general-lock-corner"));
+            let corner_name = |c: Corner| app.i18n.tr(&format!("corner-{}", c.id()));
+            let mut corner = app.settings.lock_overlay_corner;
+            ui.add_enabled_ui(app.settings.lock_overlay, |ui| {
+                egui::ComboBox::from_id_salt("lock-corner")
+                    .selected_text(corner_name(corner))
+                    .show_ui(ui, |ui| {
+                        for c in Corner::ALL {
+                            ui.selectable_value(&mut corner, c, corner_name(c));
+                        }
+                    });
+            });
+            if corner != app.settings.lock_overlay_corner {
+                app.settings.lock_overlay_corner = corner;
+                // Saved first, so the app shows the sample where it now goes.
+                app.save();
+                if !app.demo {
+                    kbg_platform::preview_lock_overlay();
+                }
+            }
             ui.end_row();
 
             ui.label(app.i18n.tr("general-language"));
