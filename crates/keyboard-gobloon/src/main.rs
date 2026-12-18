@@ -12,7 +12,7 @@ use std::sync::mpsc::{Receiver, sync_channel};
 
 use gob_i18n::I18n;
 use kbg_core::{Command, Engine, Input, Layouts};
-use kbg_platform::{SystemLayouts, TrayEvent, TrayMenu};
+use kbg_platform::{LockTexts, SystemLayouts, TrayEvent, TrayMenu};
 use kbg_settings::{Hotkeys, Settings};
 
 pub const APP_NAME: &str = "Keyboard Gobloon";
@@ -74,6 +74,20 @@ fn tray_menu(i18n: &I18n) -> TrayMenu {
         settings: i18n.tr("tray-settings"),
         exit: i18n.tr("tray-exit"),
     }
+}
+
+/// The Caps Lock / Num Lock overlay as the settings say.
+fn set_lock_overlay(settings: &Settings, i18n: &I18n) {
+    kbg_platform::set_lock_overlay(
+        settings.lock_overlay,
+        settings.lock_overlay_corner,
+        LockTexts {
+            caps_on: i18n.tr("lock-caps-on"),
+            caps_off: i18n.tr("lock-caps-off"),
+            num_on: i18n.tr("lock-num-on"),
+            num_off: i18n.tr("lock-num-off"),
+        },
+    );
 }
 
 /// Starts the settings panel with `args`.
@@ -154,7 +168,9 @@ fn main() {
     let settings = load_settings();
     kbg_platform::set_hotkeys(&settings.hotkeys);
     want_detector(settings.auto_switch);
-    let menu = tray_menu(&i18n(&settings));
+    let texts = i18n(&settings);
+    let menu = tray_menu(&texts);
+    set_lock_overlay(&settings, &texts);
     let (tx, rx) = sync_channel(INPUT_QUEUE);
     let Some(hook) = kbg_platform::start_input(tx) else {
         log::error!("no keyboard input: exiting");
@@ -172,7 +188,9 @@ fn main() {
             kbg_platform::set_hotkeys(&new.hotkeys);
             // Also picks up layouts added in Windows since.
             want_detector(new.auto_switch);
-            kbg_platform::set_tray_menu(tray_menu(&i18n(&new)));
+            let texts = i18n(&new);
+            kbg_platform::set_tray_menu(tray_menu(&texts));
+            set_lock_overlay(&new, &texts);
             log::info!("settings reloaded");
             *settings.borrow_mut() = new;
         }
