@@ -41,13 +41,29 @@ keys-moved = { $keys } было у действия «{ $action }»: тепер�
 about-text = Исправляет текст, набранный не в той раскладке.
 about-alpha = альфа
 about-created = Автор: { $name }
-about-support = Поддержать проект
+about-support = Поддержать разработку
 about-support-tip = Внести вклад через PayPal
 about-website = Сайт
 about-source = Исходный код
-about-issues = Сообщить об ошибке
+about-issues = Сообщить о проблеме
 about-releases = Выпуски
 about-license = Бесплатно и с открытым кодом, лицензия MIT.
+
+# Updates (About tab)
+update-check = Проверить обновления
+update-channel-release = Только релизы
+update-channel-release-tip = Обновления приносят только финальные релизы, проверенные лучше всего.
+update-channel-alpha = Также альфа-сборки
+update-channel-alpha-tip = Обновления приносят самую новую сборку: альфа-сборки с последними изменениями сразу после выхода и финальные релизы.
+update-channel-tip = Какие сборки обновляют Keyboard Gobloon
+update-checking = Поиск новой версии…
+update-latest = У вас последняя версия
+update-available = Доступна версия { $version }
+update-install = Обновить
+update-downloading = Загрузка версии { $version }…
+update-error = Не удалось проверить обновления
+update-debug = Отладочные сборки не обновляются
+update-install-error = Не удалось установить обновление: { $error }
 
 # Notes in the footer
 status-autostart-failed = Не удалось изменить запуск вместе с Windows.
@@ -90,6 +106,7 @@ home-pack-get-tip = Скачивает пакет этого языка из р�
 general-lock-overlay = Показывать Caps Lock и Num Lock на экране
 general-lock-overlay-tip = На мгновение после нажатия Caps Lock или Num Lock значок замка показывает, включён он теперь (закрыт) или выключен (открыт).
 general-lock-corner = Окно клавиш
+general-check-updates = Проверять новую версию при запуске и устанавливать её
 corner-top-left = Вверху слева
 corner-top-center = Вверху по центру
 corner-top-right = Вверху справа

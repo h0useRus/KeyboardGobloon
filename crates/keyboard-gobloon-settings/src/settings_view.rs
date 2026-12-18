@@ -83,6 +83,13 @@ fn general(app: &mut App, ui: &mut egui::Ui) {
         ))
         .on_hover_text(app.i18n.tr("general-lock-overlay-tip"))
         .changed();
+    ui.add_space(gob_ui::SPACE_XS);
+    changed |= ui
+        .add(gob_ui::switch(
+            &mut app.settings.check_updates,
+            app.i18n.tr("general-check-updates"),
+        ))
+        .changed();
     ui.add_space(gob_ui::SPACE_M);
     egui::Grid::new("general")
         .num_columns(2)

@@ -1736,11 +1736,14 @@ dependencies = [
  "kbg-platform",
  "kbg-settings",
  "raw-window-handle",
+ "semver",
  "serde",
  "serde_json",
  "sha2",
+ "toml",
  "ureq",
  "winresource",
+ "zip",
 ]
 
 [[package]]

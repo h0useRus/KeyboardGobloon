@@ -41,13 +41,29 @@ keys-moved = { $keys } was used by “{ $action }”: it moved here.
 about-text = Fixes text typed in the wrong keyboard layout.
 about-alpha = alpha
 about-created = Made by { $name }
-about-support = Support the project
+about-support = Support development
 about-support-tip = Contribute via PayPal
 about-website = Website
 about-source = Source code
-about-issues = Report a bug
+about-issues = Report a problem
 about-releases = Releases
 about-license = Free and open source under the MIT license.
+
+# Updates (About tab)
+update-check = Check for updates
+update-channel-release = Releases only
+update-channel-release-tip = Updates bring final releases only, as tested as they get.
+update-channel-alpha = Alpha builds too
+update-channel-alpha-tip = Updates bring the newest build: alpha builds with the latest changes as soon as they are out, and final releases.
+update-channel-tip = Which builds update Keyboard Gobloon
+update-checking = Looking for a new version…
+update-latest = You have the latest version
+update-available = Version { $version } is available
+update-install = Update now
+update-downloading = Downloading version { $version }…
+update-error = Could not check for updates
+update-debug = Debug builds do not update themselves
+update-install-error = Could not install the update: { $error }
 
 # Notes in the footer
 status-autostart-failed = Could not change starting with Windows.
@@ -90,6 +106,7 @@ home-pack-get-tip = Downloads this language's pack from the app's GitHub release
 general-lock-overlay = Show Caps Lock and Num Lock on screen
 general-lock-overlay-tip = For a moment after you press Caps Lock or Num Lock, a padlock icon shows whether it is now on (closed) or off (open).
 general-lock-corner = Lock keys box
+general-check-updates = Check for a new version on startup and install it
 corner-top-left = Top left
 corner-top-center = Top centre
 corner-top-right = Top right

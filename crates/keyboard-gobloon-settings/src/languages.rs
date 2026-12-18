@@ -57,21 +57,11 @@ pub struct Languages {
     rx: Receiver<Done>,
 }
 
-fn agent() -> ureq::Agent {
-    // Windows' own TLS and certificate store.
-    let tls = ureq::tls::TlsConfig::builder()
-        .provider(ureq::tls::TlsProvider::NativeTls)
-        .root_certs(ureq::tls::RootCerts::PlatformVerifier)
-        .build();
-    ureq::Agent::config_builder()
-        .tls_config(tls)
-        .timeout_global(Some(std::time::Duration::from_secs(120)))
-        .build()
-        .into()
-}
-
 fn get(url: &str) -> Result<Vec<u8>, String> {
-    let mut response = agent().get(url).call().map_err(|e| e.to_string())?;
+    let mut response = crate::update::agent()
+        .get(url)
+        .call()
+        .map_err(|e| e.to_string())?;
     response
         .body_mut()
         .with_config()

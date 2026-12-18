@@ -12,6 +12,7 @@ mod home_view;
 mod hotkeys;
 mod languages;
 mod settings_view;
+mod update;
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -24,7 +25,7 @@ use kbg_settings::{Settings, Theme};
 /// The window title: the app finds the open panel by it (keyboard-gobloon main.rs).
 pub const APP_NAME: &str = "Keyboard Gobloon";
 pub const VERSION: &str = env!("KEYBOARD_GOBLOON_VERSION");
-const APP_EXE: &str = "KeyboardGobloon.exe";
+pub const APP_EXE: &str = "KeyboardGobloon.exe";
 const LOGO_PNG: &[u8] = include_bytes!("../../../assets/icon/KeyboardGobloon-256.png");
 
 /// The same languages as the app.
@@ -58,10 +59,10 @@ const LIGHT_SHADE: f32 = 0.8;
 
 /// The panel's width in points.
 const WIDTH: f32 = 400.0;
-/// Its height in points, the same on every view (the tallest, About, fits): switching views
+/// Its height in points, the same on every view (the tallest, About with an update line, fits): switching views
 /// never resizes it. Content taller than that (many layouts, a longer translation) makes it
 /// grow, never shrink back while open, and never past the screen.
-const HEIGHT: f32 = 516.0;
+const HEIGHT: f32 = 650.0;
 /// How often the app's on/off state and use are read while the panel is open.
 const POLL: Duration = Duration::from_secs(1);
 /// How long a note (a pack downloaded, an error) stays in the footer.
@@ -159,6 +160,7 @@ pub struct App {
     pub autostart: bool,
     pub recorder: hotkeys::Recorder,
     pub languages: languages::Languages,
+    pub updater: update::Updater,
     pub app: AppState,
     /// Made-up state, no app and nothing saved (KEYBOARD_GOBLOON_DEMO=1, for screenshots).
     pub demo: bool,
@@ -235,6 +237,7 @@ impl App {
             autostart: kbg_platform::autostart(),
             recorder: hotkeys::Recorder::default(),
             languages,
+            updater: update::Updater::new(cc.egui_ctx.clone()),
             app: AppState::default(),
             demo,
             accent_unsaved: false,
@@ -470,6 +473,13 @@ impl eframe::App for App {
             self.poll_app();
         }
         ctx.request_repaint_after(POLL);
+        if let (_, Some(prepared)) = self.updater.poll() {
+            match update::apply(&prepared) {
+                // The installer or the new app takes over.
+                Ok(()) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+                Err(e) => self.updater.failed(e),
+            }
+        }
         if let Some(note) = self.languages.poll(&self.i18n, &ctx) {
             self.set_note(note);
         }
@@ -539,10 +549,19 @@ fn anchor() -> Option<(i32, i32)> {
 }
 
 fn main() -> eframe::Result {
+    // Started by the app on start: look for a new version and install it, without a window.
+    if std::env::args().any(|a| a == update::HEADLESS) {
+        update::headless();
+        return Ok(());
+    }
+    update::cleanup();
     let demo = std::env::var("KEYBOARD_GOBLOON_DEMO").is_ok_and(|v| v == "1");
     // One panel: a second start brings the first to the front.
     if !demo && kbg_platform::focus_window(APP_NAME) {
         return Ok(());
+    }
+    if !demo {
+        kbg_platform::mark_panel();
     }
     // Next to the tray icon (or the pointer: "Settings…" in the menu), inside the work area of
     // its screen. The demo opens as a normal window unless placed like the real panel.
