@@ -298,7 +298,15 @@ pub struct Settings {
     /// Look for a new version on start and install it.
     pub check_updates: bool,
     pub update_channel: UpdateChannel,
+    /// Write events and timings to the log too, not only errors. No switch in the panel: set
+    /// `debug_log = true` at the top of settings.gob (before `[hotkeys]`) by hand.
+    #[serde(skip_serializing_if = "is_false")]
+    pub debug_log: bool,
     pub hotkeys: Hotkeys,
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 impl Default for Settings {
@@ -313,6 +321,7 @@ impl Default for Settings {
             lock_overlay_corner: Corner::default(),
             check_updates: true,
             update_channel: UpdateChannel::default(),
+            debug_log: false,
             hotkeys: Hotkeys::default(),
         }
     }
@@ -385,6 +394,9 @@ impl Settings {
         if let Some(Ok(v)) = field("update_channel").map(toml::Value::try_into) {
             settings.update_channel = v;
         }
+        if let Some(Ok(v)) = field("debug_log").map(toml::Value::try_into) {
+            settings.debug_log = v;
+        }
         if let Some(toml::Value::Table(hotkeys)) = field("hotkeys") {
             for (name, value) in hotkeys {
                 let one = toml::Table::from_iter([(name, value)]);
@@ -432,6 +444,17 @@ mod tests {
         assert!(text.contains("switch_layout = \"RCtrl\""), "{text}");
         assert!(text.contains("change_case = \"\""), "{text}");
         assert_eq!(Settings::parse(&text), s);
+    }
+
+    #[test]
+    fn debug_log_only_written_when_on() {
+        let off = toml::to_string_pretty(&Settings::default()).unwrap();
+        assert!(!off.contains("debug_log"), "{off}");
+        let s = Settings::parse("debug_log = true\n");
+        assert!(s.debug_log);
+        assert_eq!(Settings::parse(&toml::to_string_pretty(&s).unwrap()), s);
+        // Kept when another value is broken.
+        assert!(Settings::parse("debug_log = true\ntheme = 5\n").debug_log);
     }
 
     #[test]
