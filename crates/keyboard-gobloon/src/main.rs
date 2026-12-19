@@ -187,6 +187,7 @@ fn main() {
     }
     logfile::init();
     let settings = load_settings();
+    logfile::set_debug(settings.debug_log);
     // The panel's exe looks for a new version without a window: no HTTP client in this process.
     if settings.check_updates && !cfg!(debug_assertions) {
         start_panel(&["--update".into()]);
@@ -210,6 +211,7 @@ fn main() {
         TrayEvent::OpenSettings => open_settings(),
         TrayEvent::Reload => {
             let new = load_settings();
+            logfile::set_debug(new.debug_log);
             kbg_platform::set_hotkeys(&new.hotkeys);
             // Also picks up layouts added in Windows since.
             want_detector(&new);

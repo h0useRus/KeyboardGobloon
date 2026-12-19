@@ -21,7 +21,8 @@ telling how it works with their layouts and programs.
 ## A good bug report
 
 1. **The log:** `KeyboardGobloon.log` in `%APPDATA%\KeyboardGobloon` (or next to the program for a portable copy).
-   It holds counts and events, never the text you type.
+   By default it holds only errors; for the whole story add the line `debug_log = true` at the top of `settings.gob` (before `[hotkeys]`) in the
+   same folder, restart Keyboard Gobloon and repeat the problem. It holds counts and events, never the text you type.
 2. **Your layouts:** the keyboard layouts installed in Windows (e.g. "English (US)", "Russian - Mnemonic").
 3. **The program you typed in:** Notepad, a browser, Word, a terminal… Some programs, and windows running as
    administrator, handle typed text their own way.

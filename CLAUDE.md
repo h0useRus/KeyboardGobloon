@@ -30,7 +30,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   hook.rs = WH_KEYBOARD_LL + WH_MOUSE_LL on thread `kbg-hook`, sorts keys into `Input` and `try_send`s them to a
   bounded channel (nothing slow in the hook); injected events ignored; Pause (no modifiers) is swallowed = ConvertLast.
   Watchdog: a 30 s thread timer compares GetLastInputInfo with the hooks' last event time and installs them again
-  when silent (Windows drops slow LL hooks). Keyboard-proc timings (`kbg_core::Timings`) go to the log on tray Exit.
+  when silent (Windows drops slow LL hooks). Keyboard-proc timings (`kbg_core::Timings`) go to the log on tray Exit (with `debug_log`).
   inject.rs = SendInput (Backspaces + KEYEVENTF_UNICODE, dwExtraInfo "KBG0"); layouts.rs = HKLs, ToUnicodeEx with
   flag 4 (keeps dead-key state), WM_INPUTLANGCHANGEREQUEST to the foreground window, `layout_serves` (HKL vs a
   pack's KLIDs by main language); mapped.rs = read-only file mappings for packs (not private memory); tray.rs = hidden window +
@@ -114,7 +114,9 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   name "Keyboard Gobloon" (two words) in UI, docs, installer and release notes; `keyboard-gobloon` (crate),
   `KeyboardGobloon` (types, exe, paths), `KEYBOARD_GOBLOON_` (env vars), `kbg-` (internal crates), `gob-` = shared crates.
 - Settings: TOML in %APPDATA%\KeyboardGobloon\settings.gob; a `settings.gob` next to the exe makes that folder the data
-  folder (portable). Log: KeyboardGobloon.log there (`log` crate, English).
+  folder (portable). Log: KeyboardGobloon.log there (`log` crate, English): by default only errors and panics
+  (location only, never the message), the file made at the first line, so a normal run writes nothing;
+  `debug_log = true` in settings.gob (no panel switch) adds info/debug. Keep it that way: no info lines by default.
 - Logo: assets/icon/KeyboardGobloon.svg (the goblin as a green keycap, no letters: nothing language-specific);
   `python tools/icon.py` renders it with headless Chrome into the .ico (all sizes) and the 256 px PNG, and
   assets/icon/lock/*.svg (the lock keys box icons: caps/num on/off, neutral, no goblin) into 128 px PNGs; their
