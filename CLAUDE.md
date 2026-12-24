@@ -117,6 +117,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   folder (portable). Log: KeyboardGobloon.log there (`log` crate, English): by default only errors and panics
   (location only, never the message), the file made at the first line, so a normal run writes nothing;
   `debug_log = true` in settings.gob (no panel switch) adds info/debug. Keep it that way: no info lines by default.
+  Debug builds log everything to `target/debug/KeyboardGobloon.log` (next to the exe), never to the data folder.
 - Logo: assets/icon/KeyboardGobloon.svg (the goblin as a green keycap, no letters: nothing language-specific);
   `python tools/icon.py` renders it with headless Chrome into the .ico (all sizes) and the 256 px PNG, and
   assets/icon/lock/*.svg (the lock keys box icons: caps/num on/off, neutral, no goblin) into 128 px PNGs; their

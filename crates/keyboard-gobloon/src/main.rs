@@ -137,7 +137,7 @@ fn run_engine(rx: Receiver<Input>) {
     let layouts = SystemLayouts;
     let mut engine = Engine::new();
     let mut loaded = 0;
-    for input in rx {
+    let mut load_packs = |engine: &mut Engine| {
         let wanted = DETECTOR.load(Ordering::Relaxed);
         if wanted != loaded {
             loaded = wanted;
@@ -148,6 +148,15 @@ fn run_engine(rx: Receiver<Input>) {
                 .flatten();
             engine.set_detector(detector);
         }
+    };
+    // Before the first key: unpacking takes a moment, and a word judged late would be retyped
+    // over what was typed since.
+    load_packs(&mut engine);
+    for input in rx {
+        if matches!(input, Input::Action(_)) {
+            kbg_platform::mask_modifiers();
+        }
+        load_packs(&mut engine);
         let modes = MODES.load(Ordering::Relaxed);
         engine.set_modes(modes & AUTO_SWITCH != 0, modes & FIX_TYPOS != 0);
         for command in engine.handle(input, &layouts) {
