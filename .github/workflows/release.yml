@@ -84,13 +84,29 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p target/release/packs
+          version() { sed -n 's/^version = \([0-9]*\).*/\1/p'; }
+          # The published packs are at least as new as this commit's sources.
+          current() {
+            for code in en ru; do
+              have=$(unzip -p "target/release/packs/$code.lng" pack.toml | version)
+              want=$(version < "packs/$code/source.toml")
+              [ "${have:-0}" -ge "$want" ] || return 1
+            done
+          }
           # A push that changes the packs starts packs.yml too: wait while it publishes them.
+          ready=false
           for i in $(seq 1 40); do
-            gh release download packs -p en.lng -p ru.lng -D target/release/packs --clobber && break
+            if gh release download packs -p en.lng -p ru.lng -D target/release/packs --clobber && current; then
+              ready=true
+              break
+            fi
             echo "Waiting for the packs release..."
             sleep 30
           done
-          test -f target/release/packs/en.lng && test -f target/release/packs/ru.lng
+          if [ "$ready" != true ]; then
+            echo "::error::The packs release has no en.lng and ru.lng of this commit's versions."
+            exit 1
+          fi
 
       - name: Upload the app for signing
         if: env.SIGN == 'true'
