@@ -22,9 +22,9 @@ use windows::Win32::Foundation::{HINSTANCE, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetKeyState, GetLastInputInfo, LASTINPUTINFO, VIRTUAL_KEY, VK_BACK, VK_CAPITAL, VK_LCONTROL,
-    VK_LMENU, VK_LSHIFT, VK_LWIN, VK_NUMLOCK, VK_RCONTROL, VK_RMENU, VK_RSHIFT, VK_RWIN, VK_SCROLL,
-    VK_SPACE,
+    GetAsyncKeyState, GetKeyState, GetLastInputInfo, LASTINPUTINFO, VIRTUAL_KEY, VK_BACK,
+    VK_CAPITAL, VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_NUMLOCK, VK_RCONTROL, VK_RMENU,
+    VK_RSHIFT, VK_RWIN, VK_SCROLL, VK_SPACE,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, DispatchMessageW, GetForegroundWindow, GetMessageW, HC_ACTION, HHOOK,
@@ -38,6 +38,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
 const WATCHDOG_MS: u32 = 30_000;
 /// Input the hooks did not see for this long means they were removed.
 const SILENT_MS: u32 = 2_000;
+/// After this long without a key event, a modifier may have been released where no hook sees it
+/// (Win+L and the lock screen, Ctrl+Alt+Del, a UAC prompt): held ones are checked again.
+const RECHECK_MS: u32 = 1_000;
 
 const SHIFT_L: u8 = 1;
 const SHIFT_R: u8 = 2;
@@ -89,6 +92,8 @@ struct State {
     tx: SyncSender<Input>,
     mods: u8,
     caps: bool,
+    /// Caps Lock is held: its auto-repeat does not toggle it again.
+    caps_down: bool,
     /// A hotkey whose press we kept from the other programs: its release is kept too.
     swallowed: Option<VIRTUAL_KEY>,
     /// A modifier pressed alone so far: released alone, it is a tap.
@@ -96,6 +101,8 @@ struct State {
     foreground: usize,
     /// Time stamp of the last event either hook saw, injected ones included (tick count).
     last_seen: u32,
+    /// Time stamp of the last real key event (tick count).
+    last_key: u32,
     /// How long the keyboard procedure takes for real keys; logged when the hooks stop.
     timings: Timings,
 }
@@ -117,6 +124,25 @@ fn modifier(vk: VIRTUAL_KEY) -> Option<u8> {
         VK_RWIN => WIN_R,
         _ => return None,
     })
+}
+
+/// The bits of the modifiers the system says are held now.
+fn held_modifiers() -> u8 {
+    [
+        VK_LSHIFT,
+        VK_RSHIFT,
+        VK_LCONTROL,
+        VK_RCONTROL,
+        VK_LMENU,
+        VK_RMENU,
+        VK_LWIN,
+        VK_RWIN,
+    ]
+    .into_iter()
+    // SAFETY: reads the key state only.
+    .filter(|vk| unsafe { GetAsyncKeyState(i32::from(vk.0)) } < 0)
+    .filter_map(modifier)
+    .fold(0, |mods, bit| mods | bit)
 }
 
 /// Keys that neither type nor move the caret: function, lock and media keys.
@@ -156,7 +182,8 @@ impl State {
     fn fire(&mut self, action: Action) {
         if action == Action::ToggleEnabled {
             set_enabled(!enabled());
-            self.send(Input::Break);
+            // For the engine only the end of the word.
+            self.send(Input::Action(action));
             return;
         }
         self.check_focus();
@@ -166,6 +193,10 @@ impl State {
     /// Returns true when the key must not reach the other programs.
     fn key(&mut self, info: &KBDLLHOOKSTRUCT, down: bool) -> bool {
         let vk = VIRTUAL_KEY(info.vkCode as u16);
+        if self.mods != 0 && info.time.wrapping_sub(self.last_key) > RECHECK_MS {
+            self.mods &= held_modifiers();
+        }
+        self.last_key = info.time;
         if vk == VK_LCONTROL && info.scanCode == ALTGR_FAKE_CTRL {
             return false;
         }
@@ -188,6 +219,7 @@ impl State {
                 self.mods &= !bit;
                 if self.tap.take() == Some(vk)
                     && let Some(action) = hotkey_action(|h| h.is_tap() && h.key == vk.0)
+                    && (enabled() || action == Action::ToggleEnabled)
                 {
                     self.fire(action);
                 }
@@ -196,6 +228,9 @@ impl State {
         }
         self.tap = None;
         if !down {
+            if vk == VK_CAPITAL {
+                self.caps_down = false;
+            }
             if self.swallowed == Some(vk) {
                 self.swallowed = None;
                 return true;
@@ -214,11 +249,15 @@ impl State {
             self.fire(action);
             return true;
         }
-        if !enabled() {
+        // Followed while off too, so the state is right when turned on again.
+        if vk == VK_CAPITAL {
+            if !self.caps_down {
+                self.caps = !self.caps;
+                self.caps_down = true;
+            }
             return false;
         }
-        if vk == VK_CAPITAL {
-            self.caps = !self.caps;
+        if !enabled() {
             return false;
         }
         if ignored(vk) {
@@ -376,10 +415,12 @@ pub fn start(tx: SyncSender<Input>) -> Option<InputHook> {
                 tx,
                 mods: 0,
                 caps,
+                caps_down: false,
                 swallowed: None,
                 tap: None,
                 foreground: 0,
                 last_seen: 0,
+                last_key: 0,
                 timings: Timings::default(),
             }));
             // SAFETY: plain module and thread queries.

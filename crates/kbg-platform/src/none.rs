@@ -57,6 +57,8 @@ pub fn map_file(path: &Path) -> std::io::Result<kbg_core::Bytes> {
 
 pub fn replace(_erase: usize, _text: &str) {}
 
+pub fn mask_modifiers() {}
+
 pub fn switch_layout(_layout: LayoutId) {}
 
 pub fn transform_selection(_change: impl FnOnce(&str) -> Option<String>) {}

@@ -93,7 +93,9 @@ pub fn system_switch_keys() -> Vec<String> {
 /// Virtual-key codes of every key held down now, left and right modifiers apart (for
 /// recording a hotkey; egui knows no Pause key).
 pub fn held_keys() -> Vec<u16> {
-    (0x08u16..0xFF)
+    // Ctrl+Pause arrives as VK_CANCEL (0x03).
+    std::iter::once(0x03u16)
+        .chain(0x08..0xFF)
         // Mouse buttons, and the generic Shift/Ctrl/Alt (their sides are listed).
         .filter(|vk| !matches!(vk, 0x10..=0x12))
         // SAFETY: reads the key state only.

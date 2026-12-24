@@ -93,6 +93,15 @@ impl Clipboard {
             let _ = GlobalUnlock(memory);
             let _ = SetClipboardData(u32::from(CF_UNICODETEXT.0), Some(HANDLE(memory.0)));
         }
+        self.keep_private();
+    }
+
+    /// Keeps what we put there out of the clipboard history (Win+V) and its cloud sync: it is a
+    /// copy of what was there, maybe a password whose program had asked for the same.
+    fn keep_private(&self) {
+        if let Some(format) = registered(w!("ExcludeClipboardContentFromMonitorProcessing")) {
+            self.put(format, &0u32.to_le_bytes());
+        }
     }
 }
 
@@ -310,6 +319,7 @@ impl Clipboard {
             // DROPEFFECT_COPY
             self.put(effect, &1u32.to_le_bytes());
         }
+        self.keep_private();
     }
 
     /// Adds one format's data.
@@ -357,10 +367,9 @@ pub fn transform(change: impl FnOnce(&str) -> Option<String>) {
         }
         std::thread::sleep(Duration::from_millis(10));
     }
-    let Some(selected) = Clipboard::open().and_then(|c| c.text()) else {
-        return;
-    };
-    if let Some(changed) = change(&selected) {
+    // No text (files, a picture): nothing to type, but the clipboard still gets its text back.
+    let selected = Clipboard::open().and_then(|c| c.text());
+    if let Some(changed) = selected.as_deref().and_then(change) {
         inject::type_text(&changed);
     }
     if let Some(clipboard) = Clipboard::open() {
