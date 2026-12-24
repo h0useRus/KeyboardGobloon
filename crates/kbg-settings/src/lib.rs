@@ -279,6 +279,48 @@ impl Corner {
     }
 }
 
+/// How the tray icon shows the language.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TrayIcon {
+    /// Two letters straight on the taskbar.
+    Letters,
+    /// Two letters on the green key.
+    #[default]
+    LettersKey,
+    /// The flag of the layout's country, as large as the icon.
+    Flag,
+    /// The flag on the green key.
+    FlagKey,
+}
+
+impl TrayIcon {
+    pub const ALL: [TrayIcon; 4] = [
+        TrayIcon::Letters,
+        TrayIcon::LettersKey,
+        TrayIcon::Flag,
+        TrayIcon::FlagKey,
+    ];
+
+    /// Its name in settings.gob (`letters-key`), also its i18n key's end.
+    pub fn id(self) -> &'static str {
+        match self {
+            TrayIcon::Letters => "letters",
+            TrayIcon::LettersKey => "letters-key",
+            TrayIcon::Flag => "flag",
+            TrayIcon::FlagKey => "flag-key",
+        }
+    }
+
+    pub fn is_flag(self) -> bool {
+        matches!(self, TrayIcon::Flag | TrayIcon::FlagKey)
+    }
+
+    pub fn has_key(self) -> bool {
+        matches!(self, TrayIcon::LettersKey | TrayIcon::FlagKey)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -295,8 +337,7 @@ pub struct Settings {
     /// Show Caps Lock and Num Lock changes on the screen for a moment.
     pub lock_overlay: bool,
     pub lock_overlay_corner: Corner,
-    /// The tray shows the country flag of the layout instead of two letters.
-    pub tray_flag: bool,
+    pub tray_icon: TrayIcon,
     /// Look for a new version on start and install it.
     pub check_updates: bool,
     pub update_channel: UpdateChannel,
@@ -321,7 +362,7 @@ impl Default for Settings {
             fix_typos: true,
             lock_overlay: true,
             lock_overlay_corner: Corner::default(),
-            tray_flag: false,
+            tray_icon: TrayIcon::default(),
             check_updates: true,
             update_channel: UpdateChannel::default(),
             debug_log: false,
@@ -358,6 +399,13 @@ impl Settings {
     pub fn parse(text: &str) -> Self {
         let mut settings = Self::parse_values(text);
         settings.hotkeys.drop_clashing_defaults();
+        // 0.1.0-alpha.14 had only a switch for the flag.
+        if let Ok(table) = toml::from_str::<toml::Table>(text)
+            && !table.contains_key("tray_icon")
+            && table.get("tray_flag") == Some(&toml::Value::Boolean(true))
+        {
+            settings.tray_icon = TrayIcon::Flag;
+        }
         settings
     }
 
@@ -391,8 +439,8 @@ impl Settings {
         if let Some(Ok(v)) = field("lock_overlay_corner").map(toml::Value::try_into) {
             settings.lock_overlay_corner = v;
         }
-        if let Some(Ok(v)) = field("tray_flag").map(toml::Value::try_into) {
-            settings.tray_flag = v;
+        if let Some(Ok(v)) = field("tray_icon").map(toml::Value::try_into) {
+            settings.tray_icon = v;
         }
         if let Some(Ok(v)) = field("check_updates").map(toml::Value::try_into) {
             settings.check_updates = v;
@@ -442,7 +490,7 @@ mod tests {
             auto_switch: false,
             lock_overlay: false,
             lock_overlay_corner: Corner::TopCenter,
-            tray_flag: true,
+            tray_icon: TrayIcon::FlagKey,
             ..Default::default()
         };
         s.hotkeys.switch_layout = Some("RCtrl".parse().unwrap());
@@ -462,7 +510,23 @@ mod tests {
         assert_eq!(Settings::parse(&toml::to_string_pretty(&s).unwrap()), s);
         // Kept when another value is broken.
         assert!(Settings::parse("debug_log = true\ntheme = 5\n").debug_log);
-        assert!(Settings::parse("tray_flag = true\ntheme = 5\n").tray_flag);
+    }
+
+    #[test]
+    fn tray_icons() {
+        let icon = |text: &str| Settings::parse(text).tray_icon;
+        for i in TrayIcon::ALL {
+            assert_eq!(icon(&format!("tray_icon = \"{}\"\n", i.id())), i);
+        }
+        // Kept when another value is broken.
+        assert_eq!(icon("tray_icon = \"flag\"\ntheme = 5\n"), TrayIcon::Flag);
+        // The switch of alpha.14.
+        assert_eq!(icon("tray_flag = true\n"), TrayIcon::Flag);
+        assert_eq!(icon("tray_flag = false\n"), TrayIcon::LettersKey);
+        assert_eq!(
+            icon("tray_flag = true\ntray_icon = \"letters\"\n"),
+            TrayIcon::Letters
+        );
     }
 
     #[test]
