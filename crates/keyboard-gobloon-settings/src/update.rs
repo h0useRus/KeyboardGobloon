@@ -36,6 +36,10 @@ pub const HEADLESS: &str = "--update";
 pub const WAIT_PID: &str = "--wait-pid";
 /// Renamed running exe of a portable update, removed on the next start.
 const OLD_SUFFIX: &str = "old";
+/// Start of the names of the temporary folders updates are downloaded to.
+const DOWNLOAD: &str = "KeyboardGobloon-update-";
+/// Downloads older than this are removed: nothing still installs from them.
+const DOWNLOAD_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 /// The program files a portable copy must have: the app and this panel.
 const EXES: [&str; 2] = [crate::APP_EXE, "KeyboardGobloonSettings.exe"];
 /// The user's settings (a portable copy's): never part of an update.
@@ -414,7 +418,7 @@ fn newest(
 fn prepare(release: &Release) -> Result<Prepared, String> {
     // Per process: the check on start and the panel may download the same version at once.
     let dir = std::env::temp_dir().join(format!(
-        "KeyboardGobloon-update-{}-{}",
+        "{DOWNLOAD}{}-{}",
         release.version,
         std::process::id()
     ));
@@ -760,8 +764,22 @@ pub fn headless() {
     }
 }
 
-/// Removes the files a portable update renamed aside, and the folders that leaves empty.
+/// Removes the files a portable update renamed aside, and the folders that leaves empty; also
+/// old downloads.
 pub fn cleanup() {
+    for entry in std::fs::read_dir(std::env::temp_dir())
+        .into_iter()
+        .flatten()
+        .flatten()
+    {
+        let old = || {
+            let age = entry.metadata().ok()?.modified().ok()?.elapsed().ok()?;
+            Some(age > DOWNLOAD_AGE)
+        };
+        if entry.file_name().to_string_lossy().starts_with(DOWNLOAD) && old() == Some(true) {
+            let _ = std::fs::remove_dir_all(entry.path());
+        }
+    }
     if let Some(dir) = exe_dir() {
         cleanup_in(&dir);
     }

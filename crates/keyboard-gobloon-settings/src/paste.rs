@@ -266,14 +266,21 @@ fn split_row(line: &str, sep: char) -> Vec<String> {
 /// A cell: numbers and true/false as such, the rest as text.
 fn cell(text: &str) -> Value {
     let t = text.trim();
-    if let Ok(n) = t.parse::<i64>() {
-        return Value::from(n);
-    }
-    if let Ok(n) = t.parse::<f64>()
-        && n.is_finite()
-        && !t.starts_with('+')
-    {
-        return Value::from(n);
+    // Phone numbers, postcodes and long ids are text: `+61...`, `0200`, more digits than a number
+    // in JSON keeps.
+    let digits = t.trim_start_matches('-').as_bytes();
+    let code = t.starts_with('+')
+        || matches!(digits, [b'0', b'0'..=b'9', ..])
+        || digits.iter().filter(|b| b.is_ascii_digit()).count() > 15;
+    if !code {
+        if let Ok(n) = t.parse::<i64>() {
+            return Value::from(n);
+        }
+        if let Ok(n) = t.parse::<f64>()
+            && n.is_finite()
+        {
+            return Value::from(n);
+        }
     }
     match t {
         "true" => Value::Bool(true),
@@ -436,6 +443,15 @@ mod tests {
         // Tab-separated, as spreadsheets copy.
         let json: Value = serde_json::from_str(&to_json("a\tb\n1\ttrue")).unwrap();
         assert_eq!(json[0]["b"], true);
+        // Codes keep every character.
+        let json: Value = serde_json::from_str(&to_json(
+            "zip,phone,card,n\n0200,+61412345678,1234567890123456789,-0.5",
+        ))
+        .unwrap();
+        assert_eq!(json[0]["zip"], "0200");
+        assert_eq!(json[0]["phone"], "+61412345678");
+        assert_eq!(json[0]["card"], "1234567890123456789");
+        assert_eq!(json[0]["n"], -0.5);
     }
 
     #[test]
