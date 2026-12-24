@@ -20,6 +20,7 @@ pub struct Hotkey {
 /// Names of the keys, as written in settings.gob and shown in the settings window. Letters and
 /// digits are added in [`key_name`] / [`key_code`].
 const NAMES: &[(u16, &str)] = &[
+    (0x03, "Break"),
     (0x08, "Backspace"),
     (0x09, "Tab"),
     (0x0D, "Enter"),
@@ -237,6 +238,7 @@ mod tests {
             "Win+F12",
             "Num5",
             "VK_E2",
+            "Ctrl+Break",
         ] {
             let hotkey: Hotkey = text.parse().unwrap();
             assert_eq!(hotkey.to_string(), text);

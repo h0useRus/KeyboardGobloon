@@ -1,5 +1,6 @@
 //! Technical log `KeyboardGobloon.log` next to the settings (`data_dir`). By default only errors
 //! and crashes (panics) go there; `debug_log = true` in settings.gob adds events and timings.
+//! Debug builds log everything next to their exe (`target/debug`), never in the data folder.
 //! The file is made at the first line written, so a normal run touches the disk not at all; the
 //! previous run's log is kept as `KeyboardGobloon.old.log`. Messages are English, not translated,
 //! and never contain typed text.
@@ -60,7 +61,12 @@ impl Log for FileLog {
 }
 
 fn path() -> Option<PathBuf> {
-    crate::data_dir().map(|dir| dir.join("KeyboardGobloon.log"))
+    let dir = if cfg!(debug_assertions) {
+        std::env::current_exe().ok()?.parent()?.to_path_buf()
+    } else {
+        crate::data_dir()?.to_path_buf()
+    };
+    Some(dir.join("KeyboardGobloon.log"))
 }
 
 /// Starts this run's log file, the last run's kept as `.old.log`.
@@ -99,9 +105,10 @@ pub fn init() {
     }));
 }
 
-/// Errors only, or everything from our crates (settings `debug_log`); again on every reload.
+/// Errors only, or everything from our crates (settings `debug_log`, always in debug builds); again
+/// on every reload.
 pub fn set_debug(debug: bool) {
-    log::set_max_level(if debug {
+    log::set_max_level(if debug || cfg!(debug_assertions) {
         LevelFilter::Debug
     } else {
         LevelFilter::Error

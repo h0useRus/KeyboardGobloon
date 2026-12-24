@@ -67,8 +67,9 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Registry]
-; "Start with Windows". Later the app sets this value itself; uninstall always removes it.
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "KeyboardGobloon"; ValueData: """{app}\{#AppExe}"""; Tasks: autostart
+; "Start with Windows". Later the app sets this value itself, so an update leaves it alone (the
+; task remembered from the first install would turn it on again); uninstall always removes it.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "KeyboardGobloon"; ValueData: """{app}\{#AppExe}"""; Tasks: autostart; Check: not IsUpdate
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "KeyboardGobloon"; Flags: uninsdeletevalue
 
 [Run]

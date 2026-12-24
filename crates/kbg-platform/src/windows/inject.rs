@@ -65,8 +65,24 @@ fn type_into(inputs: &mut Vec<INPUT>, text: &str) {
     }
 }
 
-/// Backspace `erase` times, then types `text`.
+/// Backspace `erase` times, then types `text`. Ctrl, Alt or Win still held from the hotkey are let
+/// go first: Ctrl+Backspace deletes whole words. Shift alone changes nothing here and may be held
+/// for the next capital, so it stays.
 pub fn replace(erase: usize, text: &str) {
+    let shortcut = [
+        VK_LCONTROL,
+        VK_RCONTROL,
+        VK_LMENU,
+        VK_RMENU,
+        VK_LWIN,
+        VK_RWIN,
+    ]
+    .into_iter()
+    // SAFETY: reads the key state only.
+    .any(|vk| unsafe { GetAsyncKeyState(i32::from(vk.0)) } < 0);
+    if shortcut {
+        release_modifiers();
+    }
     let mut inputs = Vec::with_capacity(2 * (erase + text.len()));
     for _ in 0..erase {
         press(&mut inputs, VK_BACK);
@@ -80,6 +96,20 @@ pub fn type_text(text: &str) {
     let mut inputs = Vec::with_capacity(2 * text.len());
     type_into(&mut inputs, text);
     send(&inputs);
+}
+
+/// After a hotkey with Alt or Win, whose key the hook kept to itself: presses an unassigned key
+/// while they are held, or the window would see them tapped alone and open its menu (or Start).
+pub fn mask_modifiers() {
+    let held = [VK_LMENU, VK_RMENU, VK_LWIN, VK_RWIN]
+        .into_iter()
+        // SAFETY: reads the key state only.
+        .any(|vk| unsafe { GetAsyncKeyState(i32::from(vk.0)) } < 0);
+    if held {
+        let mut inputs = Vec::with_capacity(2);
+        press(&mut inputs, VK_NOTHING);
+        send(&inputs);
+    }
 }
 
 /// Lets go of the modifiers the user still holds from the hotkey, so the keys we send next

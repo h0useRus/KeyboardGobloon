@@ -196,6 +196,13 @@ impl Engine {
         if self.overflow {
             return;
         }
+        if self.typo.is_some() {
+            // Typed on into a word a fix changed: its keys no longer match what it shows, and
+            // putting the old word back would lose the new letters. Ignored until the next word.
+            self.clear();
+            self.overflow = true;
+            return;
+        }
         if self.word.len() == MAX_WORD {
             self.clear();
             self.overflow = true;
@@ -212,7 +219,7 @@ impl Engine {
                 // Back into the word: it is judged again at its next space.
                 self.short_in = None;
             }
-        } else if self.overflow || self.shown != self.word.len() {
+        } else if self.overflow || self.typo.is_some() || self.shown != self.word.len() {
             // Inside a word we don't know, or one whose characters no longer match its keys.
             self.clear();
         } else if self.word.pop().is_some() {
@@ -347,6 +354,14 @@ impl Engine {
         if let Some(typed) = self.typo.take() {
             return self.put_back(typed);
         }
+        // A dead key (´ then e types é) shows fewer characters than keys: how many to erase is not
+        // known, so the word stays.
+        if self.shown_in.is_none()
+            && let Some(current) = layouts.current()
+            && layouts.render(current, &self.word).is_none()
+        {
+            return Vec::new();
+        }
         // Undoing an automatic switch goes back to where the word came from.
         let target = self.auto_from.take().or_else(|| {
             self.shown_in
@@ -452,6 +467,32 @@ mod tests {
             e.handle(Input::Action(Action::ConvertLast), &fake),
             [replace(6, "ghbdtn"), Command::SwitchLayout(EN)]
         );
+    }
+
+    #[test]
+    fn a_word_with_a_dead_key_stays() {
+        /// The fake layouts with `'` as a dead key in EN (US-International).
+        struct DeadKey(Fake);
+        impl Layouts for DeadKey {
+            fn current(&self) -> Option<LayoutId> {
+                self.0.current()
+            }
+            fn installed(&self) -> Vec<LayoutId> {
+                self.0.installed()
+            }
+            fn render(&self, layout: LayoutId, strokes: &[Stroke]) -> Option<String> {
+                let dead = layout == EN && strokes.iter().any(|s| s.key.scan == 0x28);
+                (!dead).then(|| self.0.render(layout, strokes)).flatten()
+            }
+            fn stroke(&self, layout: LayoutId, c: char) -> Option<Stroke> {
+                self.0.stroke(layout, c)
+            }
+        }
+        let fake = Fake::new(EN);
+        let mut e = Engine::new();
+        typed(&mut e, &fake, "caf'e");
+        let convert = Input::Action(Action::ConvertLast);
+        assert!(e.handle(convert, &DeadKey(fake)).is_empty());
     }
 
     #[test]
@@ -755,6 +796,26 @@ mod detector_tests {
                 text: "hrllo ".into()
             }]
         );
+    }
+
+    #[test]
+    fn an_edited_fixed_word_is_not_put_back() {
+        let fake = Fake::new(EN);
+        let convert = Input::Action(Action::ConvertLast);
+        // Back into the fixed word and one letter off.
+        let mut e = engine();
+        assert_eq!(typed(&mut e, &fake, "hrllo ").len(), 1);
+        e.handle(Input::Backspace, &fake);
+        e.handle(Input::Backspace, &fake);
+        assert!(e.handle(convert, &fake).is_empty());
+        // Back to its end and typed on.
+        let mut e = engine();
+        assert_eq!(typed(&mut e, &fake, "hrllo ").len(), 1);
+        e.handle(Input::Backspace, &fake);
+        assert!(typed(&mut e, &fake, "s").is_empty());
+        assert!(e.handle(convert, &fake).is_empty());
+        // The next word is judged as always.
+        assert_eq!(typed(&mut e, &fake, " hrllo ").len(), 1);
     }
 
     #[test]
