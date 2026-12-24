@@ -1,16 +1,17 @@
-//! The tray icon: the logo's green keycap without face or ears, with the current language as
-//! two letters (assets/icon/drafts/tray-en.svg) or its country's flag (tray-flag-*.svg), drawn at
-//! the size the taskbar wants.
+//! The tray icon: the current language as two letters or its country's flag, alone or on the
+//! logo's green keycap without face or ears (assets/icon/drafts/tray-en.svg, tray-flag-*.svg),
+//! drawn at the size the taskbar wants.
 //!
 //! Shapes are drawn with anti-aliased edges straight into the pixels; the letters come from
 //! GDI (grey-scale anti-aliased) as a coverage mask over the keycap.
 
-use windows::Win32::Foundation::RECT;
+use windows::Win32::Foundation::{RECT, SIZE};
 use windows::Win32::Graphics::Gdi::{
     ANTIALIASED_QUALITY, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CLIP_DEFAULT_PRECIS, CreateBitmap,
     CreateCompatibleDC, CreateDIBSection, CreateFontW, DEFAULT_CHARSET, DIB_RGB_COLORS, DT_CENTER,
-    DT_SINGLELINE, DT_VCENTER, DeleteDC, DeleteObject, DrawTextW, FF_DONTCARE, FW_HEAVY, HGDIOBJ,
-    OUT_DEFAULT_PRECIS, SelectObject, SetBkMode, SetTextColor, TRANSPARENT,
+    DT_NOCLIP, DT_SINGLELINE, DT_VCENTER, DeleteDC, DeleteObject, DrawTextW, FF_DONTCARE, FW_HEAVY,
+    GetTextExtentPoint32W, HGDIOBJ, OUT_DEFAULT_PRECIS, SelectObject, SetBkMode, SetTextColor,
+    TRANSPARENT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{CreateIconIndirect, HICON, ICONINFO};
 use windows::core::w;
@@ -23,6 +24,9 @@ const OUTLINE: Rgb = (0xff, 0xff, 0xff);
 const RIM: Rgb = (0x6f, 0x9a, 0x1c);
 const FACE: Rgb = (0x9a, 0xcd, 0x32);
 const INK: Rgb = (0x1d, 0x2b, 0x05);
+/// Letters without the key, on a dark and on a light taskbar.
+const WHITE: Rgb = (0xff, 0xff, 0xff);
+const BLACK: Rgb = (0x1a, 0x1a, 0x1a);
 
 /// The drawing in the 200-unit box of tray-en.svg (its viewBox moved to the origin).
 struct Shape {
@@ -54,7 +58,7 @@ const FACE_SHAPE: Shape = Shape {
     bottom: 168.0,
     radius: 30.0,
 };
-/// The flag, a thin green margin all round.
+/// The flag on the key, a thin green margin all round.
 const FLAG_SHAPE: Shape = Shape {
     left: 31.0,
     top: 44.0,
@@ -97,9 +101,10 @@ fn over(px: &mut [f32; 4], color: Rgb, alpha: f32) {
     px[3] = alpha + px[3] * keep;
 }
 
-/// Coverage of `letters` drawn in white on black, centered on the keycap face, as one byte per
-/// pixel (row by row).
-fn letters_mask(letters: &str, size: i32, scale: f32) -> Option<Vec<u8>> {
+/// Coverage of `letters` drawn in white on black, centered on the keycap face (`key`) or as large
+/// as the icon allows, as one byte per pixel (row by row).
+fn letters_mask(letters: &str, size: i32, key: bool) -> Option<Vec<u8>> {
+    let scale = size as f32 / 200.0;
     let header = BITMAPINFOHEADER {
         biSize: size_of::<BITMAPINFOHEADER>() as u32,
         biWidth: size,
@@ -126,39 +131,62 @@ fn letters_mask(letters: &str, size: i32, scale: f32) -> Option<Vec<u8>> {
             return None;
         };
         let old_bitmap = SelectObject(dc, HGDIOBJ(bitmap.0));
+        let font = |height: f32| {
+            CreateFontW(
+                -height.round() as i32,
+                0,
+                0,
+                0,
+                FW_HEAVY.0 as i32,
+                0,
+                0,
+                0,
+                DEFAULT_CHARSET,
+                OUT_DEFAULT_PRECIS,
+                CLIP_DEFAULT_PRECIS,
+                ANTIALIASED_QUALITY,
+                FF_DONTCARE.0 as u32,
+                w!("Segoe UI"),
+            )
+        };
         // Two letters fill most of the face; the face is 160 units wide, 156 high.
-        let height = (100.0 * scale).round() as i32;
-        let font = CreateFontW(
-            -height,
-            0,
-            0,
-            0,
-            FW_HEAVY.0 as i32,
-            0,
-            0,
-            0,
-            DEFAULT_CHARSET,
-            OUT_DEFAULT_PRECIS,
-            CLIP_DEFAULT_PRECIS,
-            ANTIALIASED_QUALITY,
-            FF_DONTCARE.0 as u32,
-            w!("Segoe UI"),
-        );
-        let old_font = SelectObject(dc, HGDIOBJ(font.0));
+        let height = if key { 100.0 } else { 150.0 } * scale;
+        let mut used = font(height);
+        let old_font = SelectObject(dc, HGDIOBJ(used.0));
+        if !key {
+            // Wide letters (`MK`) get smaller until they fit.
+            let mut extent = SIZE::default();
+            let _ = GetTextExtentPoint32W(dc, &text, &mut extent);
+            if extent.cx > size {
+                let fitting = font(height * size as f32 / extent.cx as f32);
+                SelectObject(dc, HGDIOBJ(fitting.0));
+                let _ = DeleteObject(HGDIOBJ(used.0));
+                used = fitting;
+            }
+        }
         SetBkMode(dc, TRANSPARENT);
         SetTextColor(dc, windows::Win32::Foundation::COLORREF(0x00FF_FFFF));
-        let mut rect = RECT {
-            left: (FACE_SHAPE.left * scale).floor() as i32,
-            top: (FACE_SHAPE.top * scale).floor() as i32,
-            right: (FACE_SHAPE.right * scale).ceil() as i32,
-            bottom: (FACE_SHAPE.bottom * scale).ceil() as i32,
+        let mut rect = if key {
+            RECT {
+                left: (FACE_SHAPE.left * scale).floor() as i32,
+                top: (FACE_SHAPE.top * scale).floor() as i32,
+                right: (FACE_SHAPE.right * scale).ceil() as i32,
+                bottom: (FACE_SHAPE.bottom * scale).ceil() as i32,
+            }
+        } else {
+            RECT {
+                left: 0,
+                top: 0,
+                right: size,
+                bottom: size,
+            }
         };
         let mut text = text;
         DrawTextW(
             dc,
             &mut text,
             &mut rect,
-            DT_CENTER | DT_VCENTER | DT_SINGLELINE,
+            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOCLIP,
         );
         let pixels = std::slice::from_raw_parts(bits as *const u8, (size * size * 4) as usize);
         // Grey-scale text: every channel holds the coverage.
@@ -170,24 +198,55 @@ fn letters_mask(letters: &str, size: i32, scale: f32) -> Option<Vec<u8>> {
             .collect();
         SelectObject(dc, old_font);
         SelectObject(dc, old_bitmap);
-        let _ = DeleteObject(HGDIOBJ(font.0));
+        let _ = DeleteObject(HGDIOBJ(used.0));
         let _ = DeleteObject(HGDIOBJ(bitmap.0));
         let _ = DeleteDC(dc);
         Some(mask)
     }
 }
 
+/// What the icon shows.
+pub struct Look<'a> {
+    pub letters: &'a str,
+    /// Its flag instead of the letters, when there is one here.
+    pub country: Option<&'a str>,
+    /// On the green key; else the letters or the flag alone, as large as the icon.
+    pub key: bool,
+    /// False: grey and faded.
+    pub enabled: bool,
+    /// On a light taskbar.
+    pub light: bool,
+}
+
+/// The flag alone: the icon's full width, its height a little over 2:3 so that it ends on whole
+/// pixels above and below (blurred edges at 16 px look like a smaller flag).
+fn full_flag(size: i32) -> (Shape, Shape) {
+    let pixel = 200.0 / size as f32;
+    let mut rows = (size * 2 + 2) / 3;
+    rows += (size - rows) % 2;
+    let top = (size - rows) as f32 / 2.0 * pixel;
+    let shape = |inset: f32, radius: f32| Shape {
+        left: inset,
+        top: top + inset,
+        right: 200.0 - inset,
+        bottom: 200.0 - top - inset,
+        radius,
+    };
+    let border = (pixel * 0.5).max(4.0);
+    (shape(0.0, 16.0), shape(border, 16.0 - border))
+}
+
 /// The flag's colour in the pixel whose top left corner is (`x`, `y`): the average of a grid of
 /// points, so stripes thinner than a pixel blend instead of flickering in and out.
-fn flag_pixel(flag: &Flag, x: f32, y: f32, scale: f32) -> Rgb {
+fn flag_pixel(flag: &Flag, shape: &Shape, x: f32, y: f32, scale: f32) -> Rgb {
     const GRID: usize = 6;
-    let width = FLAG_SHAPE.right - FLAG_SHAPE.left;
-    let height = FLAG_SHAPE.bottom - FLAG_SHAPE.top;
+    let width = shape.right - shape.left;
+    let height = shape.bottom - shape.top;
     let mut sum = [0u32; 3];
     for i in 0..GRID * GRID {
         let at = |n: usize| (n as f32 + 0.5) / GRID as f32;
-        let u = ((x + at(i % GRID)) / scale - FLAG_SHAPE.left) / width;
-        let v = ((y + at(i / GRID)) / scale - FLAG_SHAPE.top) / height;
+        let u = ((x + at(i % GRID)) / scale - shape.left) / width;
+        let v = ((y + at(i / GRID)) / scale - shape.top) / height;
         // Points beside the flag take its edge's colour: the shape cuts them off.
         let (r, g, b) = flag.color(
             u.clamp(0.0, 0.999) * flags::WIDTH,
@@ -201,36 +260,49 @@ fn flag_pixel(flag: &Flag, x: f32, y: f32, scale: f32) -> Rgb {
     (r, g, b)
 }
 
-/// The keycap's pixels (premultiplied BGRA) with the flag of `country`, or with `letters` when
-/// there is none; grey and faded when `enabled` is false.
-fn pixels(letters: &str, country: Option<&str>, size: i32, enabled: bool) -> Option<Vec<u8>> {
+/// The icon's pixels (premultiplied BGRA), `size` square.
+pub fn pixels(look: &Look, size: i32) -> Option<Vec<u8>> {
     let scale = size as f32 / 200.0;
-    let flag = country.and_then(flags::find);
+    let flag = look.country.and_then(flags::find);
     let mask = match flag {
         Some(_) => Vec::new(),
-        None => letters_mask(letters, size, scale)?,
+        None => letters_mask(look.letters, size, look.key)?,
+    };
+    let (flag_shape, flag_inside) = if look.key {
+        (FLAG_SHAPE, FLAG_INSIDE)
+    } else {
+        full_flag(size)
+    };
+    let ink = match (look.key, look.light) {
+        (true, _) => INK,
+        (false, true) => BLACK,
+        (false, false) => WHITE,
     };
     let mut bgra = Vec::with_capacity((size * size * 4) as usize);
     for y in 0..size {
         for x in 0..size {
             let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
             let mut px = [0.0f32; 4];
-            over(&mut px, OUTLINE, OUTLINE_SHAPE.coverage(fx, fy, scale));
-            over(&mut px, RIM, RIM_SHAPE.coverage(fx, fy, scale));
-            let face = FACE_SHAPE.coverage(fx, fy, scale);
-            over(&mut px, FACE, face);
+            let mut room = 1.0;
+            if look.key {
+                over(&mut px, OUTLINE, OUTLINE_SHAPE.coverage(fx, fy, scale));
+                over(&mut px, RIM, RIM_SHAPE.coverage(fx, fy, scale));
+                room = FACE_SHAPE.coverage(fx, fy, scale);
+                over(&mut px, FACE, room);
+            }
             if let Some(flag) = &flag {
-                let shape = FLAG_SHAPE.coverage(fx, fy, scale);
+                let shape = flag_shape.coverage(fx, fy, scale);
                 if shape > 0.0 {
-                    over(&mut px, flag_pixel(flag, x as f32, y as f32, scale), shape);
-                    let border = shape - FLAG_INSIDE.coverage(fx, fy, scale);
+                    let color = flag_pixel(flag, &flag_shape, x as f32, y as f32, scale);
+                    over(&mut px, color, shape);
+                    let border = shape - flag_inside.coverage(fx, fy, scale);
                     over(&mut px, INK, border.max(0.0) * 0.35);
                 }
             } else {
-                let ink = f32::from(mask[(y * size + x) as usize]) / 255.0;
-                over(&mut px, INK, ink * face);
+                let covered = f32::from(mask[(y * size + x) as usize]) / 255.0;
+                over(&mut px, ink, covered * room);
             }
-            if !enabled {
+            if !look.enabled {
                 // Grey, at 55%: off at a glance.
                 let grey = 0.3 * px[2] + 0.59 * px[1] + 0.11 * px[0];
                 px = [grey * 0.55, grey * 0.55, grey * 0.55, px[3] * 0.55];
@@ -241,14 +313,9 @@ fn pixels(letters: &str, country: Option<&str>, size: i32, enabled: bool) -> Opt
     Some(bgra)
 }
 
-/// The tray icon, `size` pixels square: see [`pixels`].
-pub fn language_icon(
-    letters: &str,
-    country: Option<&str>,
-    size: i32,
-    enabled: bool,
-) -> Option<HICON> {
-    let bgra = pixels(letters, country, size, enabled)?;
+/// The tray icon, `size` pixels square.
+pub fn language_icon(look: &Look, size: i32) -> Option<HICON> {
+    let bgra = pixels(look, size)?;
     // SAFETY: the bitmaps are created from our buffer and deleted after the icon copied them.
     unsafe {
         let color = CreateBitmap(size, size, 1, 32, Some(bgra.as_ptr().cast()));
@@ -272,15 +339,61 @@ pub fn language_icon(
 mod tests {
     use super::*;
 
-    #[test]
-    fn letters_without_a_flag() {
-        let letters = pixels("EN", None, 16, true);
-        assert!(letters.is_some());
-        assert_eq!(pixels("EN", Some("XX"), 16, true), letters);
-        assert_ne!(pixels("EN", Some("AU"), 16, true), letters);
+    fn draw(country: Option<&str>, key: bool, light: bool, size: i32) -> Vec<u8> {
+        let look = Look {
+            letters: "EN",
+            country,
+            key,
+            enabled: true,
+            light,
+        };
+        pixels(&look, size).unwrap()
     }
 
-    /// Every flag at 16, 20, 32 and 64 px on a dark and a light taskbar, to look at:
+    #[test]
+    fn letters_without_a_flag() {
+        for key in [false, true] {
+            let letters = draw(None, key, false, 16);
+            assert_eq!(draw(Some("XX"), key, false, 16), letters);
+            assert_ne!(draw(Some("AU"), key, false, 16), letters);
+        }
+    }
+
+    #[test]
+    fn a_flag_alone_fills_the_width_with_sharp_edges() {
+        for size in [16, 20, 24, 32, 40] {
+            let alpha: Vec<u8> = draw(Some("RU"), false, false, size)
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|p| p[3])
+                .collect();
+            let n = size as usize;
+            let middle = n / 2;
+            assert_eq!((alpha[middle * n], alpha[middle * n + n - 1]), (255, 255));
+            let column: Vec<u8> = (0..n).map(|y| alpha[y * n + middle]).collect();
+            assert!(column.iter().all(|a| [0, 255].contains(a)), "{column:?}");
+            let rows = column.iter().filter(|a| **a == 255).count();
+            assert!(rows * 3 >= n * 2 && rows < n, "{rows} of {n}");
+        }
+    }
+
+    #[test]
+    fn letters_alone_follow_the_taskbar() {
+        let brightest = |light| {
+            draw(None, false, light, 32)
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|p| p[0])
+                .max()
+        };
+        assert_eq!(brightest(false), Some(255));
+        assert!(brightest(true) < Some(40));
+        assert_eq!(draw(None, true, true, 32), draw(None, true, false, 32));
+    }
+
+    /// Every flag alone and on the key, at 16, 20 and 32 px, on a dark and a light taskbar:
     /// `cargo test -p kbg-platform flag_sheet -- --ignored`, then target/tray-flags.png.
     #[test]
     #[ignore = "writes a picture to look at"]
@@ -291,7 +404,7 @@ mod tests {
             .chain(["".into()])
             .collect();
         const COLUMNS: usize = 6;
-        const CELL: (usize, usize) = (150, 72);
+        const CELL: (usize, usize) = (156, 38);
         let (width, height) = (CELL.0 * COLUMNS, CELL.1 * codes.len().div_ceil(COLUMNS) * 2);
         let mut sheet = vec![0u8; width * height * 3];
         for (i, px) in sheet.as_chunks_mut::<3>().0.iter_mut().enumerate() {
@@ -302,8 +415,11 @@ mod tests {
                 let left = i % COLUMNS * CELL.0 + 4;
                 let top = i / COLUMNS * CELL.1 + 4 + half * height / 2;
                 let mut x0 = left;
-                for size in [16usize, 20, 32, 64] {
-                    let icon = pixels("EN", Some(code), size as i32, true).unwrap();
+                for (size, key) in [16usize, 20, 32]
+                    .into_iter()
+                    .flat_map(|s| [(s, false), (s, true)])
+                {
+                    let icon = draw(Some(code), key, half == 1, size as i32);
                     for (n, p) in icon.as_chunks::<4>().0.iter().enumerate() {
                         let at = ((top + n / size) * width + x0 + n % size) * 3;
                         for c in 0..3 {
@@ -311,7 +427,7 @@ mod tests {
                             sheet[at + c] = (u32::from(p[2 - c]) + below).min(255) as u8;
                         }
                     }
-                    x0 += size + 4;
+                    x0 += size + 2;
                 }
             }
         }

@@ -13,6 +13,7 @@ mod hotkeys;
 mod languages;
 mod paste;
 mod settings_view;
+mod tray_icons;
 mod update;
 
 use std::path::{Path, PathBuf};
@@ -158,6 +159,7 @@ pub struct App {
     pub dir: Option<PathBuf>,
     pub view: View,
     pub logo: egui::TextureHandle,
+    pub tray_icons: tray_icons::Previews,
     pub autostart: bool,
     pub recorder: hotkeys::Recorder,
     pub languages: languages::Languages,
@@ -235,6 +237,7 @@ impl App {
             dir,
             view: start_view(),
             logo,
+            tray_icons: tray_icons::Previews::default(),
             autostart: kbg_platform::autostart(),
             recorder: hotkeys::Recorder::default(),
             languages,

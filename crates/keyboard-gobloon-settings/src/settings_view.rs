@@ -94,14 +94,6 @@ fn general(app: &mut App, ui: &mut egui::Ui) {
     ui.add_space(gob_ui::SPACE_XS);
     changed |= ui
         .add(gob_ui::switch(
-            &mut app.settings.tray_flag,
-            app.i18n.tr("general-tray-flag"),
-        ))
-        .on_hover_text(app.i18n.tr("general-tray-flag-tip"))
-        .changed();
-    ui.add_space(gob_ui::SPACE_XS);
-    changed |= ui
-        .add(gob_ui::switch(
             &mut app.settings.check_updates,
             app.i18n.tr("general-check-updates"),
         ))
@@ -155,6 +147,12 @@ fn general(app: &mut App, ui: &mut egui::Ui) {
                     changed = true;
                 }
             });
+            ui.end_row();
+
+            ui.label(app.i18n.tr("general-tray-icon"));
+            changed |= app
+                .tray_icons
+                .pick(ui, &app.i18n, &mut app.settings.tray_icon);
             ui.end_row();
 
             ui.label(app.i18n.tr("general-lock-corner"));

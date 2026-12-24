@@ -45,8 +45,8 @@ stores what you type.
   All of it on your computer: nothing is sent anywhere.
 - **Every hotkey is yours:** all actions, including switching the layout (Windows' own keys by
   default, or any combination or a tap of Right Ctrl), are bound in the panel's settings → Hotkeys.
-- **The language in the tray** as two letters, like the Windows switcher, or as the country's flag
-  (settings → General).
+- **The language in the tray** as two letters, like the Windows switcher, or as the country's flag,
+  alone or on a green key (settings → General).
 - **Caps Lock and Num Lock on screen:** a padlock icon shows for a moment whether you just
   turned them on (closed) or off (open) (bottom right, or any corner you pick).
 - **One click on the tray icon** opens a small panel: turn it on or off, see your layouts and their
