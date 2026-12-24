@@ -295,6 +295,8 @@ pub struct Settings {
     /// Show Caps Lock and Num Lock changes on the screen for a moment.
     pub lock_overlay: bool,
     pub lock_overlay_corner: Corner,
+    /// The tray shows the country flag of the layout instead of two letters.
+    pub tray_flag: bool,
     /// Look for a new version on start and install it.
     pub check_updates: bool,
     pub update_channel: UpdateChannel,
@@ -319,6 +321,7 @@ impl Default for Settings {
             fix_typos: true,
             lock_overlay: true,
             lock_overlay_corner: Corner::default(),
+            tray_flag: false,
             check_updates: true,
             update_channel: UpdateChannel::default(),
             debug_log: false,
@@ -388,6 +391,9 @@ impl Settings {
         if let Some(Ok(v)) = field("lock_overlay_corner").map(toml::Value::try_into) {
             settings.lock_overlay_corner = v;
         }
+        if let Some(Ok(v)) = field("tray_flag").map(toml::Value::try_into) {
+            settings.tray_flag = v;
+        }
         if let Some(Ok(v)) = field("check_updates").map(toml::Value::try_into) {
             settings.check_updates = v;
         }
@@ -436,6 +442,7 @@ mod tests {
             auto_switch: false,
             lock_overlay: false,
             lock_overlay_corner: Corner::TopCenter,
+            tray_flag: true,
             ..Default::default()
         };
         s.hotkeys.switch_layout = Some("RCtrl".parse().unwrap());
@@ -455,6 +462,7 @@ mod tests {
         assert_eq!(Settings::parse(&toml::to_string_pretty(&s).unwrap()), s);
         // Kept when another value is broken.
         assert!(Settings::parse("debug_log = true\ntheme = 5\n").debug_log);
+        assert!(Settings::parse("tray_flag = true\ntheme = 5\n").tray_flag);
     }
 
     #[test]
