@@ -12,7 +12,7 @@ pub use none::*;
 #[cfg(windows)]
 pub use windows::*;
 
-/// The tray's texts, already translated.
+/// The tray's texts, already translated, and what its icon shows.
 #[derive(Clone)]
 pub struct TrayMenu {
     pub tooltip: String,
@@ -20,6 +20,8 @@ pub struct TrayMenu {
     pub enabled: String,
     pub settings: String,
     pub exit: String,
+    /// The country flag of the layout instead of two letters.
+    pub flag: bool,
 }
 
 /// What the tray asks of the app; handled on the tray's thread.

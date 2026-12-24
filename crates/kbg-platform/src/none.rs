@@ -59,6 +59,19 @@ pub fn replace(_erase: usize, _text: &str) {}
 
 pub fn mask_modifiers() {}
 
+pub struct PasswordFields;
+
+impl PasswordFields {
+    #[allow(clippy::new_without_default)]
+    pub fn new() -> Self {
+        Self
+    }
+
+    pub fn focused(&self) -> bool {
+        false
+    }
+}
+
 pub fn switch_layout(_layout: LayoutId) {}
 
 pub fn transform_selection(_change: impl FnOnce(&str) -> Option<String>) {}

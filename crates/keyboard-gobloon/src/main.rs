@@ -76,12 +76,13 @@ fn i18n(settings: &Settings) -> I18n {
     i18n
 }
 
-fn tray_menu(i18n: &I18n) -> TrayMenu {
+fn tray_menu(i18n: &I18n, settings: &Settings) -> TrayMenu {
     TrayMenu {
         tooltip: APP_NAME.into(),
         enabled: i18n.tr("tray-enabled"),
         settings: i18n.tr("tray-settings"),
         exit: i18n.tr("tray-exit"),
+        flag: settings.tray_flag,
     }
 }
 
@@ -152,14 +153,30 @@ fn run_engine(rx: Receiver<Input>) {
     // Before the first key: unpacking takes a moment, and a word judged late would be retyped
     // over what was typed since.
     load_packs(&mut engine);
-    for input in rx {
+    let passwords = kbg_platform::PasswordFields::new();
+    // The first answer takes longest: asked before it is needed.
+    passwords.focused();
+    // Came in while a password check waited; handled next.
+    let mut waiting = None;
+    while let Some(input) = waiting.take().or_else(|| rx.recv().ok()) {
         if matches!(input, Input::Action(_)) {
             kbg_platform::mask_modifiers();
         }
         load_packs(&mut engine);
         let modes = MODES.load(Ordering::Relaxed);
         engine.set_modes(modes & AUTO_SWITCH != 0, modes & FIX_TYPOS != 0);
-        for command in engine.handle(input, &layouts) {
+        let commands = engine.handle(input, &layouts);
+        // A fix nobody asked for (a hotkey is asked for) never touches a password. Nor is it
+        // typed when the user went on during the check: it would erase the new keys.
+        if input == Input::Space && !commands.is_empty() {
+            let password = passwords.focused();
+            waiting = rx.try_recv().ok();
+            if password || waiting.is_some() {
+                engine.keep_typed();
+                continue;
+            }
+        }
+        for command in commands {
             match command {
                 Command::Replace { erase, text } => kbg_platform::replace(erase, &text),
                 Command::SwitchLayout(layout) => kbg_platform::switch_layout(layout),
@@ -204,7 +221,7 @@ fn main() {
     kbg_platform::set_hotkeys(&settings.hotkeys);
     want_detector(&settings);
     let texts = i18n(&settings);
-    let menu = tray_menu(&texts);
+    let menu = tray_menu(&texts, &settings);
     set_lock_overlay(&settings);
     let (tx, rx) = sync_channel(INPUT_QUEUE);
     let Some(hook) = kbg_platform::start_input(tx) else {
@@ -225,7 +242,7 @@ fn main() {
             // Also picks up layouts added in Windows since.
             want_detector(&new);
             let texts = i18n(&new);
-            kbg_platform::set_tray_menu(tray_menu(&texts));
+            kbg_platform::set_tray_menu(tray_menu(&texts, &new));
             set_lock_overlay(&new);
             log::info!("settings reloaded");
             *settings.borrow_mut() = new;

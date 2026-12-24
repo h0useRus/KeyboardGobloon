@@ -35,7 +35,8 @@ stores what you type.
   (lower, UPPER, Title).
 - **Typos:** a word that is not in the dictionary is fixed as it ends when one slip of a finger
   explains it (a neighbouring key, two keys swapped, a key missed or doubled) and the right word is clear;
-  Pause right after puts your word back. For languages with a language pack.
+  Pause right after puts your word back. For languages with a language pack. Password boxes are left
+  alone.
 - **Paste as plain text:** Ctrl+Alt+V pastes only the text, without the font and colours it was copied
   with (no dark background from a dark app); Ctrl+V still pastes everything.
 - **More ways to paste**, each off until you give it keys on the Hotkeys tab: as Markdown (from a web
@@ -44,7 +45,8 @@ stores what you type.
   All of it on your computer: nothing is sent anywhere.
 - **Every hotkey is yours:** all actions, including switching the layout (Windows' own keys by
   default, or any combination or a tap of Right Ctrl), are bound in the panel's settings → Hotkeys.
-- **The language in the tray** as two letters, like the Windows switcher.
+- **The language in the tray** as two letters, like the Windows switcher, or as the country's flag
+  (settings → General).
 - **Caps Lock and Num Lock on screen:** a padlock icon shows for a moment whether you just
   turned them on (closed) or off (open) (bottom right, or any corner you pick).
 - **One click on the tray icon** opens a small panel: turn it on or off, see your layouts and their
@@ -54,7 +56,6 @@ stores what you type.
 
 ## Coming next
 
-- Flags in the tray as an alternative to the letters.
 - Automatic layout switching while you type, English and Russian first, more languages as downloads.
 - A user dictionary, sticky-Shift (`ПРивет`) and Caps Lock (`пРИВЕТ`) fixes.
 - A local AI that turns a rough prompt into a better one for Claude, ChatGPT or Gemini.

@@ -31,9 +31,14 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   bounded channel (nothing slow in the hook); injected events ignored; Pause (no modifiers) is swallowed = ConvertLast.
   Watchdog: a 30 s thread timer compares GetLastInputInfo with the hooks' last event time and installs them again
   when silent (Windows drops slow LL hooks). Keyboard-proc timings (`kbg_core::Timings`) go to the log on tray Exit (with `debug_log`).
+  password.rs = `PasswordFields`: ES_PASSWORD or UI Automation's IsPassword for the focused control (no answer in
+  300 ms counts as a password), asked by the engine thread only when a word's end wants to retype something (~1-3 ms);
+  hotkeys work there. Example `password_field` prints the answers.
   inject.rs = SendInput (Backspaces + KEYEVENTF_UNICODE, dwExtraInfo "KBG0"); layouts.rs = HKLs, ToUnicodeEx with
   flag 4 (keeps dead-key state), WM_INPUTLANGCHANGEREQUEST to the foreground window, `layout_serves` (HKL vs a
-  pack's KLIDs by main language); mapped.rs = read-only file mappings for packs (not private memory); tray.rs = hidden window +
+  pack's KLIDs by main language); mapped.rs = read-only file mappings for packs (not private memory);
+  flags.rs = country flags as a few shapes (icon.rs draws them; the ignored test `flag_sheet` = all of them in
+  target/tray-flags.png; a country without one shows letters); tray.rs = hidden window +
   Shell_NotifyIcon on the main thread (re-added on TaskbarCreated; left click = `TrayEvent::OpenPanel`, right click =
   menu; registered messages from the panel: reload, recording, enabled (SendMessage: 0 asks, 1 off, 2 on, answer
   1 + on), panel-closed (a click within 400 ms after does not reopen it)); panel.rs = the panel's helpers (work area +
@@ -49,7 +54,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   `KeyboardGobloon.panel` the installer waits for)
 - crates/kbg-settings  settings.gob model (TOML, broken values fall back to defaults), `Hotkey` (modifiers + VK, written
   `Shift+Pause`; a lone modifier like `RCtrl` is a tap), `Action` (every hotkey action), `data_dir`, `accent`,
-  `lock_overlay` + `lock_overlay_corner` (`Corner`, default bottom-right)
+  `tray_flag`, `lock_overlay` + `lock_overlay_corner` (`Corner`, default bottom-right)
 - crates/kbg-pack-builder  CLI + lib, not shipped: a source folder (`source.toml`: code, KLIDs, license, alphabet, word
   lists of `word [count]`) -> `<code>.lng` (a zip) with pack.toml, words.fst (word -> Zipf x 10, 0 = no count) and
   trigrams.bin (letter-trigram costs, format in trigrams.rs), plus packs.json (size, SHA-256, URL). Deterministic zips
@@ -58,8 +63,9 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   pymorphy3-dicts-ru spylls), then `cargo run -p kbg-pack-builder -- --out target/packs packs/en packs/ru`. Detector check on
   real packs: unzip the .lng files to target/packs/<code>/, write target/pack-data/eval-<code>.txt (wordfreq top 50 000, `word freq`),
   `cargo test --release -p kbg-core eval -- --ignored --nocapture` (eval.rs: US/RU/ES/AZERTY/QWERTZ key tables)
-- crates/keyboard-gobloon  background exe -> KeyboardGobloon.exe: main thread = tray loop (tray.rs: language icon drawn
-  by icon.rs, one-shot timer after key-ups/clicks/foreground changes, no idle timer), `kbg-engine` thread runs the
+- crates/keyboard-gobloon  background exe -> KeyboardGobloon.exe: main thread = tray loop (tray.rs: language icon, letters or
+  the country's flag (`tray_flag`), drawn by icon.rs, one-shot timer after key-ups/clicks/foreground changes, no idle
+  timer), `kbg-engine` thread runs the
   engine; packs.rs finds `packs\<code>.lng` in the data folder and next to the exe (newer version wins), unpacks only
   the languages of installed layouts into `<data>\packs\<code>\` (when missing or another version) and maps them into a
   `Detector` on the engine thread (one pack is enough), again after every settings save (`auto_switch`, `fix_typos` off

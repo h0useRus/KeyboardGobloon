@@ -13,7 +13,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use kbg_core::Layouts;
+use kbg_core::{LayoutId, Layouts};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::SystemInformation::GetTickCount64;
@@ -76,10 +76,12 @@ const PANEL_CLOSED: PCWSTR = w!("KeyboardGobloon.panel-closed");
 /// panel stays closed instead of opening again.
 const REOPEN_AFTER_MS: u64 = 400;
 
-/// What the icon shows now: letters, on/off and pixel size.
+/// What the icon shows now: letters or a country's flag, on/off and pixel size.
 #[derive(PartialEq)]
 struct Shown {
     letters: String,
+    /// The country whose flag shows instead of the letters.
+    country: Option<String>,
     enabled: bool,
     size: i32,
 }
@@ -89,6 +91,8 @@ struct Tray {
     on_event: Rc<dyn Fn(TrayEvent)>,
     icon: Option<HICON>,
     shown: Option<Shown>,
+    /// The layout of the last window in front.
+    layout: Option<LayoutId>,
     added: bool,
     /// Explorer broadcasts it after a restart: the icon must be added again.
     taskbar_created: u32,
@@ -199,7 +203,7 @@ pub fn notify_panel_closed() -> bool {
     post_to_app(PANEL_CLOSED, 0)
 }
 
-/// New texts for the menu and tooltip (after a language change); call it on the tray thread,
+/// New texts for the menu and tooltip, letters or flag on the icon (after a settings change); call it on the tray thread,
 /// from the event callback.
 pub fn set_menu(menu: TrayMenu) {
     TRAY.with_borrow_mut(|t| {
@@ -232,26 +236,29 @@ fn icon_data(window: HWND, icon: HICON, tooltip: &str) -> NOTIFYICONDATAW {
 
 /// Draws the icon again when the language, on/off or size changed.
 fn refresh(window: HWND) {
-    let letters = layouts::SystemLayouts
-        .current()
-        .map(layouts::language_letters);
+    let layout = layouts::SystemLayouts.current();
     // SAFETY: a plain system metric.
     let size = unsafe { GetSystemMetrics(SM_CXSMICON) }.max(16);
     TRAY.with_borrow_mut(|tray| {
         let Some(tray) = tray else { return };
         // No window in front (the desktop): keep showing the last language.
-        let letters = letters
-            .or_else(|| tray.shown.as_ref().map(|s| s.letters.clone()))
-            .unwrap_or_else(|| "??".into());
+        let layout = layout.or(tray.layout);
+        tray.layout = layout;
         let shown = Shown {
-            letters,
+            letters: layout.map_or_else(|| "??".into(), layouts::language_letters),
+            country: layout.filter(|_| tray.menu.flag).map(layouts::country),
             enabled: hook::enabled(),
             size,
         };
         if tray.shown.as_ref() == Some(&shown) && tray.added {
             return;
         }
-        let Some(new_icon) = icon::language_icon(&shown.letters, size, shown.enabled) else {
+        let Some(new_icon) = icon::language_icon(
+            &shown.letters,
+            shown.country.as_deref(),
+            size,
+            shown.enabled,
+        ) else {
             log::warn!("tray icon could not be drawn");
             return;
         };
@@ -478,6 +485,7 @@ pub fn run(menu: TrayMenu, on_event: Rc<dyn Fn(TrayEvent)>) {
             on_event,
             icon: None,
             shown: None,
+            layout: None,
             added: false,
             taskbar_created: RegisterWindowMessageW(w!("TaskbarCreated")),
             reload: RegisterWindowMessageW(RELOAD),
