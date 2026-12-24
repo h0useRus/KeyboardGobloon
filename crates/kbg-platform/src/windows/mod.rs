@@ -1,3 +1,4 @@
+mod flags;
 mod hook;
 mod icon;
 mod inject;
@@ -7,6 +8,7 @@ mod mapped;
 mod ocr;
 mod overlay;
 mod panel;
+mod password;
 mod selection;
 mod system;
 mod tray;
@@ -26,6 +28,7 @@ pub use mapped::map_file;
 pub use ocr::recognize_text;
 pub use overlay::{configure as set_lock_overlay, sample as sample_lock_overlay};
 pub use panel::{animations, app_usage, cloak, close_window, cursor, own_usage, work_area_at};
+pub use password::PasswordFields;
 pub use selection::{
     clipboard_html, clipboard_image, clipboard_text, paste, paste_plain,
     transform as transform_selection,

@@ -6,7 +6,7 @@ use std::ffi::c_void;
 use kbg_core::{Key, LayoutId, Layouts, Stroke};
 use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::Globalization::{
-    GetLocaleInfoW, LOCALE_SISO639LANGNAME, LOCALE_SLOCALIZEDLANGUAGENAME,
+    GetLocaleInfoW, LOCALE_SISO639LANGNAME, LOCALE_SISO3166CTRYNAME, LOCALE_SLOCALIZEDLANGUAGENAME,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyboardLayout, GetKeyboardLayoutList, HKL, MAPVK_VK_TO_VSC_EX, MAPVK_VSC_TO_VK_EX,
@@ -133,6 +133,16 @@ pub fn language_letters(layout: LayoutId) -> String {
     code.chars().take(2).collect::<String>().to_uppercase()
 }
 
+/// The two-letter code of the country the layout's language is set to (`AU` for English
+/// (Australia)); empty when it has none.
+pub fn country(layout: LayoutId) -> String {
+    let lang = (layout.0 & 0xFFFF) as u32;
+    let mut buf = [0u16; 9];
+    // SAFETY: the buffer is as long as the slice says.
+    let len = unsafe { GetLocaleInfoW(lang, LOCALE_SISO3166CTRYNAME, Some(&mut buf)) };
+    String::from_utf16_lossy(buf.get(..(len.max(1) as usize - 1)).unwrap_or(&[]))
+}
+
 /// The layout's language by name, in the language of Windows (`English`, `Russian`).
 pub fn language_name(layout: LayoutId) -> String {
     let lang = (layout.0 & 0xFFFF) as u32;
@@ -177,6 +187,13 @@ pub fn switch(layout: LayoutId) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn countries_by_language() {
+        assert_eq!(country(LayoutId(0x0409_0C09)), "AU");
+        assert_eq!(country(LayoutId(0x0409_0409)), "US");
+        assert_eq!(country(LayoutId(0x0419_0419)), "RU");
+    }
 
     #[test]
     fn layouts_match_packs_by_main_language() {

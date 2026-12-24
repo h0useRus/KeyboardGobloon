@@ -159,6 +159,16 @@ impl Engine {
         Vec::new()
     }
 
+    /// The commands of the word's end were not carried out: the word is on screen as it was typed,
+    /// and the hotkeys still work on it.
+    pub fn keep_typed(&mut self) {
+        self.shown = self.word.len();
+        self.shown_in = None;
+        self.auto_from = None;
+        self.typo = None;
+        self.prefix.clear();
+    }
+
     fn action(&mut self, action: Action, layouts: &dyn Layouts) -> Vec<Command> {
         if action == Action::ConvertLast {
             return self.convert(layouts);
@@ -656,6 +666,25 @@ mod detector_tests {
                     text: "ghbdtn ".into()
                 },
                 Command::SwitchLayout(EN)
+            ]
+        );
+    }
+
+    #[test]
+    fn a_fix_not_carried_out_leaves_the_word_to_the_hotkey() {
+        let fake = Fake::new(EN);
+        let mut e = engine();
+        assert!(!typed(&mut e, &fake, "ghbdtn ").is_empty());
+        e.keep_typed();
+        // Converts what is on screen, not an undo of the fix.
+        assert_eq!(
+            e.handle(Input::Action(Action::ConvertLast), &fake),
+            [
+                Command::Replace {
+                    erase: 7,
+                    text: "привет ".into()
+                },
+                Command::SwitchLayout(RU)
             ]
         );
     }

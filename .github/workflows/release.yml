@@ -88,7 +88,8 @@ jobs:
           # The published packs are at least as new as this commit's sources.
           current() {
             for code in en ru; do
-              have=$(unzip -p "target/release/packs/$code.lng" pack.toml | version)
+              # Windows' own tar reads zips; the runner's bash has no unzip.
+              have=$(/c/Windows/System32/tar.exe -xOf "target/release/packs/$code.lng" pack.toml | version)
               want=$(version < "packs/$code/source.toml")
               [ "${have:-0}" -ge "$want" ] || return 1
             done

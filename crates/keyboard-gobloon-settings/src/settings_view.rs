@@ -94,6 +94,14 @@ fn general(app: &mut App, ui: &mut egui::Ui) {
     ui.add_space(gob_ui::SPACE_XS);
     changed |= ui
         .add(gob_ui::switch(
+            &mut app.settings.tray_flag,
+            app.i18n.tr("general-tray-flag"),
+        ))
+        .on_hover_text(app.i18n.tr("general-tray-flag-tip"))
+        .changed();
+    ui.add_space(gob_ui::SPACE_XS);
+    changed |= ui
+        .add(gob_ui::switch(
             &mut app.settings.check_updates,
             app.i18n.tr("general-check-updates"),
         ))

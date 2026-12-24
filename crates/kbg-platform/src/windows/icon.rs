@@ -1,5 +1,6 @@
 //! The tray icon: the logo's green keycap without face or ears, with the current language as
-//! two letters (assets/icon/drafts/tray-en.svg), drawn at the size the taskbar wants.
+//! two letters (assets/icon/drafts/tray-en.svg) or its country's flag (tray-flag-*.svg), drawn at
+//! the size the taskbar wants.
 //!
 //! Shapes are drawn with anti-aliased edges straight into the pixels; the letters come from
 //! GDI (grey-scale anti-aliased) as a coverage mask over the keycap.
@@ -13,6 +14,8 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{CreateIconIndirect, HICON, ICONINFO};
 use windows::core::w;
+
+use super::flags::{self, Flag};
 
 type Rgb = (u8, u8, u8);
 
@@ -50,6 +53,22 @@ const FACE_SHAPE: Shape = Shape {
     right: 180.0,
     bottom: 168.0,
     radius: 30.0,
+};
+/// The flag, a thin green margin all round.
+const FLAG_SHAPE: Shape = Shape {
+    left: 31.0,
+    top: 44.0,
+    right: 169.0,
+    bottom: 136.0,
+    radius: 9.0,
+};
+/// The flag without its thin dark border.
+const FLAG_INSIDE: Shape = Shape {
+    left: 34.0,
+    top: 47.0,
+    right: 166.0,
+    bottom: 133.0,
+    radius: 6.0,
 };
 
 impl Shape {
@@ -158,10 +177,39 @@ fn letters_mask(letters: &str, size: i32, scale: f32) -> Option<Vec<u8>> {
     }
 }
 
-/// The keycap with `letters`, `size` pixels square; grey and faded when `enabled` is false.
-pub fn language_icon(letters: &str, size: i32, enabled: bool) -> Option<HICON> {
+/// The flag's colour in the pixel whose top left corner is (`x`, `y`): the average of a grid of
+/// points, so stripes thinner than a pixel blend instead of flickering in and out.
+fn flag_pixel(flag: &Flag, x: f32, y: f32, scale: f32) -> Rgb {
+    const GRID: usize = 6;
+    let width = FLAG_SHAPE.right - FLAG_SHAPE.left;
+    let height = FLAG_SHAPE.bottom - FLAG_SHAPE.top;
+    let mut sum = [0u32; 3];
+    for i in 0..GRID * GRID {
+        let at = |n: usize| (n as f32 + 0.5) / GRID as f32;
+        let u = ((x + at(i % GRID)) / scale - FLAG_SHAPE.left) / width;
+        let v = ((y + at(i / GRID)) / scale - FLAG_SHAPE.top) / height;
+        // Points beside the flag take its edge's colour: the shape cuts them off.
+        let (r, g, b) = flag.color(
+            u.clamp(0.0, 0.999) * flags::WIDTH,
+            v.clamp(0.0, 0.999) * flags::HEIGHT,
+        );
+        for (s, c) in sum.iter_mut().zip([r, g, b]) {
+            *s += u32::from(c);
+        }
+    }
+    let [r, g, b] = sum.map(|s| (s / (GRID * GRID) as u32) as u8);
+    (r, g, b)
+}
+
+/// The keycap's pixels (premultiplied BGRA) with the flag of `country`, or with `letters` when
+/// there is none; grey and faded when `enabled` is false.
+fn pixels(letters: &str, country: Option<&str>, size: i32, enabled: bool) -> Option<Vec<u8>> {
     let scale = size as f32 / 200.0;
-    let mask = letters_mask(letters, size, scale)?;
+    let flag = country.and_then(flags::find);
+    let mask = match flag {
+        Some(_) => Vec::new(),
+        None => letters_mask(letters, size, scale)?,
+    };
     let mut bgra = Vec::with_capacity((size * size * 4) as usize);
     for y in 0..size {
         for x in 0..size {
@@ -171,8 +219,17 @@ pub fn language_icon(letters: &str, size: i32, enabled: bool) -> Option<HICON> {
             over(&mut px, RIM, RIM_SHAPE.coverage(fx, fy, scale));
             let face = FACE_SHAPE.coverage(fx, fy, scale);
             over(&mut px, FACE, face);
-            let ink = f32::from(mask[(y * size + x) as usize]) / 255.0;
-            over(&mut px, INK, ink * face);
+            if let Some(flag) = &flag {
+                let shape = FLAG_SHAPE.coverage(fx, fy, scale);
+                if shape > 0.0 {
+                    over(&mut px, flag_pixel(flag, x as f32, y as f32, scale), shape);
+                    let border = shape - FLAG_INSIDE.coverage(fx, fy, scale);
+                    over(&mut px, INK, border.max(0.0) * 0.35);
+                }
+            } else {
+                let ink = f32::from(mask[(y * size + x) as usize]) / 255.0;
+                over(&mut px, INK, ink * face);
+            }
             if !enabled {
                 // Grey, at 55%: off at a glance.
                 let grey = 0.3 * px[2] + 0.59 * px[1] + 0.11 * px[0];
@@ -181,6 +238,17 @@ pub fn language_icon(letters: &str, size: i32, enabled: bool) -> Option<HICON> {
             bgra.extend(px.map(|v| (v * 255.0).round().clamp(0.0, 255.0) as u8));
         }
     }
+    Some(bgra)
+}
+
+/// The tray icon, `size` pixels square: see [`pixels`].
+pub fn language_icon(
+    letters: &str,
+    country: Option<&str>,
+    size: i32,
+    enabled: bool,
+) -> Option<HICON> {
+    let bgra = pixels(letters, country, size, enabled)?;
     // SAFETY: the bitmaps are created from our buffer and deleted after the icon copied them.
     unsafe {
         let color = CreateBitmap(size, size, 1, 32, Some(bgra.as_ptr().cast()));
@@ -197,5 +265,63 @@ pub fn language_icon(letters: &str, size: i32, enabled: bool) -> Option<HICON> {
         let _ = DeleteObject(HGDIOBJ(color.0));
         let _ = DeleteObject(HGDIOBJ(mono.0));
         icon
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn letters_without_a_flag() {
+        let letters = pixels("EN", None, 16, true);
+        assert!(letters.is_some());
+        assert_eq!(pixels("EN", Some("XX"), 16, true), letters);
+        assert_ne!(pixels("EN", Some("AU"), 16, true), letters);
+    }
+
+    /// Every flag at 16, 20, 32 and 64 px on a dark and a light taskbar, to look at:
+    /// `cargo test -p kbg-platform flag_sheet -- --ignored`, then target/tray-flags.png.
+    #[test]
+    #[ignore = "writes a picture to look at"]
+    fn flag_sheet() {
+        let codes: Vec<String> = (b'A'..=b'Z')
+            .flat_map(|a| (b'A'..=b'Z').map(move |b| String::from_utf8(vec![a, b]).unwrap()))
+            .filter(|c| flags::find(c).is_some())
+            .chain(["".into()])
+            .collect();
+        const COLUMNS: usize = 6;
+        const CELL: (usize, usize) = (150, 72);
+        let (width, height) = (CELL.0 * COLUMNS, CELL.1 * codes.len().div_ceil(COLUMNS) * 2);
+        let mut sheet = vec![0u8; width * height * 3];
+        for (i, px) in sheet.as_chunks_mut::<3>().0.iter_mut().enumerate() {
+            *px = [if i / width < height / 2 { 0x20 } else { 0xee }; 3];
+        }
+        for half in 0..2 {
+            for (i, code) in codes.iter().enumerate() {
+                let left = i % COLUMNS * CELL.0 + 4;
+                let top = i / COLUMNS * CELL.1 + 4 + half * height / 2;
+                let mut x0 = left;
+                for size in [16usize, 20, 32, 64] {
+                    let icon = pixels("EN", Some(code), size as i32, true).unwrap();
+                    for (n, p) in icon.as_chunks::<4>().0.iter().enumerate() {
+                        let at = ((top + n / size) * width + x0 + n % size) * 3;
+                        for c in 0..3 {
+                            let below = u32::from(sheet[at + c]) * (255 - u32::from(p[3])) / 255;
+                            sheet[at + c] = (u32::from(p[2 - c]) + below).min(255) as u8;
+                        }
+                    }
+                    x0 += size + 4;
+                }
+            }
+        }
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/tray-flags.png");
+        let file = std::fs::File::create(path).unwrap();
+        let mut png = png::Encoder::new(file, width as u32, height as u32);
+        png.set_color(png::ColorType::Rgb);
+        png.write_header()
+            .unwrap()
+            .write_image_data(&sheet)
+            .unwrap();
     }
 }
