@@ -37,7 +37,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
-use super::{hook, icon, layouts};
+use super::{flags, hook, icon, layouts};
+use kbg_settings::TrayIcon;
+
 use crate::{TrayEvent, TrayMenu};
 
 const WM_TRAY: u32 = WM_APP + 1;
@@ -84,6 +86,8 @@ struct Shown {
     country: Option<String>,
     enabled: bool,
     size: i32,
+    /// The taskbar is light: letters without the key are dark.
+    light: bool,
 }
 
 struct Tray {
@@ -203,8 +207,8 @@ pub fn notify_panel_closed() -> bool {
     post_to_app(PANEL_CLOSED, 0)
 }
 
-/// New texts for the menu and tooltip, letters or flag on the icon (after a settings change); call it on the tray thread,
-/// from the event callback.
+/// New texts for the menu and tooltip and another kind of icon (after a settings change); call
+/// it on the tray thread, from the event callback.
 pub fn set_menu(menu: TrayMenu) {
     TRAY.with_borrow_mut(|t| {
         if let Some(t) = t {
@@ -216,6 +220,31 @@ pub fn set_menu(menu: TrayMenu) {
     if window != 0 {
         refresh(HWND(window as _));
     }
+}
+
+/// The tray icon as it would look (`size` pixels square, premultiplied RGBA), for the panel:
+/// with the first installed layout, for a flag the first one that has a flag. `light`: on a
+/// light background.
+pub fn tray_preview(kind: TrayIcon, size: i32, light: bool) -> Option<Vec<u8>> {
+    let installed = layouts::SystemLayouts.installed();
+    let layout = installed
+        .iter()
+        .find(|l| kind.is_flag() && flags::find(&layouts::country(**l)).is_some())
+        .or(installed.first());
+    let letters = layout.map_or_else(|| "??".into(), |l| layouts::language_letters(*l));
+    let country = layout.map(|l| layouts::country(*l));
+    let look = icon::Look {
+        letters: &letters,
+        country: country.as_deref().filter(|_| kind.is_flag()),
+        key: kind.has_key(),
+        enabled: true,
+        light,
+    };
+    let mut pixels = icon::pixels(&look, size)?;
+    for px in pixels.as_chunks_mut::<4>().0 {
+        px.swap(0, 2);
+    }
+    Some(pixels)
 }
 
 fn icon_data(window: HWND, icon: HICON, tooltip: &str) -> NOTIFYICONDATAW {
@@ -246,19 +275,28 @@ fn refresh(window: HWND) {
         tray.layout = layout;
         let shown = Shown {
             letters: layout.map_or_else(|| "??".into(), layouts::language_letters),
-            country: layout.filter(|_| tray.menu.flag).map(layouts::country),
+            country: layout
+                .filter(|_| tray.menu.icon.is_flag())
+                .map(layouts::country),
             enabled: hook::enabled(),
             size,
+            // Read again only after a settings change, which clears `shown`.
+            light: match &tray.shown {
+                Some(shown) => shown.light,
+                None => super::system::light_taskbar(),
+            },
         };
         if tray.shown.as_ref() == Some(&shown) && tray.added {
             return;
         }
-        let Some(new_icon) = icon::language_icon(
-            &shown.letters,
-            shown.country.as_deref(),
-            size,
-            shown.enabled,
-        ) else {
+        let look = icon::Look {
+            letters: &shown.letters,
+            country: shown.country.as_deref(),
+            key: tray.menu.icon.has_key(),
+            enabled: shown.enabled,
+            light: shown.light,
+        };
+        let Some(new_icon) = icon::language_icon(&look, size) else {
             log::warn!("tray icon could not be drawn");
             return;
         };

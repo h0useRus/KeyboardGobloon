@@ -20,8 +20,7 @@ pub struct TrayMenu {
     pub enabled: String,
     pub settings: String,
     pub exit: String,
-    /// The country flag of the layout instead of two letters.
-    pub flag: bool,
+    pub icon: kbg_settings::TrayIcon,
 }
 
 /// What the tray asks of the app; handled on the tray's thread.

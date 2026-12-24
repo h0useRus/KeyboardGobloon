@@ -119,6 +119,10 @@ pub fn run_tray(_menu: TrayMenu, _on_event: Rc<dyn Fn(TrayEvent)>) {}
 
 pub fn set_tray_menu(_menu: TrayMenu) {}
 
+pub fn tray_preview(_icon: kbg_settings::TrayIcon, _size: i32, _light: bool) -> Option<Vec<u8>> {
+    None
+}
+
 pub fn notify_input() {}
 
 pub fn notify_app() -> bool {

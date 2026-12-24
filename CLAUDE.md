@@ -37,7 +37,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   inject.rs = SendInput (Backspaces + KEYEVENTF_UNICODE, dwExtraInfo "KBG0"); layouts.rs = HKLs, ToUnicodeEx with
   flag 4 (keeps dead-key state), WM_INPUTLANGCHANGEREQUEST to the foreground window, `layout_serves` (HKL vs a
   pack's KLIDs by main language); mapped.rs = read-only file mappings for packs (not private memory);
-  flags.rs = country flags as a few shapes (icon.rs draws them; the ignored test `flag_sheet` = all of them in
+  flags.rs = country flags as a few shapes (icon.rs draws them, alone at full width or on the key; the ignored test `flag_sheet` = all of them in
   target/tray-flags.png; a country without one shows letters); tray.rs = hidden window +
   Shell_NotifyIcon on the main thread (re-added on TaskbarCreated; left click = `TrayEvent::OpenPanel`, right click =
   menu; registered messages from the panel: reload, recording, enabled (SendMessage: 0 asks, 1 off, 2 on, answer
@@ -54,7 +54,8 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   `KeyboardGobloon.panel` the installer waits for)
 - crates/kbg-settings  settings.gob model (TOML, broken values fall back to defaults), `Hotkey` (modifiers + VK, written
   `Shift+Pause`; a lone modifier like `RCtrl` is a tap), `Action` (every hotkey action), `data_dir`, `accent`,
-  `tray_flag`, `lock_overlay` + `lock_overlay_corner` (`Corner`, default bottom-right)
+  `tray_icon` (`TrayIcon`: letters | letters-key (default) | flag | flag-key; alpha.14's `tray_flag = true` = flag),
+  `lock_overlay` + `lock_overlay_corner` (`Corner`, default bottom-right)
 - crates/kbg-pack-builder  CLI + lib, not shipped: a source folder (`source.toml`: code, KLIDs, license, alphabet, word
   lists of `word [count]`) -> `<code>.lng` (a zip) with pack.toml, words.fst (word -> Zipf x 10, 0 = no count) and
   trigrams.bin (letter-trigram costs, format in trigrams.rs), plus packs.json (size, SHA-256, URL). Deterministic zips
@@ -64,7 +65,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   real packs: unzip the .lng files to target/packs/<code>/, write target/pack-data/eval-<code>.txt (wordfreq top 50 000, `word freq`),
   `cargo test --release -p kbg-core eval -- --ignored --nocapture` (eval.rs: US/RU/ES/AZERTY/QWERTZ key tables)
 - crates/keyboard-gobloon  background exe -> KeyboardGobloon.exe: main thread = tray loop (tray.rs: language icon, letters or
-  the country's flag (`tray_flag`), drawn by icon.rs, one-shot timer after key-ups/clicks/foreground changes, no idle
+  the country's flag, alone or on the green key (`tray_icon`; letters alone are white or dark by the taskbar's theme), drawn by icon.rs, one-shot timer after key-ups/clicks/foreground changes, no idle
   timer), `kbg-engine` thread runs the
   engine; packs.rs finds `packs\<code>.lng` in the data folder and next to the exe (newer version wins), unpacks only
   the languages of installed layouts into `<data>\packs\<code>\` (when missing or another version) and maps them into a
@@ -90,7 +91,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   downloads checked by size + SHA-256 into <data>\packs\<code>.lng, ureq over native-tls; then Update / delete).
   settings_view.rs tabs as Monitor's (always named): Hotkeys (hotkeys.rs, Monitor's rows: click the keys to record
   via held_keys polling, Esc cancels, Backspace or a right click clears; the app's hotkeys rest meanwhile), General (switches, then
-  theme icon toggles, accent colour, lock box corner, language), About (about_view.rs, Monitor's: channel combo
+  theme icon toggles, accent colour, tray icon (tray_icons.rs: four buttons with previews from `tray_preview`), lock box corner, language), About (about_view.rs, Monitor's: channel combo
   Releases only / Alpha builds too, update state, Check for updates / Update now). update.rs = Monitor's updater
   (GitHub API, release pages when it refuses, SHA-256 digests, installer or portable swap by files.gob; settings.gob
   never touched): the panel does it so the app has no HTTP client; on start the app runs `KeyboardGobloonSettings.exe

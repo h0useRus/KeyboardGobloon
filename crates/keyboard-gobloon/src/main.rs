@@ -82,7 +82,7 @@ fn tray_menu(i18n: &I18n, settings: &Settings) -> TrayMenu {
         enabled: i18n.tr("tray-enabled"),
         settings: i18n.tr("tray-settings"),
         exit: i18n.tr("tray-exit"),
-        flag: settings.tray_flag,
+        icon: settings.tray_icon,
     }
 }
 
