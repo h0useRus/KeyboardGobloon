@@ -57,7 +57,10 @@ fn title(text: &str) -> String {
         } else {
             out.extend(c.to_lowercase());
         }
-        start = !c.is_alphanumeric();
+        // An apostrophe inside a word does not start another: `Don't`, not `Don'T`.
+        if !matches!(c, '\'' | '’') {
+            start = !c.is_alphanumeric();
+        }
     }
     out
 }
@@ -121,5 +124,6 @@ mod tests {
         // A lone capital is UPPER and Title at once: on to lower.
         assert_eq!(cycle_case("A"), "a");
         assert_eq!(cycle_case("a"), "A");
+        assert_eq!(cycle_case("DON'T 'STOP'"), "Don't 'Stop'");
     }
 }

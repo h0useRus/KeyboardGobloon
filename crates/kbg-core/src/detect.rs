@@ -105,9 +105,16 @@ impl Detector {
         } else if other.hit {
             other.cost < here.cost || other.freq >= FREQ_COMMON
         } else {
+            // `github.com` or `index.html`: the parts look like this language, only the dot is no
+            // letter of it.
+            let cost = if here.cost.is_finite() {
+                here.cost
+            } else {
+                parts_cost(pack, &typed)
+            };
             other.letters >= MIN_LETTERS_UNKNOWN
                 && other.cost <= MAX_COST
-                && here.cost - other.cost >= MARGIN
+                && cost - other.cost >= MARGIN
         };
         wins.then_some(layout)
     }
@@ -171,6 +178,27 @@ fn score(pack: &Pack, text: &str) -> Score {
         freq: freq.unwrap_or(0),
         cost,
         letters: core.chars().count(),
+    }
+}
+
+/// Bits per letter of the runs of `pack`'s letters in `text`, other characters left out; infinite
+/// without any.
+fn parts_cost(pack: &Pack, text: &str) -> f32 {
+    let text = text.to_lowercase();
+    let (mut sum, mut symbols) = (0.0, 0.0);
+    for part in text
+        .split(|c| !pack.has_letter(c))
+        .filter(|p| !p.is_empty())
+    {
+        // The end of a part counts as one more symbol, as in `letter_cost`.
+        let n = part.chars().count() as f32 + 1.0;
+        sum += pack.letter_cost(part).unwrap_or(f32::INFINITY) * n;
+        symbols += n;
+    }
+    if symbols > 0.0 {
+        sum / symbols
+    } else {
+        f32::INFINITY
     }
 }
 
