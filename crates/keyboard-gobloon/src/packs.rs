@@ -69,7 +69,14 @@ pub fn detector(installed: &[LayoutId]) -> Option<Detector> {
         if layouts.is_empty() {
             continue;
         }
-        let pack = match unpacked(archive, data).and_then(|dir| load(&dir)) {
+        let pack = unpacked(archive, data).and_then(|dir| {
+            // Damaged or missing files under the right version: unpacked once more.
+            load(&dir).or_else(|_| {
+                lng::unpack(archive, &dir)?;
+                load(&dir)
+            })
+        });
+        let pack = match pack {
             Ok(pack) => Arc::new(pack),
             Err(e) => {
                 log::warn!("language pack {}: {e}", archive.path.display());
