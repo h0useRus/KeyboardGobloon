@@ -437,6 +437,15 @@ mod tests {
     #[test]
     fn json_stays_json() {
         assert_eq!(to_json("{\"a\":1}"), "{\n  \"a\": 1\n}");
+        // The order of names and long numbers are kept.
+        assert_eq!(
+            to_json("{\"b\":12345678901234567890123,\"a\":1.10}"),
+            "{\n  \"b\": 12345678901234567890123,\n  \"a\": 1.10\n}"
+        );
+        assert_eq!(
+            to_json("name,age\nAnna,31"),
+            "[\n  {\n    \"name\": \"Anna\",\n    \"age\": 31\n  }\n]"
+        );
     }
 
     #[test]
