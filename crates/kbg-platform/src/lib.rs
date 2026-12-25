@@ -36,6 +36,15 @@ pub enum TrayEvent {
     Recording(bool),
 }
 
+/// The program in front.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FrontApp {
+    /// Its file name (`Code.exe`); empty when Windows does not say.
+    pub exe: String,
+    /// It covers its whole screen, as games and videos do.
+    pub full_screen: bool,
+}
+
 /// A rectangle on the screen, in physical pixels.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ScreenRect {

@@ -72,6 +72,14 @@ impl PasswordFields {
     }
 }
 
+pub fn front_app() -> crate::FrontApp {
+    crate::FrontApp::default()
+}
+
+pub fn open_apps() -> Vec<String> {
+    Vec::new()
+}
+
 pub fn switch_layout(_layout: LayoutId) {}
 
 pub fn transform_selection(_change: impl FnOnce(&str) -> Option<String>) {}
