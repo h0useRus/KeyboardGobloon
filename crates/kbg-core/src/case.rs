@@ -185,6 +185,7 @@ impl Detector {
         if chars
             .iter()
             .any(|&c| c.is_ascii_digit() || CODE.contains(c))
+            || self.is_own(&chars.iter().collect::<String>())
         {
             return None;
         }
@@ -218,7 +219,6 @@ impl Detector {
                 && small(&core[2..])
                 && !plural
                 && !NAMES.contains(&known.as_str())
-                && !self.is_own(&chars.iter().collect::<String>())
                 && freq.is_some_and(|f| f >= common)
         };
         if !slip {

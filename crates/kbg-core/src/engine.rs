@@ -574,6 +574,8 @@ impl Engine {
         }
         // Undoing an automatic switch goes back to where the word came from.
         let target = if let Some(from) = self.auto_from.take() {
+            // As typed, before a case fix that came with the switch.
+            self.restore_case();
             if let Some(typed) = layouts.render(from, &self.word) {
                 self.take_back(&typed);
             }
@@ -1207,6 +1209,8 @@ mod detector_tests {
         // `ghbdtn` as a name of the user's: not moved to Russian.
         assert!(typed(&mut own(&["ghbdtn"]), &fake, "ghbdtn ").is_empty());
         assert!(typed(&mut own(&["HEllo"]), &fake, "HEllo ").is_empty());
+        // `iOS` typed with Caps Lock on.
+        assert!(typed_with_caps(&mut own(&["iOS"]), &fake, EN, "Ios").is_empty());
         // A word no pack has, typed in the wrong layout.
         assert_eq!(
             typed(&mut own(&["Гоблун"]), &fake, "Uj,key "),
@@ -1260,6 +1264,30 @@ mod detector_tests {
         e.handle(convert, &fake);
         assert!(typed(&mut e, &fake, "HEllo ").is_empty());
         assert_eq!(typed(&mut e, &fake, "hrllo ").len(), 1);
+    }
+
+    #[test]
+    fn a_switch_with_its_capitals_fixed_is_taken_back_as_typed() {
+        let convert = Input::Action(Action::ConvertLast);
+        let fake = Fake::new(EN);
+        let mut e = engine();
+        e.set_modes(Modes {
+            capitals: true,
+            ..modes(true, true, true)
+        });
+        typed(&mut e, &fake, "world. ");
+        assert_eq!(typed(&mut e, &fake, "ghbdtn ")[0], text(7, "Привет "));
+        assert_eq!(
+            e.handle(convert, &fake),
+            [text(7, "ghbdtn "), Command::SwitchLayout(EN)]
+        );
+        typed(&mut e, &fake, "world. ");
+        assert!(typed(&mut e, &fake, "ghbdtn ").is_empty());
+        // Shift held too long.
+        let mut e = engine();
+        assert_eq!(typed(&mut e, &fake, "GHbdtn ")[0], text(7, "Привет "));
+        assert_eq!(e.handle(convert, &fake)[0], text(7, "GHbdtn "));
+        assert!(typed(&mut e, &fake, "GHbdtn ").is_empty());
     }
 
     #[test]
