@@ -223,19 +223,40 @@ fn from_table(text: &str) -> Option<Value> {
         let width = rows[0].len();
         (width >= 2 && rows.iter().all(|r| r.len() == width)).then_some(rows)
     })?;
-    let header = &rows[0];
+    let header = column_names(&rows[0]);
     let list = rows[1..]
         .iter()
         .map(|row| {
             let object = header
                 .iter()
                 .zip(row)
-                .map(|(key, value)| (key.trim().to_string(), cell(value)))
+                .map(|(key, value)| (key.clone(), cell(value)))
                 .collect();
             Value::Object(object)
         })
         .collect();
     Some(Value::Array(list))
+}
+
+/// A name for every column, each once: a column without one, or with another's, would lose its
+/// values in the objects.
+fn column_names(header: &[String]) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for (i, name) in header.iter().enumerate() {
+        let name = match name.trim() {
+            "" => format!("column {}", i + 1),
+            name => name.to_string(),
+        };
+        let taken = |n: &String| names.contains(n) || header[i + 1..].iter().any(|h| h.trim() == n);
+        let mut unique = name.clone();
+        let mut n = 2;
+        while names.contains(&unique) || (unique != name && taken(&unique)) {
+            unique = format!("{name} {n}");
+            n += 1;
+        }
+        names.push(unique);
+    }
+    names
 }
 
 /// One CSV row: fields in double quotes may hold the separator and `""` for a quote.
@@ -443,6 +464,13 @@ mod tests {
         // Tab-separated, as spreadsheets copy.
         let json: Value = serde_json::from_str(&to_json("a\tb\n1\ttrue")).unwrap();
         assert_eq!(json[0]["b"], true);
+        // Columns without a name or with the same one all stay.
+        let json: Value =
+            serde_json::from_str(&to_json("n\tn\t\t\n1\t2\t3\t4\n5\t6\t7\t8")).unwrap();
+        assert_eq!(json[0]["n"], 1);
+        assert_eq!(json[0]["n 2"], 2);
+        assert_eq!(json[0]["column 3"], 3);
+        assert_eq!(json[1]["column 4"], 8);
         // Codes keep every character.
         let json: Value = serde_json::from_str(&to_json(
             "zip,phone,card,n\n0200,+61412345678,1234567890123456789,-0.5",

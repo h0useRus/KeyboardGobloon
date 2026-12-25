@@ -14,6 +14,8 @@ pub use exclusions::Exclusions;
 pub use hotkey::{Hotkey, is_modifier, key_code, key_name};
 
 pub const FILE: &str = "settings.gob";
+/// A copy of a settings file that could not be read, made before it is replaced.
+pub const BROKEN_FILE: &str = "settings.broken.gob";
 
 /// Every action a hotkey can start. All of them can be bound in the settings window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -478,10 +480,17 @@ impl Settings {
     pub fn save(&self, dir: &Path) -> std::io::Result<()> {
         std::fs::create_dir_all(dir)?;
         let text = toml::to_string_pretty(self).map_err(std::io::Error::other)?;
+        // A mistake made by hand loads as the defaults: the user's own values are kept aside.
+        let path = dir.join(FILE);
+        let readable = std::fs::read_to_string(&path)
+            .is_ok_and(|old| toml::from_str::<toml::Table>(&old).is_ok());
+        if !readable && path.exists() {
+            std::fs::copy(&path, dir.join(BROKEN_FILE))?;
+        }
         // Written whole and then renamed, so the app never reads half a file.
         let tmp = dir.join(format!("{FILE}.tmp"));
         std::fs::write(&tmp, text)?;
-        std::fs::rename(tmp, dir.join(FILE))
+        std::fs::rename(tmp, path)
     }
 }
 
@@ -507,6 +516,21 @@ mod tests {
         assert!(text.contains("switch_layout = \"RCtrl\""), "{text}");
         assert!(text.contains("change_case = \"\""), "{text}");
         assert_eq!(Settings::parse(&text), s);
+    }
+
+    #[test]
+    fn a_file_with_a_mistake_is_kept_when_saving() {
+        let dir = std::env::temp_dir().join(format!("kbg-settings-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let broken = "debug_log = True\n[exclusions]\napps = [\"Code.exe\"]\n";
+        std::fs::write(dir.join(FILE), broken).unwrap();
+        let settings = Settings::load(&dir);
+        settings.save(&dir).unwrap();
+        // Saved again, the copy stays.
+        settings.save(&dir).unwrap();
+        let kept = std::fs::read_to_string(dir.join(BROKEN_FILE)).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(kept, broken);
     }
 
     #[test]

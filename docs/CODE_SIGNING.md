@@ -5,6 +5,9 @@ Free code signing provided by [SignPath.io](https://about.signpath.io), certific
 
 ## What is signed
 
+Signing through SignPath is being set up: until it is, final releases are published unsigned and their release
+notes say so. Once it works, these files are signed.
+
 Final releases of Keyboard Gobloon published on the
 [Releases page](https://github.com/h0useRus/KeyboardGobloon/releases):
 

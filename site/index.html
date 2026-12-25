@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Keyboard Gobloon: fix text typed in the wrong keyboard layout</title>
-  <meta name="description" content="Free, open source replacement for the Windows language switcher. Typed ghbdtn instead of привет? Press Pause and Keyboard Gobloon retypes the word in the right layout. Pastes plain text, Markdown or JSON too. Light, private, no account.">
+  <meta name="description" content="Free, open source replacement for the Windows language switcher. Typed ghbdtn instead of привет? Keyboard Gobloon notices, retypes the word and switches the layout. Fixes typos, pastes plain text, Markdown or JSON too. Light, private, no account.">
   <link rel="canonical" href="https://h0userus.github.io/keyboard-gobloon/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Keyboard Gobloon">
   <meta property="og:title" content="Keyboard Gobloon: fix text typed in the wrong keyboard layout">
-  <meta property="og:description" content="Press one key and the last word is retyped in the right layout. A light, private replacement for the Windows language switcher. Free and open source.">
+  <meta property="og:description" content="It notices the wrong layout as you type, retypes the word and switches for you. A light, private replacement for the Windows language switcher. Free and open source.">
   <meta property="og:url" content="https://h0userus.github.io/keyboard-gobloon/">
   <meta property="og:locale" content="en_US">
   <meta property="og:image" content="https://h0userus.github.io/keyboard-gobloon/img/og.jpg">
@@ -18,7 +18,7 @@
   <meta property="og:image:alt" content="Keyboard Gobloon logo, a green goblin whose head is a keycap, next to ghbdtn turning into привет">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Keyboard Gobloon: fix text typed in the wrong keyboard layout">
-  <meta name="twitter:description" content="Press one key and the last word is retyped in the right layout. Free and open source.">
+  <meta name="twitter:description" content="It notices the wrong layout as you type, retypes the word and switches for you. Free and open source.">
   <meta name="twitter:image" content="https://h0userus.github.io/keyboard-gobloon/img/og.jpg">
   <meta name="author" content="Denis Ibragimov">
   <meta name="theme-color" content="#131209">
@@ -47,7 +47,7 @@
       "@id": "https://h0userus.github.io/keyboard-gobloon/#app",
       "name": "Keyboard Gobloon",
       "url": "https://h0userus.github.io/keyboard-gobloon/",
-      "description": "Free, open source replacement for the Windows language switcher that retypes text typed in the wrong keyboard layout.",
+      "description": "Free, open source replacement for the Windows language switcher that notices text typed in the wrong keyboard layout, retypes it and fixes typos.",
       "applicationCategory": "UtilitiesApplication",
       "applicationSubCategory": "Keyboard layout switcher",
       "operatingSystem": "Windows 10, Windows 11",
@@ -71,7 +71,7 @@
         {
           "@type": "Question",
           "name": "Does it send or store what I type?",
-          "acceptedAnswer": { "@type": "Answer", "text": "No. It keeps only the last word in memory so it can retype it, writes nothing you type to disk and sends nothing anywhere." }
+          "acceptedAnswer": { "@type": "Answer", "text": "No. It keeps only the last word or two in memory so it can retype them, writes nothing you type to disk and sends nothing anywhere." }
         },
         {
           "@type": "Question",
@@ -127,8 +127,8 @@
       <div class="wrap">
         <div class="hero-logo"><img class="bob" src="img/icon.svg" width="160" height="160" alt="Keyboard Gobloon logo, a green goblin whose head is a keycap"></div>
         <p class="eyebrow"><span class="dot" aria-hidden="true"></span> Free, open source language switcher for Windows</p>
-        <h1 class="gradient">Typed in the wrong layout?<br>One key fixes it</h1>
-        <p class="sub">Keyboard Gobloon retypes the last word in the layout you meant and switches the keyboard for you. A light, private replacement for the Windows language switcher.</p>
+        <h1 class="gradient">Typed in the wrong layout?<br>It fixes itself</h1>
+        <p class="sub">Keyboard Gobloon notices, retypes the word in the layout you meant and switches the keyboard for you. A light, private replacement for the Windows language switcher.</p>
         <div class="hero-actions">
           <a class="btn btn-primary" id="download" href="https://github.com/h0useRus/KeyboardGobloon/releases">
             <i class="ph-bold ph-download-simple" aria-hidden="true"></i>
@@ -137,18 +137,18 @@
         </div>
         <p class="hero-note">Windows 10 and 11. Installer without administrator rights, or a portable zip. MIT license, no account.</p>
 
-        <figure class="demo" aria-label="Example: ghbdtn becomes привет after pressing Pause">
+        <figure class="demo" aria-label="Example: ghbdtn becomes привет when the word ends">
           <div class="demo-field">
             <span class="typed">Hi! I just wanted to say</span>
             <span class="demo-word"><span class="wrong">ghbdtn</span><span class="right">привет</span></span><span class="caret" aria-hidden="true"></span>
           </div>
-          <figcaption class="demo-hint"><span class="key">Pause</span> retypes the last word in the next layout. Press it again to go back.</figcaption>
+          <figcaption class="demo-hint"><span class="key">Space</span> ends the word, and it is retyped in the right layout.</figcaption>
         </figure>
 
         <ul class="proof" aria-label="At a glance">
-          <li><strong>2 MB</strong><span>of memory in the tray</span></li>
+          <li><strong>3 MB</strong><span>of memory in the tray</span></li>
           <li><strong>0%</strong><span>CPU while you are not typing</span></li>
-          <li><strong>1 key</strong><span>to fix a word</span></li>
+          <li><strong>1 key</strong><span>to fix or undo a word yourself</span></li>
           <li><strong>0 bytes</strong><span>of what you type sent anywhere</span></li>
         </ul>
       </div>
@@ -176,9 +176,9 @@
           <div class="card solution">
             <h3>With Keyboard Gobloon</h3>
             <ul class="tool-list">
-              <li><i class="ph ph-hand-tap" aria-hidden="true"></i><div><b>Press Pause</b><span>the word is retyped in the next layout</span></div></li>
-              <li><i class="ph ph-swap" aria-hidden="true"></i><div><b>The layout switches too</b><span>keep typing, it is already right</span></div></li>
-              <li><i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i><div><b>Wrong guess?</b><span>press Pause again to go back</span></div></li>
+              <li><i class="ph ph-magic-wand" aria-hidden="true"></i><div><b>Just keep typing</b><span>the word is retyped in the right layout as it ends</span></div></li>
+              <li><i class="ph ph-swap" aria-hidden="true"></i><div><b>The layout switches too</b><span>the next word is already right</span></div></li>
+              <li><i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i><div><b>Wrong guess?</b><span>press Pause and your word is back</span></div></li>
             </ul>
           </div>
         </div>
@@ -188,7 +188,7 @@
     <!-- Tagline reveal -->
     <section class="tagline" aria-label="In short">
       <div class="wrap">
-        <p data-reveal-words>Type in any layout. Fix it with one key. Keep typing.</p>
+        <p data-reveal-words>Type in any layout. Let it fix the word. Keep typing.</p>
       </div>
     </section>
 
@@ -201,10 +201,12 @@
           <p>Written in Rust. It waits for keys and does nothing else, so it costs less than the Windows switcher it replaces.</p>
         </div>
         <ul class="actions reveal">
-          <li><i class="ph ph-arrows-left-right" aria-hidden="true"></i>Retype the last word in the next layout</li>
-          <li><i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i>Press again to go back</li>
+          <li><i class="ph ph-magic-wand" aria-hidden="true"></i>Notices the wrong layout and switches by itself</li>
+          <li><i class="ph ph-arrows-left-right" aria-hidden="true"></i>Pause retypes the last word in the next layout</li>
+          <li><i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i>Pause again to go back</li>
           <li><i class="ph ph-pencil-simple-line" aria-hidden="true"></i>Fixes typos as a word ends</li>
-          <li><i class="ph ph-globe" aria-hidden="true"></i>Any layouts installed in Windows</li>
+          <li><i class="ph ph-globe" aria-hidden="true"></i>Pause works between any layouts installed in Windows</li>
+          <li><i class="ph ph-books" aria-hidden="true"></i>Language packs for English, Russian, Spanish, French, German and Polish</li>
           <li><i class="ph ph-text-aa" aria-hidden="true"></i>Keeps capitals and the spaces you typed</li>
           <li><i class="ph ph-cursor-click" aria-hidden="true"></i>A click or Enter starts a new word</li>
           <li><i class="ph ph-selection" aria-hidden="true"></i>Fix or change the case of selected text</li>
@@ -214,12 +216,16 @@
           <li><i class="ph ph-keyboard" aria-hidden="true"></i>Every hotkey is yours to choose; right-click one to clear it</li>
           <li><i class="ph ph-translate" aria-hidden="true"></i>The language in the tray, as letters or a flag</li>
           <li><i class="ph ph-lock-simple" aria-hidden="true"></i>Never logs or sends what you type</li>
+          <li><i class="ph ph-password" aria-hidden="true"></i>Fixes nothing by itself in password boxes</li>
+          <li><i class="ph ph-game-controller" aria-hidden="true"></i>Stays out of games, remote desktops and the programs you exclude</li>
           <li><i class="ph ph-power" aria-hidden="true"></i>Starts with Windows, lives in the tray</li>
-          <li><i class="ph ph-sidebar-simple" aria-hidden="true"></i>One click on the tray icon: on/off, layouts and hotkeys</li>
+          <li><i class="ph ph-sidebar-simple" aria-hidden="true"></i>One click on the tray icon opens every setting</li>
+          <li><i class="ph ph-palette" aria-hidden="true"></i>Light or dark, in your accent colour or Windows' own</li>
+          <li><i class="ph ph-arrows-clockwise" aria-hidden="true"></i>Updates itself, or only when you ask</li>
           <li><i class="ph ph-lock-key" aria-hidden="true"></i>Shows Caps Lock and Num Lock on screen for a moment</li>
           <li><i class="ph ph-user" aria-hidden="true"></i>Installs without administrator rights</li>
           <li><i class="ph ph-folder-simple-dashed" aria-hidden="true"></i>Portable zip, nothing to install</li>
-          <li><i class="ph ph-gauge" aria-hidden="true"></i>About 2 MB of memory, no CPU at rest</li>
+          <li><i class="ph ph-gauge" aria-hidden="true"></i>About 3 MB of memory, no CPU at rest</li>
         </ul>
       </div>
     </section>
@@ -229,7 +235,7 @@
       <div class="wrap">
         <div class="section-head reveal">
           <p class="kicker">How it works</p>
-          <h2 id="how-title">Three steps, no settings</h2>
+          <h2 id="how-title">Three steps, nothing to set up</h2>
         </div>
         <ol class="steps reveal">
           <li class="card">
@@ -238,11 +244,11 @@
           </li>
           <li class="card">
             <h3>Type as usual</h3>
-            <p>It remembers only the word you are typing, as keys, so it can show that word in any layout.</p>
+            <p>When a word comes out in the wrong layout, it is retyped as you press Space and the layout is switched. Clear typos are fixed the same way.</p>
           </li>
           <li class="card">
-            <h3>Press Pause</h3>
-            <p>When a word comes out in the wrong layout, press <span class="key">Pause</span>. The word is retyped and the layout switched; press it again to go back.</p>
+            <h3>Press Pause when you disagree</h3>
+            <p><span class="key">Pause</span> right after a fix puts your word back. At any other time it retypes the last word in the next layout, so you can fix a word yourself.</p>
           </li>
         </ol>
       </div>
@@ -253,8 +259,8 @@
       <div class="wrap">
         <div class="section-head reveal">
           <p class="kicker">Roadmap</p>
-          <h2 id="roadmap-title">What comes next</h2>
-          <p>Keyboard Gobloon is in early alpha. Here is where it is going, in this order.</p>
+          <h2 id="roadmap-title">What works and what comes next</h2>
+          <p>Everything marked Available is in the app today. The rest is on its way.</p>
         </div>
         <div class="table-wrap reveal">
           <table>
@@ -266,16 +272,17 @@
               </tr>
             </thead>
             <tbody>
+              <tr><th scope="row">Automatic switching</th><td>Notices a word typed in the wrong layout as it ends, retypes it and switches the layout; Pause right after puts it back</td><td>Available</td></tr>
               <tr><th scope="row">Fix the last word</th><td>Pause retypes it in the next layout</td><td>Available</td></tr>
               <tr><th scope="row">Fix selected text</th><td>Retype a selection in the other layout, cycle its case</td><td>Available</td></tr>
-              <tr><th scope="row">Your own hotkeys</th><td>Every action can be bound in the settings, including taps of Right Ctrl or Shift; a right click clears one</td><td>Available</td></tr>
+              <tr><th scope="row">Your own hotkeys</th><td>Every action can be bound on the Hotkeys tab, including taps of Right Ctrl or Shift; a right click clears one</td><td>Available</td></tr>
               <tr><th scope="row">Paste as plain text</th><td>Ctrl+Alt+V pastes only the text, without the fonts and colours it was copied with; Ctrl+V still pastes everything</td><td>Available</td></tr>
               <tr><th scope="row">More ways to paste</th><td>As Markdown, as JSON (from JSON, XML or a table), as a .txt, .html or .png file, or the text in a copied picture; each is off until you give it keys</td><td>Available</td></tr>
               <tr><th scope="row">The Windows switcher, replaced</th><td>Windows' switch keys or your own; the tray shows the language as two letters like Windows does, or as the country's flag, alone or on a key in your accent colour</td><td>Available</td></tr>
-              <tr><th scope="row">Automatic switching</th><td>Notices the wrong layout while you type and switches by itself; English and Russian first</td><td>Planned</td></tr>
               <tr><th scope="row">Typo correction</th><td>Fixes a slip of a finger as a word ends (a neighbouring key, two keys swapped, a key missed or doubled) when the right word is clear; Pause right after puts your word back</td><td>Available</td></tr>
+              <tr><th scope="row">Language packs</th><td>English and Russian come with the app; Spanish, French, German and Polish are one click on the Home tab</td><td>Available</td></tr>
+              <tr><th scope="row">Excluded programs</th><td>Nothing is fixed by itself in full-screen programs, remote desktops and virtual machines, or the programs you add; the hotkeys still work there</td><td>Available</td></tr>
               <tr><th scope="row">More text fixes</th><td>Your own dictionary, sticky Shift (ПРивет), Caps Lock left on (пРИВЕТ), your own replacements</td><td>Planned</td></tr>
-              <tr><th scope="row">Language packs</th><td>More languages as downloads from the settings</td><td>Planned</td></tr>
               <tr><th scope="row">Prompt optimizer</th><td>A small local AI turns a rough prompt into a better one for Claude, ChatGPT or Gemini; runs on the CPU or, if you choose, the GPU</td><td>Planned</td></tr>
             </tbody>
           </table>
@@ -297,11 +304,15 @@
           </details>
           <details>
             <summary>Does it send or store what I type?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
-            <div class="answer"><p>No. It keeps only the word you are typing in memory, so it can retype it, writes nothing you type to disk and sends nothing anywhere. The <a href="https://github.com/h0useRus/KeyboardGobloon">source code</a> is open to check.</p></div>
+            <div class="answer"><p>No. It keeps only the last word or two in memory so it can retype them, writes nothing you type to disk and sends nothing anywhere. The <a href="https://github.com/h0useRus/KeyboardGobloon">source code</a> is open to check.</p></div>
           </details>
           <details>
             <summary>Which languages does it support?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
             <div class="answer"><p>Fixing the last word works between any keyboard layouts installed in Windows. Automatic switching and typo correction work for languages with a language pack: English and Russian come with the app, Spanish, French, German and Polish are a download from the panel.</p></div>
+          </details>
+          <details>
+            <summary>Can I turn the automatic fixes off?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
+            <div class="answer"><p>Yes. Click the tray icon: the Home tab has separate switches for automatic switching and for typos. To keep them out of one program only, add it on the Apps tab. The hotkeys keep working either way.</p></div>
           </details>
           <details>
             <summary>My keyboard has no Pause key. What now?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
@@ -309,7 +320,7 @@
           </details>
           <details>
             <summary>How do I paste without the colours of a dark app?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
-            <div class="answer"><p>Press <span class="key">Ctrl+Alt+V</span> instead of Ctrl+V: only the text is pasted, and the clipboard keeps its formatting for the next Ctrl+V. In Settings, Hotkeys, you can also give keys to paste as Markdown, as JSON, as a file, or the text in a picture. They work on your computer only, and the text in a picture is read by Windows' own text recognition. An action without keys is off; right-click its keys to clear them.</p></div>
+            <div class="answer"><p>Press <span class="key">Ctrl+Alt+V</span> instead of Ctrl+V: only the text is pasted, and the clipboard keeps its formatting for the next Ctrl+V. On the Hotkeys tab you can also give keys to paste as Markdown, as JSON, as a file, or the text in a picture. They work on your computer only, and the text in a picture is read by Windows' own text recognition. An action without keys is off; right-click its keys to clear them.</p></div>
           </details>
           <details>
             <summary>Why does it not work in some windows?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
@@ -321,7 +332,7 @@
           </details>
           <details>
             <summary>Is it ready for daily use?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
-            <div class="answer"><p>It is in early alpha: fixing the last word works, the rest is on the roadmap. Bugs reported on GitHub get fixed quickly.</p></div>
+            <div class="answer"><p>It is a young app. Fixing words, typos and pasting work every day, but it can still guess a word wrong now and then; Pause puts it back. Please report what goes wrong on GitHub.</p></div>
           </details>
         </div>
       </div>
@@ -357,7 +368,7 @@
     <section aria-labelledby="final-title">
       <div class="wrap">
         <div class="final reveal">
-          <h2 id="final-title" class="gradient">Stop retyping.<br>Press Pause.</h2>
+          <h2 id="final-title" class="gradient">Stop retyping.<br>Keep typing.</h2>
           <p>Free, open source and portable if you want it.</p>
           <div class="hero-actions">
             <a class="btn btn-primary" href="https://github.com/h0useRus/KeyboardGobloon/releases">
@@ -375,7 +386,7 @@
       <div class="foot">
         <div>
           <a class="brand" href="index.html"><img src="img/icon.svg" alt="" width="24" height="24"> Keyboard Gobloon</a>
-          <p>A sibling of <a href="https://h0userus.github.io/gobloon/">Joystick Gobloon</a>.</p>
+          <p>A sibling of <a href="https://h0userus.github.io/joystick-gobloon/">Joystick Gobloon</a>.</p>
         </div>
         <div>
           <h3>Project</h3>

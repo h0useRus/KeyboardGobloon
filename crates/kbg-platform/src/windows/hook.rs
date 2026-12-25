@@ -2,8 +2,9 @@
 //!
 //! The hook procedures only sort the event into an [`Input`] and hand it to the engine thread
 //! through a bounded channel: Windows drops a hook that is slow to return. Keys still reach
-//! the other programs, except the hotkeys we act on. Injected events (ours and anyone's) are
-//! ignored, so what we type never comes back as input.
+//! the other programs, except the hotkeys we act on. Injected events are never typed input: ours
+//! are ignored, a key from another program (a remapper, a text expander) ends the word, because
+//! what it did to the text is not known.
 //!
 //! Windows also removes a hook silently when it is slow once too often. A watchdog on the hook
 //! thread compares the system's last input time with the last event the hooks saw and installs
@@ -30,8 +31,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, DispatchMessageW, GetForegroundWindow, GetMessageW, HC_ACTION, HHOOK,
     KBDLLHOOKSTRUCT, KillTimer, LLKHF_EXTENDED, LLKHF_INJECTED, MSG, MSLLHOOKSTRUCT,
     PostThreadMessageW, SetTimer, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx,
-    WH_KEYBOARD_LL, WH_MOUSE_LL, WM_KEYDOWN, WM_LBUTTONDOWN, WM_MBUTTONDOWN, WM_QUIT,
-    WM_RBUTTONDOWN, WM_SYSKEYDOWN, WM_TIMER, WM_XBUTTONDOWN,
+    WH_KEYBOARD_LL, WH_MOUSE_LL, WM_KEYDOWN, WM_LBUTTONDOWN, WM_MBUTTONDOWN, WM_MOUSEHWHEEL,
+    WM_MOUSEWHEEL, WM_QUIT, WM_RBUTTONDOWN, WM_SYSKEYDOWN, WM_TIMER, WM_XBUTTONDOWN,
 };
 
 /// How often the watchdog looks: one wake-up per 30 s costs nothing measurable.
@@ -39,7 +40,8 @@ const WATCHDOG_MS: u32 = 30_000;
 /// Input the hooks did not see for this long means they were removed.
 const SILENT_MS: u32 = 2_000;
 /// After this long without a key event, a modifier may have been released where no hook sees it
-/// (Win+L and the lock screen, Ctrl+Alt+Del, a UAC prompt): held ones are checked again.
+/// (Win+L and the lock screen, Ctrl+Alt+Del, a UAC prompt), or Caps Lock switched there or by
+/// another program: both are checked again.
 const RECHECK_MS: u32 = 1_000;
 
 const SHIFT_L: u8 = 1;
@@ -145,6 +147,13 @@ fn held_modifiers() -> u8 {
     .fold(0, |mods, bit| mods | bit)
 }
 
+/// Caps Lock's state as the system has it.
+fn caps_on() -> bool {
+    // SAFETY: reads the toggle state only.
+    let state = unsafe { GetKeyState(VK_CAPITAL.0.into()) };
+    state & 1 != 0
+}
+
 /// Keys that neither type nor move the caret: function, lock and media keys.
 fn ignored(vk: VIRTUAL_KEY) -> bool {
     matches!(vk, VK_NUMLOCK | VK_SCROLL) || matches!(vk.0, 0x70..=0x87 | 0xA6..=0xB7)
@@ -193,8 +202,13 @@ impl State {
     /// Returns true when the key must not reach the other programs.
     fn key(&mut self, info: &KBDLLHOOKSTRUCT, down: bool) -> bool {
         let vk = VIRTUAL_KEY(info.vkCode as u16);
-        if self.mods != 0 && info.time.wrapping_sub(self.last_key) > RECHECK_MS {
-            self.mods &= held_modifiers();
+        if info.time.wrapping_sub(self.last_key) > RECHECK_MS {
+            if self.mods != 0 {
+                self.mods &= held_modifiers();
+            }
+            if !self.caps_down {
+                self.caps = caps_on();
+            }
         }
         self.last_key = info.time;
         if vk == VK_LCONTROL && info.scanCode == ALTGR_FAKE_CTRL {
@@ -299,10 +313,15 @@ unsafe extern "system" fn keyboard(code: i32, wparam: WPARAM, lparam: LPARAM) ->
         let swallow = STATE.with_borrow_mut(|s| {
             let Some(s) = s.as_mut() else { return false };
             s.last_seen = info.time;
+            let down = matches!(wparam.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
             if info.flags.0 & LLKHF_INJECTED.0 != 0 {
+                let vk = VIRTUAL_KEY(info.vkCode as u16);
+                let ours = info.dwExtraInfo == super::inject::MARK;
+                if down && !ours && modifier(vk).is_none() && !ignored(vk) {
+                    s.send(Input::Break);
+                }
                 return false;
             }
-            let down = matches!(wparam.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
             let swallow = s.key(info, down);
             s.timings.record(start.elapsed().as_nanos() as u64);
             swallow
@@ -319,7 +338,8 @@ unsafe extern "system" fn mouse(code: i32, wparam: WPARAM, lparam: LPARAM) -> LR
     if code == HC_ACTION as i32 {
         // SAFETY: for WH_MOUSE_LL with HC_ACTION, lparam points to an MSLLHOOKSTRUCT.
         let info = unsafe { &*(lparam.0 as *const MSLLHOOKSTRUCT) };
-        // A click may move the caret. Moves and the wheel only update the time stamp.
+        // A click may move the caret. Moves and the wheel only update the time stamp, but Ctrl
+        // and the wheel (zoom) is not a tap of Ctrl.
         let click = matches!(
             wparam.0 as u32,
             WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_XBUTTONDOWN
@@ -327,6 +347,9 @@ unsafe extern "system" fn mouse(code: i32, wparam: WPARAM, lparam: LPARAM) -> LR
         STATE.with_borrow_mut(|s| {
             if let Some(s) = s {
                 s.last_seen = info.time;
+                if matches!(wparam.0 as u32, WM_MOUSEWHEEL | WM_MOUSEHWHEEL) {
+                    s.tap = None;
+                }
                 if click {
                     s.tap = None;
                     s.send(Input::Break);
@@ -409,12 +432,10 @@ pub fn start(tx: SyncSender<Input>) -> Option<InputHook> {
     let thread = std::thread::Builder::new()
         .name("kbg-hook".into())
         .spawn(move || {
-            // SAFETY: reads the toggle state only.
-            let caps = unsafe { GetKeyState(VK_CAPITAL.0.into()) } & 1 != 0;
             STATE.set(Some(State {
                 tx,
                 mods: 0,
-                caps,
+                caps: caps_on(),
                 caps_down: false,
                 swallowed: None,
                 tap: None,

@@ -348,7 +348,8 @@ impl Drop for Clipboard {
     }
 }
 
-/// Copies the selection, gives it to `change` and types the result over it. Nothing happens
+/// Copies the selection, gives it to `change` and types the result over it (pastes it when it has
+/// several lines). Nothing happens
 /// when nothing is selected, or `change` returns `None`. The clipboard's text is restored; other
 /// clipboard contents (a picture) are replaced by the copied selection.
 pub fn transform(change: impl FnOnce(&str) -> Option<String>) {
@@ -370,7 +371,24 @@ pub fn transform(change: impl FnOnce(&str) -> Option<String>) {
     // No text (files, a picture): nothing to type, but the clipboard still gets its text back.
     let selected = Clipboard::open().and_then(|c| c.text());
     if let Some(changed) = selected.as_deref().and_then(change) {
-        inject::type_text(&changed);
+        if changed.contains('\n') {
+            // Pasted: typed line breaks are Enter keys, which send a message in a chat.
+            if let Some(clipboard) = Clipboard::open() {
+                clipboard.set_text(&changed);
+                drop(clipboard);
+                // SAFETY: as above.
+                let ours = unsafe { GetClipboardSequenceNumber() };
+                inject::paste();
+                std::thread::sleep(PASTE_WAIT);
+                // SAFETY: as above.
+                if unsafe { GetClipboardSequenceNumber() } != ours {
+                    // Something new was copied meanwhile: it stays.
+                    return;
+                }
+            }
+        } else {
+            inject::type_text(&changed);
+        }
     }
     if let Some(clipboard) = Clipboard::open() {
         match &saved {

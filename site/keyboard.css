@@ -1,7 +1,7 @@
 /* Keyboard Gobloon's own additions to the shared styles.css: the typing demo in the hero and the
    keycaps. Same tokens as styles.css. */
 
-/* The typing demo: a text field where the mistyped word turns into the meant one after Pause. */
+/* The typing demo: a text field where the mistyped word turns into the meant one after Space. */
 .demo {
   max-width: 560px;
   margin: var(--s-700) auto 0;
@@ -74,7 +74,7 @@
   text-align: center;
 }
 
-/* With motion: the word is wrong for a while, Pause is pressed, the word is right; on a loop. */
+/* With motion: the word is wrong for a while, Space is pressed, the word is right; on a loop. */
 .motion .demo-word .wrong {
   animation: demo-wrong 6s var(--ease) infinite;
 }

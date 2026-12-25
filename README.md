@@ -25,12 +25,16 @@
 
 ---
 
-Typed `ghbdtn` when you meant `привет`? Press **Pause**: Keyboard Gobloon retypes the last word in the
-next layout and switches the layout for you. Press it again to go back.
+Typed `ghbdtn` when you meant `привет`? Keyboard Gobloon notices as the word ends, retypes it in the
+right layout and switches the layout for you. **Pause** puts your word back, or retypes the last word in
+the next layout whenever you ask.
 
-It runs in the tray, uses about 2 MB of memory and no CPU while you're not typing, and never sends or
+It runs in the tray, uses about 3 MB of memory and no CPU while you're not typing, and never sends or
 stores what you type.
 
+- **Languages:** automatic switching and typo fixes need a language pack. English and Russian come with
+  the app; Spanish, French, German and Polish are one click on the Home tab. Pause works between any
+  layouts installed in Windows.
 - **Selected text:** Shift+Pause retypes the selection in the other layout, Alt+Pause cycles its case
   (lower, UPPER, Title).
 - **Typos:** a word that is not in the dictionary is fixed as it ends when one slip of a finger
@@ -58,7 +62,6 @@ stores what you type.
 
 ## Coming next
 
-- Automatic layout switching while you type, English and Russian first, more languages as downloads.
 - A user dictionary, sticky-Shift (`ПРивет`) and Caps Lock (`пРИВЕТ`) fixes.
 - A local AI that turns a rough prompt into a better one for Claude, ChatGPT or Gemini.
 
@@ -70,8 +73,6 @@ administrator rights.
 
 Builds are not code-signed yet, so Windows SmartScreen may warn on the first start:
 *More info → Run anyway*.
-
-> **Status:** early alpha.
 
 Keyboard Gobloon is free, with no ads and no tracking. If it saves you time, a
 [donation](https://www.paypal.com/paypalme/h0userus) helps keep it going.
