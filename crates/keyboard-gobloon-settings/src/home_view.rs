@@ -131,6 +131,16 @@ fn main_card(app: &mut App, ui: &mut egui::Ui) {
     {
         app.save();
     }
+    if ui
+        .add(gob_ui::switch(
+            &mut app.settings.fix_case,
+            app.i18n.tr("general-fix-case"),
+        ))
+        .on_hover_text(app.i18n.tr("general-fix-case-tip"))
+        .changed()
+    {
+        app.save();
+    }
 }
 
 /// A keyboard layout: its language and the language pack that auto-switching uses for it.
