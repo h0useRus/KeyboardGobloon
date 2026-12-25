@@ -150,6 +150,8 @@ home-pack-get-tip = Downloads this language's pack from the app's GitHub release
 
 general-layout-per-program = Remember the layout of each program
 general-layout-per-program-tip = When you return to a program, the keyboard switches to the layout you last used there. A program opened for the first time keeps the current one. Forgotten when Keyboard Gobloon exits.
+general-language-mark = Show the language at the text cursor when it changes
+general-language-mark-tip = For a moment after the layout changes, its letters or flag show under the text cursor, as on the tray icon. In programs that do not tell where their text cursor is, it shows at the mouse pointer. Never over full-screen programs.
 general-lock-overlay = Show Caps Lock and Num Lock on screen
 general-lock-overlay-tip = For a moment after you press Caps Lock or Num Lock, a padlock icon shows whether it is now on (closed) or off (open).
 general-lock-corner = Lock keys box
