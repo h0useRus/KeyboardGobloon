@@ -5,10 +5,11 @@ tray-enabled = Включён
 tray-settings = Настройки…
 tray-exit = Выход
 
-# Settings tabs (behind the gear)
-tab-general = Общие
+# Panel: tabs
+tab-home = Главная
 tab-hotkeys = Клавиши
 tab-apps = Программы
+tab-general = Общие
 tab-about = Инфо
 
 # General tab
@@ -21,6 +22,7 @@ general-language = Язык
 general-theme = Тема
 general-accent = Цвет акцента
 general-accent-reset = Вернуть зелёный Gobloon
+general-accent-windows = Взять цвет акцента Windows
 general-language-system = Как в Windows
 theme-system = Системная
 theme-system-tip = Светлая или тёмная, как настроено в Windows
@@ -92,6 +94,7 @@ update-install-error = Не удалось установить обновлен
 
 # Notes in the footer
 status-autostart-failed = Не удалось изменить запуск вместе с Windows.
+status-accent-failed = Не удалось прочитать цвет акцента Windows.
 status-pack-downloaded = «{ $name }»: скачан.
 status-pack-failed = Не удалось скачать «{ $name }»: { $error }
 status-pack-deleted = «{ $name }»: удалён.
@@ -99,8 +102,6 @@ status-pack-none = Языкового пакета для языка «{ $name }
 status-catalog-failed = Не удалось загрузить список языковых пакетов: { $error }
 
 # Panel: header, footer
-panel-settings = Настройки
-panel-back = Назад
 panel-usage = Keyboard Gobloon: { $mem } МБ · ЦП { $cpu } %
 panel-usage-tip = Сколько использует фоновая программа (память и ЦП за последнюю секунду). Эта панель занимает { $panel } МБ, пока открыта, и ничего после закрытия.
 panel-no-app = Keyboard Gobloon не запущен: при наборе ничего не исправляется. Изменённые здесь настройки вступят в силу при запуске.
@@ -133,9 +134,9 @@ general-lock-overlay-tip = На мгновение после нажатия Cap
 general-lock-corner = Окно клавиш
 general-tray-icon = Значок в трее
 tray-icon-letters = Две буквы
-tray-icon-letters-key = Две буквы на зелёной клавише
+tray-icon-letters-key = Две буквы на клавише цвета акцента
 tray-icon-flag = Флаг страны (буквы, если флага для неё нет)
-tray-icon-flag-key = Флаг страны на зелёной клавише (буквы, если флага для неё нет)
+tray-icon-flag-key = Флаг страны на клавише цвета акцента (буквы, если флага для неё нет)
 general-check-updates = Проверять новую версию при запуске и устанавливать её
 corner-top-left = Вверху слева
 corner-top-center = Вверху по центру

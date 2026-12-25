@@ -5,10 +5,11 @@ tray-enabled = Enabled
 tray-settings = Settings…
 tray-exit = Exit
 
-# Settings tabs (behind the gear)
-tab-general = General
+# Panel: tabs
+tab-home = Home
 tab-hotkeys = Hotkeys
 tab-apps = Apps
+tab-general = General
 tab-about = About
 
 # General tab
@@ -21,6 +22,7 @@ general-language = Language
 general-theme = Theme
 general-accent = Accent colour
 general-accent-reset = Back to the Gobloon green
+general-accent-windows = Use Windows' accent colour
 general-language-system = Windows' language
 theme-system = System
 theme-system-tip = Light or dark, as set in Windows
@@ -92,6 +94,7 @@ update-install-error = Could not install the update: { $error }
 
 # Notes in the footer
 status-autostart-failed = Could not change starting with Windows.
+status-accent-failed = Could not read Windows' accent colour.
 status-pack-downloaded = { $name } downloaded.
 status-pack-failed = { $name } could not be downloaded: { $error }
 status-pack-deleted = { $name } deleted.
@@ -99,8 +102,6 @@ status-pack-none = There is no language pack for { $name } yet.
 status-catalog-failed = Could not load the list of language packs: { $error }
 
 # Panel: header, footer
-panel-settings = Settings
-panel-back = Back
 panel-usage = Keyboard Gobloon: { $mem } MB · CPU { $cpu } %
 panel-usage-tip = What the background app uses (memory, and CPU over the last second). This panel uses { $panel } MB while open, and nothing once closed.
 panel-no-app = Keyboard Gobloon is not running: nothing is fixed while you type. Settings changed here apply when it starts.
@@ -133,9 +134,9 @@ general-lock-overlay-tip = For a moment after you press Caps Lock or Num Lock, a
 general-lock-corner = Lock keys box
 general-tray-icon = Tray icon
 tray-icon-letters = Two letters
-tray-icon-letters-key = Two letters on the green key
+tray-icon-letters-key = Two letters on a key in the accent colour
 tray-icon-flag = The country's flag (letters when there is no flag for it)
-tray-icon-flag-key = The country's flag on the green key (letters when there is no flag for it)
+tray-icon-flag-key = The country's flag on a key in the accent colour (letters when there is no flag for it)
 general-check-updates = Check for a new version on startup and install it
 corner-top-left = Top left
 corner-top-center = Top centre

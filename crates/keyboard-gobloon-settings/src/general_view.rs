@@ -1,60 +1,12 @@
-//! The settings behind the gear, as Monitor Gobloon's: the Hotkeys tab (hotkeys.rs), the General
-//! tab, the Apps tab (apps_view.rs) and the About tab (about_view.rs). Language packs are on the Home view's layout cards.
+//! The General tab: starting with Windows, the lock keys box, updates, looks and language.
 
 use eframe::egui;
 use gob_ui::icon as glyph;
 use kbg_settings::{Corner, Theme};
 
-use crate::{App, View};
-
-const TABS: [(View, &str, &str); 4] = [
-    (View::Hotkeys, glyph::KEYBOARD, "tab-hotkeys"),
-    (View::General, glyph::SLIDERS_HORIZONTAL, "tab-general"),
-    (View::Apps, glyph::APP_WINDOW, "tab-apps"),
-    (View::About, glyph::INFO, "tab-about"),
-];
+use crate::App;
 
 pub fn show(app: &mut App, ui: &mut egui::Ui) {
-    tabs(app, ui);
-    ui.add_space(gob_ui::SPACE_S);
-    let out = egui::ScrollArea::vertical()
-        .auto_shrink([false, false])
-        .show(ui, |ui| {
-            match app.view {
-                View::Hotkeys => {
-                    if let Some(note) = app.recorder.show(ui, &app.i18n, &mut app.settings.hotkeys)
-                    {
-                        app.save();
-                        if let Some(note) = note {
-                            app.set_note(note);
-                        }
-                    }
-                }
-                View::Apps => crate::apps_view::show(app, ui),
-                View::About => crate::about_view::show(app, ui),
-                _ => general(app, ui),
-            }
-            ui.add_space(gob_ui::SPACE_S);
-        });
-    app.fit = Some((out.inner_rect.height(), out.content_size.y));
-}
-
-fn tabs(app: &mut App, ui: &mut egui::Ui) {
-    ui.horizontal(|ui| {
-        // Four named tabs fit the panel's width in the longer languages too.
-        ui.spacing_mut().item_spacing.x = gob_ui::SPACE_XS;
-        ui.spacing_mut().button_padding.x = gob_ui::SPACE_S;
-        for (view, g, key) in TABS {
-            let selected = app.view == view;
-            if gob_ui::tab(ui, selected, g, &app.i18n.tr(key)).clicked() && !selected {
-                app.recorder.stop();
-                app.view = view;
-            }
-        }
-    });
-}
-
-fn general(app: &mut App, ui: &mut egui::Ui) {
     let mut changed = false;
     let mut autostart = app.autostart;
     if ui
@@ -72,22 +24,6 @@ fn general(app: &mut App, ui: &mut egui::Ui) {
             app.set_note(app.i18n.tr("status-autostart-failed"));
         }
     }
-    ui.add_space(gob_ui::SPACE_XS);
-    changed |= ui
-        .add(gob_ui::switch(
-            &mut app.settings.auto_switch,
-            app.i18n.tr("general-auto-switch"),
-        ))
-        .on_hover_text(app.i18n.tr("general-auto-switch-tip"))
-        .changed();
-    ui.add_space(gob_ui::SPACE_XS);
-    changed |= ui
-        .add(gob_ui::switch(
-            &mut app.settings.fix_typos,
-            app.i18n.tr("general-fix-typos"),
-        ))
-        .on_hover_text(app.i18n.tr("general-fix-typos-tip"))
-        .changed();
     ui.add_space(gob_ui::SPACE_XS);
     changed |= ui
         .add(gob_ui::switch(
@@ -141,6 +77,23 @@ fn general(app: &mut App, ui: &mut egui::Ui) {
                 }
                 if gob_ui::icon_button(
                     ui,
+                    true,
+                    glyph::WINDOWS_LOGO,
+                    &app.i18n.tr("general-accent-windows"),
+                )
+                .clicked()
+                {
+                    match kbg_platform::system_accent() {
+                        Some(rgb) => {
+                            app.settings.accent = Some(rgb);
+                            crate::apply_style(ui.ctx(), &app.settings);
+                            changed = true;
+                        }
+                        None => app.set_note(app.i18n.tr("status-accent-failed")),
+                    }
+                }
+                if gob_ui::icon_button(
+                    ui,
                     app.settings.accent.is_some(),
                     glyph::ARROW_COUNTER_CLOCKWISE,
                     &app.i18n.tr("general-accent-reset"),
@@ -155,9 +108,12 @@ fn general(app: &mut App, ui: &mut egui::Ui) {
             ui.end_row();
 
             ui.label(app.i18n.tr("general-tray-icon"));
-            changed |= app
-                .tray_icons
-                .pick(ui, &app.i18n, &mut app.settings.tray_icon);
+            changed |= app.tray_icons.pick(
+                ui,
+                &app.i18n,
+                app.settings.accent,
+                &mut app.settings.tray_icon,
+            );
             ui.end_row();
 
             ui.label(app.i18n.tr("general-lock-corner"));
