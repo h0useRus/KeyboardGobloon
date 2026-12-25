@@ -61,6 +61,8 @@ stores what you type.
   default, or any combination or a tap of Right Ctrl), are bound on the panel's Hotkeys tab.
 - **The language in the tray** as two letters, like the Windows switcher, or as the country's flag,
   alone or on a key in your accent colour (the General tab).
+- **A layout for each program**, off until you turn it on (the General tab): return to a program and the
+  keyboard switches to the layout you last used there.
 - **Caps Lock and Num Lock on screen:** a padlock icon shows for a moment whether you just
   turned them on (closed) or off (open) (bottom right, or any corner you pick).
 - **One click on the tray icon** opens a small panel with everything on tabs: turn it on or off, your

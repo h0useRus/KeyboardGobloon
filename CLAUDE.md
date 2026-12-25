@@ -49,6 +49,8 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   front.rs = `front_app` (exe name, a Store app's own instead of ApplicationFrameHost; full screen = covers its monitor
   without a title bar, never Windows' shell), asked before the password check (~0.1 ms), and `open_apps` for the panel's
   Apps tab. Example `front_app` prints both.
+  programs.rs = the layout last used in each program (setting `layout_per_program`, off by default): on the tray's
+  thread, at the foreground event and the tray's one-shot layout timer; by exe name, in memory only, not Windows' shell;
   inject.rs = SendInput (Backspaces + KEYEVENTF_UNICODE, dwExtraInfo "KBG0"); layouts.rs = HKLs, ToUnicodeEx with
   flag 4 (keeps dead-key state), WM_INPUTLANGCHANGEREQUEST to the foreground window, `layout_serves` (HKL vs a
   pack's KLIDs by main language); mapped.rs = read-only file mappings for packs (not private memory);

@@ -38,8 +38,8 @@ requested by the user or the person installing or operating it.
 
 Keyboard Gobloon works on the local computer: it watches the keyboard to fix text typed in the wrong
 layout, and stores its settings and log in `%APPDATA%\KeyboardGobloon`. What you type is never logged,
-stored or sent: the log holds counts and events only. A word whose fix you take back is remembered in memory until the
-app exits, never on disk. Words and replacements you add yourself on the *Words* tab are
+stored or sent: the log holds counts and events only. A word whose fix you take back, and each program's
+layout if you turn that on, are remembered in memory until the app exits, never on disk. Words and replacements you add yourself on the *Words* tab are
 kept in the settings file. Links in the *About* tab open in the web browser
 only when you click them. The paste actions read the clipboard only when you press their keys; the
 ones that paste a file write it to `%TEMP%\KeyboardGobloon-paste`, and text in a picture is recognized
