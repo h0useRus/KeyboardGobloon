@@ -1,7 +1,7 @@
-# English pack for kbg-pack-builder. words.txt comes from tools/pack-words.py.
+# English pack for kbg-pack-builder. words.txt comes from tools/pack-words.py (with the computing words of tech.txt).
 code = "en"
 name = "English"
-version = 1
+version = 2
 # US, UK, US-International, Dvorak, Irish
 layouts = ["00000409", "00000809", "00020409", "00010409", "00001809"]
 license = "CC-BY-SA-4.0"

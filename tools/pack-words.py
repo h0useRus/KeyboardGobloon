@@ -1,8 +1,8 @@
 """Writes the word lists of the language packs, packs/<code>/words.txt,
 one `word count` per line (count = uses per billion words, 0 = unknown), for kbg-pack-builder.
 
-- en: SCOWL word forms up to size 70 (US, UK, Canadian, Australian; words, contractions, names),
-  frequencies from wordfreq; also wordfreq's common words SCOWL lacks.
+- en: SCOWL word forms up to size 70 (US, UK, Canadian, Australian; words, contractions, names) and
+  the computing words in packs/en/tech.txt; frequencies from wordfreq; also wordfreq's common words SCOWL lacks.
 - ru: every OpenCorpora word form (via pymorphy3-dicts-ru), each with ё also spelled with е;
   frequencies from wordfreq; also wordfreq's common words OpenCorpora lacks.
 - es, fr, de, pl: the LibreOffice Hunspell dictionaries (as packaged by wooorm/dictionaries)
@@ -58,6 +58,11 @@ def scowl_words() -> set[str]:
                 text = tar.extractfile(member).read().decode("iso-8859-1")
                 words.update(w.lower() for w in text.split())
     return words
+
+
+def tech_words() -> set[str]:
+    lines = (PACKS / "en" / "tech.txt").read_text(encoding="utf-8").splitlines()
+    return {line for line in lines if line and not line.startswith("#")}
 
 
 def opencorpora_words() -> set[str]:
@@ -128,7 +133,7 @@ def write(code: str, words: set[str]) -> None:
 
 
 def main() -> None:
-    write("en", scowl_words())
+    write("en", scowl_words() | tech_words())
     write("ru", opencorpora_words())
     for code in ("es", "fr", "de", "pl"):
         write(code, hunspell_words(code))
