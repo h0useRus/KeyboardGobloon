@@ -32,6 +32,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   `sentence_capital` (setting `capitals`, off by default): the first word after one that ends a sentence (a known word
   and `.!?`, no abbreviation), measured by corpus.rs `sentence_capitals`. A fix taken back with the hotkey is not made
   again until exit (`Engine::taken_back`, in memory only, never on disk; not for replacements and sentence capitals);
+  translit.rs = `transliterate` (selected text, Cyrillic to Latin and back; `Action::Transliterate`, no default keys);
   replace.rs = the user's replacements (whole word as typed, `Omw` for `omw`, punctuation after it; one with a symbol
   like `(c)` in any layout), first at a word's end and without packs; `Detector::set_own_words` = the user's words:
   never fixed, moved from the wrong layout;
@@ -49,6 +50,10 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   front.rs = `front_app` (exe name, a Store app's own instead of ApplicationFrameHost; full screen = covers its monitor
   without a title bar, never Windows' shell), asked before the password check (~0.1 ms), and `open_apps` for the panel's
   Apps tab. Example `front_app` prints both.
+  mark.rs = the language mark (setting `language_mark`, off by default): the tray's `refresh` sees a new layout in the
+  same window, a short thread asks caret.rs for the text cursor (classic caret, accessible caret, UI Automation;
+  else the mouse pointer) and posts WM_CARET, then the tray icon's look shows under it for 0.9 s; not over
+  full-screen programs. Example `language_mark` prints the text cursor, or shows the mark at `x y`;
   programs.rs = the layout last used in each program (setting `layout_per_program`, off by default): on the tray's
   thread, at the foreground event and the tray's one-shot layout timer; by exe name, in memory only, not Windows' shell;
   inject.rs = SendInput (Backspaces + KEYEVENTF_UNICODE, dwExtraInfo "KBG0"); layouts.rs = HKLs, ToUnicodeEx with
@@ -61,7 +66,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   1 + on), panel-closed (a click within 400 ms after does not reopen it)); panel.rs = the panel's helpers (work area +
   DPI scale, cloak, animations setting, close a window by title, the app's memory/CPU via its tray window's process);
   overlay.rs = the Caps Lock / Num Lock tile (Joystick Gobloon's overlay style: #1b1d22 at 80 %, radius 12, only the
-  64 px padlock icon + 10 px padding, no text): the hook posts WM_LOCK on the key's release, the tray reads GetKeyState 30 ms later and shows a
+  64 px padlock icon + 10 px padding, no text): on tile.rs (the layered window with hold and fade, also the mark's); the hook posts WM_LOCK on the key's release, the tray reads GetKeyState 30 ms later and shows a
   layered click-through topmost window (UpdateLayeredWindow, premultiplied DIB drawn in code, icons from
   assets/icon/lock/*.png decoded by `png` and box-scaled) at the settings' corner of the screen in front for 1.5 s,
   then a 200 ms fade (timers only while shown); only a changed state shows it. Example `lock_overlay` shows every
@@ -110,7 +115,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   right): Keyboard Gobloon (Turn on/off via the app, auto-switch, typos, Shift/Caps slips, sentence capitals), then one card per installed
   layout with its language pack (languages.rs: Get pack loads packs.json from the `packs` release only on that click,
   downloads checked by size + SHA-256 into <data>\packs\<code>.lng, ureq over native-tls; then Update / delete).
-  Other tabs: Words (words_view.rs: own words as chips, replacements), Hotkeys (hotkeys.rs, Monitor's rows: click the keys to record
+  Other tabs: Words (words_view.rs: own words as chips, replacements, a symbol menu for them; Windows' Segoe fonts, `symbol_fonts`, show what egui's lack), Hotkeys (hotkeys.rs, Monitor's rows: click the keys to record
   via held_keys polling, Esc cancels, Backspace or a right click clears; the app's hotkeys rest meanwhile), General (general_view.rs: switches, then
   theme icon toggles, accent colour (picker, take Windows' once = `system_accent`, reset), tray icon (tray_icons.rs: four buttons with previews from `tray_preview`), lock box corner, language), Apps (apps_view.rs: the exclusions; Add a program lists the open ones), About (about_view.rs, Monitor's: channel combo
   Releases only / Alpha builds too, update state, Check for updates / Update now). update.rs = Monitor's updater
