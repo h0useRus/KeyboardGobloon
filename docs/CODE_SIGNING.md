@@ -1,0 +1,60 @@
+# Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
+[SignPath Foundation](https://signpath.org)
+
+## What is signed
+
+Signing through SignPath is being set up: until it is, final releases are published unsigned and their release
+notes say so. Once it works, these files are signed.
+
+Final releases of Keyboard Gobloon published on the
+[Releases page](https://github.com/h0useRus/KeyboardGobloon/releases):
+
+- `KeyboardGobloon.exe` and `KeyboardGobloonSettings.exe` (in the installer and in the portable zip);
+- the installer `KeyboardGobloon-<version>-setup.exe`.
+
+Pre-release (alpha) builds are not signed. Language packs (`.lng` files) are data, not programs: they are not
+signed; the panel checks each download against the size and SHA-256 listed in `packs.json`.
+
+Every signed file is built from the source code in this repository by GitHub Actions
+([release.yml](../.github/workflows/release.yml)) and submitted to SignPath from that workflow;
+nothing is built or signed on a personal computer.
+
+SignPath artifact configurations used by the workflow: [app](../.github/signpath/app.xml),
+[installer](../.github/signpath/installer.xml).
+
+## Team roles
+
+- Committers and reviewers: [h0use](https://github.com/h0useRus)
+- Approvers: [h0use](https://github.com/h0useRus)
+
+Every signing request is approved manually by an approver.
+
+## Privacy policy
+
+This program will not transfer any information to other networked systems unless specifically
+requested by the user or the person installing or operating it.
+
+Keyboard Gobloon works on the local computer: it watches the keyboard to fix text typed in the wrong
+layout, and stores its settings and log in `%APPDATA%\KeyboardGobloon`. What you type is never logged,
+stored or sent: the log holds counts and events only. A word whose fix you take back, the last text you
+transliterate, and each program's layout if you turn that on, are remembered in memory until the app exits, never on disk. Words and replacements you add yourself on the *Words* tab are
+kept in the settings file. Links in the *About* tab open in the web browser
+only when you click them. The paste actions read the clipboard only when you press their keys; the
+ones that paste a file write it to `%TEMP%\KeyboardGobloon-paste`, and text in a picture is recognized
+by Windows on the computer.
+
+Network access goes only to this project's GitHub releases, in two cases:
+
+- **Updates:** on start (when *Check for a new version on startup and install it* is on, the default)
+  and when you press *Check for updates* in the *About* tab, it asks GitHub for the newest release of
+  the chosen channel (releases only, or alpha builds too), and downloads and installs it when it is
+  newer. Downloads are checked against the SHA-256 digest GitHub keeps for every release file.
+- **Language packs:** when you press *Get pack* on a keyboard layout in the panel, it reads the list of
+  language packs (`packs.json`) and downloads that language's pack (and *Update* a newer version).
+
+The background app itself never connects anywhere: the panel's program does both, also the check on
+start (`KeyboardGobloonSettings.exe --update`, without a window).
+
+No personal data, telemetry or usage statistics are collected or sent.

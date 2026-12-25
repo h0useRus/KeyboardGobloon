@@ -1,0 +1,200 @@
+# Keyboard Gobloon
+Rust replacement for the Windows language switcher: converts text typed in the wrong layout, later
+auto-switches, fixes typos and optimizes AI prompts with a local model. Part of the Gobloon family:
+conventions follow ..\JoystickGobloon and ..\MonitorGobloon (read their CLAUDE.md when something isn't covered
+here; Monitor Gobloon is the newest and the model for repo layout and CI).
+Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ONE crate per session.
+
+## Layout
+- gob-i18n (Fluent) and gob-ui (egui widgets) come from h0useRus/gobloon-common-ui `main` branch, never a tag (as
+  the other Gobloon apps): CI and releases run `cargo update -p gob-ui -p gob-i18n` first. To change them, clone it to
+  `..\gobloon-common-ui` and rename the gitignored `.cargo/config.toml.off` to `config.toml` (a `[patch]` to its crates)
+  and back when done; don't commit the Cargo.lock it changes.
+  The app passes its embedded languages (`keyboard-gobloon` main.rs `LANGUAGES`: `lang/en.ftl`, `lang/ru.ftl`);
+  more `lang/*.ftl` load from `<exe>/lang/`.
+- crates/kbg-core      typing engine, no OS code: `Stroke` (physical key + Shift/Caps/AltGr), `Engine::handle(Input,
+  &dyn Layouts) -> Vec<Command>`: last word as keys + trailing spaces, `ConvertLast` renders it in the next layout
+  (`Replace{erase,text}` + `SwitchLayout`). `Pack` reads a language pack from any bytes (the platform maps
+  the files); `Detector` scores the word's rendering in each packed layout (dictionary hit, letter-trigram bits per
+  letter); the engine asks it at the word's first space, and ConvertLast right after undoes it. Words too short to judge
+  (1-2 letters, `Detector::short`) wait for the next word and go along when it is moved and they are a more common
+  word there (`Detector::follows`: `Ш ьфлу` -> `I make`, `я` stays); acronyms up to 4 capitals (`TLS`) and rare
+  3-letter words (`cfg`) wait the same way (`Verdict::Wait`); eval.rs `eval_short` measures it. corpus.rs = real sentences typed
+  through the whole engine in EN + RU (right, in the wrong layout, with slips; texts: `python tools/eval-text.py`, then
+  `cargo test --release -p kbg-core corpus -- --ignored --nocapture`). typo.rs =
+  `Detector::typo`: a word of 4+ letters not in its pack (nor in another installed pack) is compared with the words one
+  slip away by physical key (neighbouring key, two keys swapped, one missed or extra; candidates of 4+ letters); fixed
+  when the best is Zipf >= 3.5 and 15 (x10) above the next. The engine fixes at the first space when no layout switch
+  happened (`set_modes(Modes)`); unasked fixes (`typo_unasked`) leave code characters, hyphens and
+  capitals inside a sentence (not German) alone, the FixTypo action does not; ConvertLast or the FixTypo action right after puts the word back;
+  case.rs = `Detector::case_slip`: Shift held too long (`ПРивет`, a known word) or Caps Lock left on with Shift
+  first (`пРИВЕТ`, any word; also `CapsLockOff`), fixed on the keys before the word is judged, so with the layout too;
+  `sentence_capital` (setting `capitals`, off by default): the first word after one that ends a sentence (a known word
+  and `.!?`, no abbreviation), measured by corpus.rs `sentence_capitals`. A fix taken back with the hotkey is not made
+  again until exit (`Engine::taken_back`, in memory only, never on disk; not for replacements and sentence capitals);
+  translit.rs = `Transliterator` (selected text, Cyrillic to Latin and back; the last text is kept in memory and given back exactly; `Action::Transliterate`, no default keys);
+  replace.rs = the user's replacements (whole word as typed, `Omw` for `omw`, punctuation after it; one with a symbol
+  like `(c)` in any layout), first at a word's end and without packs; `Detector::set_own_words` = the user's words:
+  never fixed, moved from the wrong layout;
+  eval.rs `eval_typos` measures typos (2026-12-18: about 80 % of slips fixed, under 1 % fixed wrong, right words changed
+  0.02-0.2 %: names, slang, foreign words). Unit-tested with a
+  fake US/RU `Layouts` and small packs made by kbg-pack-builder (dev-dependency)
+- crates/kbg-platform  everything OS-specific behind one interface (lib.rs re-exports `windows/` or `none.rs`):
+  hook.rs = WH_KEYBOARD_LL + WH_MOUSE_LL on thread `kbg-hook`, sorts keys into `Input` and `try_send`s them to a
+  bounded channel (nothing slow in the hook); our own injected events are ignored, another program's key ends the word; Pause (no modifiers) is swallowed = ConvertLast.
+  Watchdog: a 30 s thread timer compares GetLastInputInfo with the hooks' last event time and installs them again
+  when silent (Windows drops slow LL hooks). Keyboard-proc timings (`kbg_core::Timings`) go to the log on tray Exit (with `debug_log`).
+  password.rs = `PasswordFields`: ES_PASSWORD or UI Automation's IsPassword for the focused control (no answer in
+  300 ms counts as a password), asked by the engine thread only when a word's end wants to retype something (~1-3 ms);
+  hotkeys work there. Example `password_field` prints the answers.
+  front.rs = `front_app` (exe name, a Store app's own instead of ApplicationFrameHost; full screen = covers its monitor
+  without a title bar, never Windows' shell), asked before the password check (~0.1 ms), and `open_apps` for the panel's
+  Apps tab. Example `front_app` prints both.
+  mark.rs = the language mark (setting `language_mark`, off by default): the tray's `refresh` sees a new layout in the
+  same window, a short thread asks caret.rs for the text cursor (classic caret, accessible caret, UI Automation;
+  else the mouse pointer) and posts WM_CARET, then the tray icon's look shows under it for 0.9 s; not over
+  full-screen programs. Example `language_mark` prints the text cursor, or shows the mark at `x y`;
+  programs.rs = the layout last used in each program (setting `layout_per_program`, off by default): on the tray's
+  thread, at the foreground event and the tray's one-shot layout timer; by exe name, in memory only, not Windows' shell;
+  inject.rs = SendInput (Backspaces + KEYEVENTF_UNICODE, dwExtraInfo "KBG0"); layouts.rs = HKLs, ToUnicodeEx with
+  flag 4 (keeps dead-key state), WM_INPUTLANGCHANGEREQUEST to the foreground window, `layout_serves` (HKL vs a
+  pack's KLIDs by main language); mapped.rs = read-only file mappings for packs (not private memory);
+  flags.rs = country flags as a few shapes (icon.rs draws them, alone at full width or on the key; the ignored test `flag_sheet` = all of them in
+  target/tray-flags.png; a country without one shows letters); tray.rs = hidden window +
+  Shell_NotifyIcon on the main thread (re-added on TaskbarCreated; left click = `TrayEvent::OpenPanel`, right click =
+  menu; registered messages from the panel: reload, recording, enabled (SendMessage: 0 asks, 1 off, 2 on, answer
+  1 + on), panel-closed (a click within 400 ms after does not reopen it)); panel.rs = the panel's helpers (work area +
+  DPI scale, cloak, animations setting, close a window by title, the app's memory/CPU via its tray window's process);
+  overlay.rs = the Caps Lock / Num Lock tile (Joystick Gobloon's overlay style: #1b1d22 at 80 %, radius 12, only the
+  64 px padlock icon + 10 px padding, no text): on tile.rs (the layered window with hold and fade, also the mark's); the hook posts WM_LOCK on the key's release, the tray reads GetKeyState 30 ms later and shows a
+  layered click-through topmost window (UpdateLayeredWindow, premultiplied DIB drawn in code, icons from
+  assets/icon/lock/*.png decoded by `png` and box-scaled) at the settings' corner of the screen in front for 1.5 s,
+  then a 200 ms fade (timers only while shown); only a changed state shows it. Example `lock_overlay` shows every
+  state (screenshot it); the panel posts `KeyboardGobloon.lock-preview` when a corner is picked.
+  instance.rs = named mutex; update.rs = updates' Windows parts (installed copy = unins000.exe next to the exe,
+  silent installer /UPDATE=1, quit_app = WM_CLOSE to the tray window + its pid, wait_for_process, the panel's mutex
+  `KeyboardGobloon.panel` the installer waits for)
+- crates/kbg-settings  settings.gob model (TOML, broken values fall back to defaults; an unreadable file is copied to `settings.broken.gob` before a save), `Hotkey` (modifiers + VK, written
+  `Shift+Pause`; a lone modifier like `RCtrl` is a tap), `Action` (every hotkey action), `data_dir`, `accent`,
+  `tray_icon` (`TrayIcon`: letters | letters-key (default) | flag | flag-key; alpha.14's `tray_flag = true` = flag),
+  `lock_overlay` + `lock_overlay_corner` (`Corner`, default bottom-right), `[exclusions]` (exclusions.rs: `full_screen`,
+  `remote` = a built-in list of remote desktop / VM programs, both on by default, `apps` = the user's exe names): no
+  automatic fixes there, hotkeys work; `[words]` (words.rs: `own`, `replace` = pairs, one line each)
+- crates/kbg-pack-builder  CLI + lib, not shipped: a source folder (`source.toml`: code, KLIDs, license, alphabet, word
+  lists of `word [count]`) -> `<code>.lng` (a zip) with pack.toml, words.fst (word -> Zipf x 10, 0 = no count) and
+  trigrams.bin (letter-trigram costs, format in trigrams.rs), plus packs.json (size, SHA-256, URL). Deterministic zips
+- packs/<code>  pack sources (en, ru, es, fr, de, pl): source.toml (KLIDs, alphabet) + license notices (en, ru: CC BY-SA 4.0,
+  SCOWL/OpenCorpora + wordfreq; es, fr, de, pl: GPL-3.0, expanded Hunspell dictionaries + wordfreq). words.txt is generated and gitignored (en also takes the
+  computing words of packs/en/tech.txt; raise `version` in source.toml with any change): `python tools/pack-words.py` (pip install wordfreq pymorphy3
+  pymorphy3-dicts-ru spylls), then `cargo run -p kbg-pack-builder -- --out target/packs packs/en packs/ru`. Detector check on
+  real packs: unzip the .lng files to target/packs/<code>/, write target/pack-data/eval-<code>.txt (wordfreq top 50 000, `word freq`),
+  `cargo test --release -p kbg-core eval -- --ignored --nocapture` (eval.rs: US/RU/ES/AZERTY/QWERTZ key tables)
+- crates/keyboard-gobloon  background exe -> KeyboardGobloon.exe: main thread = tray loop (tray.rs: language icon, letters or
+  the country's flag, alone or on the key (`tray_icon`; the key is green or the picked `accent`; letters alone are white or dark by the taskbar's theme), drawn by icon.rs, one-shot timer after key-ups/clicks/foreground changes, no idle
+  timer), `kbg-engine` thread runs the
+  engine; packs.rs finds `packs\<code>.lng` in the data folder and next to the exe (newer version wins), unpacks only
+  the languages of installed layouts into `<data>\packs\<code>\` (when missing or another version) and maps them into a
+  `Detector` on the engine thread (one pack is enough), again after every settings save (`auto_switch`, `fix_typos`, `fix_case`, `capitals` off
+  and no typo hotkey = none);
+  selection actions go through selection.rs (Ctrl+C, type the result, restore the clipboard text);
+  paste as plain text (default Ctrl+Alt+V, Office's Paste Special key) = selection.rs `paste_plain`: saves every
+  memory format (not GDI handles or OLE's DataObject/Ole Private Data, at most 32 MB), leaves only the text, Ctrl+V,
+  and 700 ms later on a short thread puts all formats back unless something new was copied. The other paste actions
+  (`PasteAs`: Markdown, JSON, .txt/.html/.png file, text in a picture; no default keys, so off until bound) start
+  `KeyboardGobloonSettings.exe --paste <id>`, which converts the clipboard and pastes the same way (kbg-platform
+  `paste`: text or files as CF_HDROP; ocr.rs = Windows.Media.Ocr in the profile's languages);
+  logfile.rs; build.rs embeds version + Windows resources
+- crates/keyboard-gobloon-settings  the panel -> KeyboardGobloonSettings.exe, Monitor Gobloon's panel design (eframe
+  glow: wgpu took ~400 MB; egui + gob-ui): frameless 560 x 650 px flyout above the tray icon (one height for every view so
+  switching never resizes it; taller content grows it, never shrinks while open) (`--at x,y`), transparent and cloaked until it fits its content, then slides in (gob-ui `Reveal`);
+  closes on focus loss (posts panel-closed first), Esc, or a second tray click (the app closes it by title). Header
+  (logo + name, heart = PayPal), footer (the app's memory/CPU read every second, notes for
+  6 s, version). One screen, no separate settings (user's decision, unlike Monitor's): tabs.rs =
+  Home, Hotkeys, Words, Apps, General, About, always named, all six must fit the width in every language.
+  home_view.rs: cards as Monitor's screen cards (accent mark, strong title, small weak line, a button on the
+  right): Keyboard Gobloon (Turn on/off via the app, auto-switch, typos, Shift/Caps slips, sentence capitals), then one card per installed
+  layout with its language pack (languages.rs: Get pack loads packs.json from the `packs` release only on that click,
+  downloads checked by size + SHA-256 into <data>\packs\<code>.lng, ureq over native-tls; then Update / delete).
+  Other tabs: Words (words_view.rs: own words as chips, replacements, a symbol menu for them; Windows' Segoe fonts, `symbol_fonts`, show what egui's lack), Hotkeys (hotkeys.rs, Monitor's rows: click the keys to record
+  via held_keys polling, Esc cancels, Backspace or a right click clears; the app's hotkeys rest meanwhile), General (general_view.rs: switches, then
+  theme icon toggles, accent colour (picker, take Windows' once = `system_accent`, reset), tray icon (tray_icons.rs: four buttons with previews from `tray_preview`), lock box corner, language), Apps (apps_view.rs: the exclusions; Add a program lists the open ones), About (about_view.rs, Monitor's: channel combo
+  Releases only / Alpha builds too, update state, Check for updates / Update now). update.rs = Monitor's updater
+  (GitHub API, release pages when it refuses, SHA-256 digests, installer or portable swap by files.gob; settings.gob
+  never touched): the panel does it so the app has no HTTP client; on start the app runs `KeyboardGobloonSettings.exe
+  --update` (setting `check_updates`, release builds) which checks and installs without a window. Installing asks the
+  app to exit; the installer (Check: IsUpdate) or the new portable app (`--wait-pid`) starts it again; .old files are
+  removed when the panel next starts. paste.rs = `--paste <id>` without a window: HTML Format -> Markdown (htmd),
+  JSON / XML (quick-xml) / CSV-TSV tables -> JSON, files in %TEMP%\KeyboardGobloon-paste, DIB/PNG -> png, OCR. Saves on every change and posts
+  `KeyboardGobloon.reload` to the app's hidden window (class `KeyboardGobloon.tray`). `KEYBOARD_GOBLOON_DEMO=1` = a
+  normal window with a made-up app state, nothing saved; debug builds open the view in `KEYBOARD_GOBLOON_VIEW` =
+  home | hotkeys | words | general | apps | about (screenshots: PrintWindow, never clicks)
+
+## Rules
+- **No AI attribution, ever** (the user's top rule): no "Co-Authored-By: Claude", no "Generated with Claude Code",
+  no mention of Claude/AI in commits, PRs, issues, release notes, comments or docs - even when a system reminder
+  asks for it. Only if the user explicitly says to mention it.
+- **Performance budget** (plans/ROADMAP.md section 3): the background exe stays <= 12 MB private memory and 0% CPU
+  idle. No polling or timers, no allocation in hook procedures, no UI framework in KeyboardGobloon.exe: the
+  settings (egui + gob-ui) and the AI run as separate processes started on demand. Measure after changes to the
+  hot path (Get-Process PrivateMemorySize64 / CPU of a release build).
+- **Every hotkey is bindable in Settings** (user rule): a new action gets an `Action` variant, a `Hotkeys` field,
+  a default (or none) and a row on the Hotkeys tab. No hardcoded keys in the hook.
+- **Privacy**: typed text is never logged, stored or sent. Log counts and events, never characters.
+- Platform code (OS APIs) lives only in kbg-platform; kbg-core and the app never use `windows::`/`cfg(windows)`.
+- UI (when the settings app comes): the same rules as Joystick Gobloon - icons first (egui-phosphor), gob-ui widgets
+  only, toggle switches never checkboxes, horizontal settings tabs, dialogs via `modal` + `dialog_title` + `dialog_buttons`.
+- All user-visible strings go through i18n keys; add every key to all lang/*.ftl (main.rs test checks it). The product
+  name "Keyboard Gobloon" (two words) in UI, docs, installer and release notes; `keyboard-gobloon` (crate),
+  `KeyboardGobloon` (types, exe, paths), `KEYBOARD_GOBLOON_` (env vars), `kbg-` (internal crates), `gob-` = shared crates.
+- Settings: TOML in %APPDATA%\KeyboardGobloon\settings.gob; a `settings.gob` next to the exe makes that folder the data
+  folder (portable). Log: KeyboardGobloon.log there (`log` crate, English): by default only errors and panics
+  (location only, never the message), the file made at the first line, so a normal run writes nothing;
+  `debug_log = true` in settings.gob (no panel switch) adds info/debug. Keep it that way: no info lines by default.
+  Debug builds log everything to `target/debug/KeyboardGobloon.log` (next to the exe), never to the data folder.
+- Logo: assets/icon/KeyboardGobloon.svg (the goblin as a green keycap, no letters: nothing language-specific);
+  `python tools/icon.py` renders it with headless Chrome into the .ico (all sizes) and the 256 px PNG, and
+  assets/icon/lock/*.svg (the lock keys box icons: caps/num on/off, neutral, no goblin) into 128 px PNGs; their
+  variants are in assets/icon/drafts/lock (preview.html). Drafts of
+  rejected variants in assets/icon/drafts. The tray never shows the logo: a plain keycap (green, or the picked accent) with the language as two
+  letters or the country flag (drafts/tray-*.svg; the user approved that design).
+- Repo files as Monitor Gobloon's: .github/CONTRIBUTING.md (crates table, translations, packs), ISSUE_TEMPLATE (bug,
+  idea), pull_request_template.md, docs/CODE_SIGNING.md (SignPath policy + privacy: updates and Get pack on Home
+  are the only network access, both from the panel's exe). Keep them true when crates, network use or the log change.
+- Website: site/ is h0userus.github.io/keyboard-gobloon/ (styles.css + main.js copied from Joystick Gobloon's site -
+  keep them in step; our additions in keyboard.css). website.yml pushes it to the Pages repo h0useRus/keyboard-gobloon
+  on main (deploy key secret KEYBOARD_GOBLOON_DEPLOY_KEY), so the site describes the released version. User
+  documentation lives there, not in Markdown.
+- License MIT, free, donations via PayPal https://www.paypal.com/paypalme/h0userus (README, About tab, website).
+- Branches: development on `dev`; work branches from `dev`, merged back by pull request. `main` only gets release
+  requests: a PR from `dev` whose title contains the version it releases (release-request.yml). Never commit to `main`.
+- Versions come from the commits (.github/scripts/next-version.sh, same as Joystick Gobloon): Conventional Commits
+  since the latest final tag; feat -> minor, others -> patch, `type!:` -> major (minor while 0.x); a
+  `Release-As: X.Y.Z` commit footer sets it outright. Never bump by hand.
+- Releases (release.yml): push to `main` publishes `v<version>`, push to `dev` a pre-release `v<version>-alpha.<run>`;
+  both ship the Inno Setup installer (installer/KeyboardGobloon.iss, per-user, no admin) and a portable zip (with an
+  empty settings.gob, which makes it portable, and files.gob: the files an update replaces). A final release's notes are the release request's text (write it for
+  users); alpha builds get GitHub's generated notes.
+  SignPath signing on main when SIGNPATH_API_TOKEN is set. The installer and zip bundle en.lng + ru.lng from the GitHub
+  release `packs`, which packs.yml rebuilds (all languages + packs.json, files replaced in place) when packs/, the pack
+  tools or kbg-pack-builder change; the panel's Get pack buttons download the other languages from it. CI (ci.yml): commit messages, fmt, cargo-machete,
+  clippy -D warnings, tests on work branches and PRs. Workflows: least `permissions` per job, third-party actions
+  pinned to a commit SHA (`# vX.Y.Z` comment; GitHub's own `actions/*` by tag), user-typed values (branch names,
+  inputs) through `env:`, never pasted into a script.
+- Discord: the same channels as Joystick Gobloon (secrets DISCORD_WEBHOOK, DISCORD_WEBHOOK_ALPHA hold the same
+  webhook URLs); .github/scripts/discord-announce.ps1; announce.yml re-posts a release by hand.
+- Rust version pinned in rust-toolchain.toml (same as Joystick Gobloon); bump deliberately.
+- Commits: Conventional Commits, scope = crate, e.g. `feat(kbg-core): convert the last word`.
+
+## Testing notes
+- Running the exe installs global keyboard/mouse hooks and swallows Pause while it runs. Debug builds use their own
+  mutex name, so they run next to an installed copy. They have no language packs of their own (nothing is
+  fixed by itself then): put en.lng + ru.lng from the `packs` release into `target/debug/packs/`.
+- No synthetic typing or clicks into other windows for checks: focus may be anywhere. Ask the user to type in
+  Notepad / browser / terminal and report.
+- App matrix for input changes: Notepad, Word, Chrome/Edge, Firefox, VS Code, Windows Terminal, Telegram, an elevated
+  window (UIPI blocks SendInput there unless we run elevated).
+
+## Commands
+- cargo build / cargo run -p keyboard-gobloon
+- cargo test --workspace
+- cargo clippy --workspace --all-targets -- -D warnings
