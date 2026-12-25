@@ -2,6 +2,7 @@ use kbg_settings::{Action, PasteAs};
 
 use crate::detect::{Detector, Verdict};
 use crate::keys::{LayoutId, Stroke};
+use crate::replace::Replacements;
 
 /// Longest word kept; longer ones are not converted (nobody mistypes a whole line as one word).
 const MAX_WORD: usize = 64;
@@ -89,6 +90,8 @@ pub struct Engine {
     auto_from: Option<LayoutId>,
     /// Judges words as they end (wrong layout, typos) with the language packs.
     detector: Option<Detector>,
+    /// The user's own replacements, also without any language pack.
+    replacements: Replacements,
     /// Retype words typed in the wrong layout as they end.
     auto_switch: bool,
     /// Fix typos as words end.
@@ -132,6 +135,7 @@ impl Engine {
             shown_in: None,
             auto_from: None,
             detector: None,
+            replacements: Replacements::default(),
             auto_switch: true,
             fix_typos: true,
             fix_case: true,
@@ -148,6 +152,11 @@ impl Engine {
 
     pub fn set_detector(&mut self, detector: Option<Detector>) {
         self.detector = detector;
+    }
+
+    /// What the user types and what it becomes as the word ends.
+    pub fn set_replacements(&mut self, pairs: &[(String, String)]) {
+        self.replacements = Replacements::new(pairs);
     }
 
     /// What the detector does as words end: retype wrong-layout words, fix typos, fix slips of
@@ -342,6 +351,18 @@ impl Engine {
         // A word we converted already, or one whose characters no longer match its keys.
         if self.shown_in.is_some() || self.shown != self.word.len() {
             return Vec::new();
+        }
+        if let Some(layout) = self.word_layout(layouts)
+            && let Some(text) = self.replacements.find(&self.word, layout, layouts)
+        {
+            let typed = layouts.render(layout, &self.word);
+            let erase = self.shown + self.trailing;
+            self.shown = text.chars().count();
+            self.typo = typed;
+            return vec![Command::Replace {
+                erase,
+                text: text + &" ".repeat(self.trailing),
+            }];
         }
         let (Some(detector), Some(current)) = (&self.detector, layouts.current()) else {
             return Vec::new();
@@ -1073,5 +1094,48 @@ mod detector_tests {
         let mut e = engine();
         e.set_modes(true, true, false);
         assert!(typed(&mut e, &fake, "HEllo ").is_empty());
+    }
+
+    #[test]
+    fn own_words_stay_and_are_known_in_the_wrong_layout() {
+        let own = |words: &[&str]| {
+            let mut detector = detector();
+            detector.set_own_words(words.iter().copied());
+            let mut e = Engine::new();
+            e.set_detector(Some(detector));
+            e
+        };
+        let fake = Fake::new(EN);
+        assert_eq!(typed(&mut engine(), &fake, "hrllo ").len(), 1);
+        assert!(typed(&mut own(&["Hrllo"]), &fake, "hrllo ").is_empty());
+        assert!(typed(&mut own(&["hrllo"]), &fake, "Hrllo. ").is_empty());
+        // `ghbdtn` as a name of the user's: not moved to Russian.
+        assert!(typed(&mut own(&["ghbdtn"]), &fake, "ghbdtn ").is_empty());
+        assert!(typed(&mut own(&["HEllo"]), &fake, "HEllo ").is_empty());
+        // A word no pack has, typed in the wrong layout.
+        assert_eq!(
+            typed(&mut own(&["Гоблун"]), &fake, "Uj,key "),
+            [text(7, "Гоблун "), Command::SwitchLayout(RU)]
+        );
+    }
+
+    #[test]
+    fn replacements_are_put_back_by_the_hotkey() {
+        let fake = Fake::new(EN);
+        // Without any language pack.
+        let mut e = Engine::new();
+        e.set_replacements(&[("omw".into(), "on my way".into())]);
+        assert_eq!(typed(&mut e, &fake, "omw "), [text(4, "on my way ")]);
+        let convert = Input::Action(Action::ConvertLast);
+        assert_eq!(e.handle(convert, &fake), [text(10, "omw ")]);
+        assert_eq!(
+            e.handle(convert, &fake),
+            [text(4, "щьц "), Command::SwitchLayout(RU)]
+        );
+        // Not carried out: the word is still `omw`.
+        e.handle(Input::Break, &fake);
+        assert_eq!(typed(&mut e, &fake, "omw ").len(), 1);
+        e.keep_typed();
+        assert_eq!(e.handle(convert, &fake)[0], text(4, "щьц "));
     }
 }

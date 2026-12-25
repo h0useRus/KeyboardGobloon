@@ -15,6 +15,7 @@ mod fake;
 mod keys;
 pub mod lng;
 mod pack;
+mod replace;
 mod text;
 mod timings;
 mod typo;

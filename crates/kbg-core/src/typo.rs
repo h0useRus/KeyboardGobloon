@@ -118,7 +118,7 @@ impl Detector {
             return None;
         }
         let typed: String = letters.iter().collect();
-        if pack.frequency(&typed).is_some() {
+        if pack.frequency(&typed).is_some() || self.is_own(&chars.iter().collect::<String>()) {
             return None;
         }
         // A word of another installed language that types the same here (`keep` in German).
