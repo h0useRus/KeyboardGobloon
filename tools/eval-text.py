@@ -8,6 +8,8 @@ repository:
   web       Universal Dependencies: English EWT (e-mails, reviews, forums, blogs), Russian Taiga
             (social media, blogs, news); CC BY-SA 4.0
   tech      the README files of the crates in the local cargo registry (English only)
+  docs      Node.js (MIT) and Kubernetes (CC BY 4.0) documentation (English only): the words in
+            packs/en/tech.txt were not picked from it
 """
 
 import bz2
@@ -20,6 +22,11 @@ from pathlib import Path
 OUT = Path(__file__).resolve().parent.parent / "target" / "pack-data"
 LIMIT = 20_000
 TATOEBA = "https://downloads.tatoeba.org/exports/per_language/{0}/{0}_sentences.tsv.bz2"
+NODE = "https://raw.githubusercontent.com/nodejs/node/v22.12.0/doc/api/{}.md"
+KUBERNETES = (
+    "https://raw.githubusercontent.com/kubernetes/website/snapshot-initial-v1.31/"
+    "content/en/docs/concepts/{}.md"
+)
 UD = "https://raw.githubusercontent.com/UniversalDependencies/{}/master/{}"
 
 # Characters of printed text that people type another way.
@@ -54,15 +61,29 @@ def web(code, repo, files):
     write(code, "web", (m for t in texts for m in re.findall(r"^# text = (.*)$", t, re.M)))
 
 
-def tech():
+def markdown(kind, texts):
     sentences = []
-    for path in Path.home().glob(".cargo/registry/src/*/*/README.md"):
-        text = path.read_text(encoding="utf-8", errors="ignore")
+    for text in texts:
         text = re.sub(r"```[\s\S]*?```|<[^>]*>|^\s*[|#\[!].*$|^ {4}.*$", "\n", text, flags=re.M)
         text = re.sub(r"\[([^\]]*)\]\([^)]*\)|\[([^\]]*)\]\[[^\]]*\]", r"\1\2", text)
         for paragraph in re.split(r"\n\s*\n|\n\s*[-*] ", text):
             sentences += re.split(r"(?<=[.!?]) (?=[A-Z])", re.sub(r"\s+", " ", paragraph))
-    write("en", "tech", (s for s in sentences if len(s.split()) >= 4))
+    write("en", kind, (s for s in sentences if len(s.split()) >= 4))
+
+
+def tech():
+    paths = Path.home().glob(".cargo/registry/src/*/*/README.md")
+    markdown("tech", [p.read_text(encoding="utf-8", errors="ignore") for p in paths])
+
+
+def docs():
+    node = ["buffer", "child_process", "cluster", "crypto", "errors", "events", "fs", "http",
+            "modules", "net", "process", "stream", "url", "worker_threads"]
+    kubernetes = ["architecture/nodes", "architecture/controller", "architecture/garbage-collection",
+                  "workloads/pods/_index", "workloads/controllers/deployment",
+                  "services-networking/service", "storage/volumes", "configuration/secret"]
+    urls = [NODE.format(n) for n in node] + [KUBERNETES.format(k) for k in kubernetes]
+    markdown("docs", [get(u).decode() for u in urls])
 
 
 def main():
@@ -74,6 +95,7 @@ def main():
         (web, "ru", "UD_Russian-Taiga",
          [f"ru_taiga-ud-{p}.conllu" for p in ("train-a", "train-b", "train-c", "train-d", "train-e", "dev", "test")]),
         (tech,),
+        (docs,),
     ]
     with ThreadPoolExecutor(4) as pool:
         for done in [pool.submit(*job) for job in jobs]:

@@ -14,10 +14,11 @@ use crate::{Command, Detector, Engine, Input, Key, LayoutId, Layouts, Stroke};
 
 const EN: LayoutId = LayoutId(0x0409_0409);
 const RU: LayoutId = LayoutId(0x0419_0419);
-const TEXTS: [(&str, LayoutId, &str); 5] = [
+const TEXTS: [(&str, LayoutId, &str); 6] = [
     ("en", EN, "everyday"),
     ("en", EN, "web"),
     ("en", EN, "tech"),
+    ("en", EN, "docs"),
     ("ru", RU, "everyday"),
     ("ru", RU, "web"),
 ];

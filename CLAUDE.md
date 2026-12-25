@@ -69,7 +69,8 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   lists of `word [count]`) -> `<code>.lng` (a zip) with pack.toml, words.fst (word -> Zipf x 10, 0 = no count) and
   trigrams.bin (letter-trigram costs, format in trigrams.rs), plus packs.json (size, SHA-256, URL). Deterministic zips
 - packs/<code>  pack sources (en, ru, es, fr, de, pl): source.toml (KLIDs, alphabet) + license notices (en, ru: CC BY-SA 4.0,
-  SCOWL/OpenCorpora + wordfreq; es, fr, de, pl: GPL-3.0, expanded Hunspell dictionaries + wordfreq). words.txt is generated and gitignored: `python tools/pack-words.py` (pip install wordfreq pymorphy3
+  SCOWL/OpenCorpora + wordfreq; es, fr, de, pl: GPL-3.0, expanded Hunspell dictionaries + wordfreq). words.txt is generated and gitignored (en also takes the
+  computing words of packs/en/tech.txt; raise `version` in source.toml with any change): `python tools/pack-words.py` (pip install wordfreq pymorphy3
   pymorphy3-dicts-ru spylls), then `cargo run -p kbg-pack-builder -- --out target/packs packs/en packs/ru`. Detector check on
   real packs: unzip the .lng files to target/packs/<code>/, write target/pack-data/eval-<code>.txt (wordfreq top 50 000, `word freq`),
   `cargo test --release -p kbg-core eval -- --ignored --nocapture` (eval.rs: US/RU/ES/AZERTY/QWERTZ key tables)
