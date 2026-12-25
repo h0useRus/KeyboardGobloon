@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use kbg_settings::{Action, PasteAs};
 
 use crate::detect::{Detector, Verdict};
@@ -8,6 +10,8 @@ use crate::replace::Replacements;
 const MAX_WORD: usize = 64;
 /// Short words kept waiting for the next word (`I a ...`).
 const MAX_BEFORE: usize = 3;
+/// Words whose fix was taken back, kept in memory at most.
+const MAX_TAKEN_BACK: usize = 500;
 
 /// What the platform reports from the keyboard and mouse.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,6 +69,28 @@ pub fn next_layout(layouts: &dyn Layouts, current: LayoutId) -> Option<LayoutId>
     installed.get(next).copied().filter(|&l| l != current)
 }
 
+/// What the engine does by itself as words end.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Modes {
+    /// Retype words typed in the wrong layout.
+    pub auto_switch: bool,
+    pub fix_typos: bool,
+    /// Fix slips of Shift and Caps Lock.
+    pub fix_case: bool,
+    /// Start sentences with a capital letter.
+    pub capitals: bool,
+}
+
+/// Where in its sentence a word stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Place {
+    /// After a click, Enter or another window: nothing before it is known.
+    Unknown,
+    /// The word before it ended a sentence.
+    Start,
+    Inside,
+}
+
 /// A word before the last one, as keys, with the characters it shows and the spaces after it.
 struct Before {
     word: Vec<Stroke>,
@@ -92,20 +118,19 @@ pub struct Engine {
     detector: Option<Detector>,
     /// The user's own replacements, also without any language pack.
     replacements: Replacements,
-    /// Retype words typed in the wrong layout as they end.
-    auto_switch: bool,
-    /// Fix typos as words end.
-    fix_typos: bool,
-    /// Fix slips of Shift and Caps Lock as words end.
-    fix_case: bool,
+    modes: Modes,
+    /// Words whose fix the user took back, as typed (in small letters unless their capitals were
+    /// fixed): left alone from then on. Never written anywhere, forgotten on exit.
+    taken_back: HashSet<String>,
+    /// The last fix is not remembered when taken back: a replacement, or only a capital.
+    forget: bool,
     /// The word's keys as typed, when such a fix changed them.
     cased: Option<Vec<Stroke>>,
     /// The word as typed, when a typo or case fix changed it: the hotkey puts it back.
     typo: Option<String>,
-    /// The word stands inside a sentence: the one before it did not end one.
-    mid_sentence: bool,
-    /// The same for the next word, known once this one ended.
-    next_mid_sentence: bool,
+    place: Place,
+    /// The next word's place, known once this one ended.
+    next_place: Place,
     /// The word ended too short or too doubtful for the detector to judge, in this layout: it waits in
     /// `before` when the next word starts.
     short_in: Option<LayoutId>,
@@ -136,13 +161,18 @@ impl Engine {
             auto_from: None,
             detector: None,
             replacements: Replacements::default(),
-            auto_switch: true,
-            fix_typos: true,
-            fix_case: true,
+            modes: Modes {
+                auto_switch: true,
+                fix_typos: true,
+                fix_case: true,
+                capitals: false,
+            },
+            taken_back: HashSet::new(),
+            forget: false,
             cased: None,
             typo: None,
-            mid_sentence: false,
-            next_mid_sentence: false,
+            place: Place::Unknown,
+            next_place: Place::Unknown,
             short_in: None,
             before: Vec::new(),
             before_in: None,
@@ -159,12 +189,8 @@ impl Engine {
         self.replacements = Replacements::new(pairs);
     }
 
-    /// What the detector does as words end: retype wrong-layout words, fix typos, fix slips of
-    /// Shift and Caps Lock.
-    pub fn set_modes(&mut self, auto_switch: bool, fix_typos: bool, fix_case: bool) {
-        self.auto_switch = auto_switch;
-        self.fix_typos = fix_typos;
-        self.fix_case = fix_case;
+    pub fn set_modes(&mut self, modes: Modes) {
+        self.modes = modes;
     }
 
     pub fn handle(&mut self, input: Input, layouts: &dyn Layouts) -> Vec<Command> {
@@ -175,7 +201,7 @@ impl Engine {
                     self.trailing += 1;
                     if self.trailing == 1 {
                         let commands = self.word_ended(layouts);
-                        self.next_mid_sentence = self.goes_on(layouts);
+                        self.next_place = self.place_after(layouts);
                         return commands;
                     }
                 } else {
@@ -255,9 +281,9 @@ impl Engine {
 
     fn text(&mut self, stroke: Stroke, layouts: &dyn Layouts) {
         if self.trailing > 0 {
-            let mid_sentence = self.next_mid_sentence;
+            let place = self.next_place;
             self.next_word();
-            self.mid_sentence = mid_sentence;
+            self.place = place;
         }
         // Typed on into a word a fix changed: its keys no longer match what it shows, and
         // putting the old word back would lose the new letters.
@@ -299,8 +325,8 @@ impl Engine {
         self.clear_word();
         self.before.clear();
         self.before_in = None;
-        self.mid_sentence = false;
-        self.next_mid_sentence = false;
+        self.place = Place::Unknown;
+        self.next_place = Place::Unknown;
     }
 
     fn clear_word(&mut self) {
@@ -313,6 +339,7 @@ impl Engine {
         self.auto_from = None;
         self.short_in = None;
         self.cased = None;
+        self.forget = false;
         self.typo = None;
         self.prefix.clear();
     }
@@ -337,12 +364,46 @@ impl Engine {
         self.clear_word();
     }
 
-    /// Whether the sentence goes on after the word that just ended.
-    fn goes_on(&self, layouts: &dyn Layouts) -> bool {
-        self.word_layout(layouts)
-            .and_then(|layout| layouts.render(layout, self.word.last_chunk::<1>()?))
-            .and_then(|last| last.chars().next())
-            .is_some_and(|c| c.is_alphanumeric() || ",;)".contains(c))
+    /// The place of the word after the one that just ended.
+    fn place_after(&self, layouts: &dyn Layouts) -> Place {
+        let Some(layout) = self.word_layout(layouts) else {
+            return Place::Unknown;
+        };
+        let last = self
+            .word
+            .last_chunk::<1>()
+            .and_then(|last| layouts.render(layout, last)?.chars().next());
+        if last.is_some_and(|c| c.is_alphanumeric() || ",;)".contains(c)) {
+            return Place::Inside;
+        }
+        let ends = |detector: &Detector| {
+            let word = layouts.render(layout, &self.word);
+            word.is_some_and(|word| detector.ends_sentence(&word, layout))
+        };
+        if self.modes.capitals && self.detector.as_ref().is_some_and(ends) {
+            Place::Start
+        } else {
+            Place::Unknown
+        }
+    }
+
+    /// Remembers that the user took back the fix of the word they typed as `typed`.
+    fn take_back(&mut self, typed: &str) {
+        if std::mem::take(&mut self.forget) || self.taken_back.len() >= MAX_TAKEN_BACK {
+            return;
+        }
+        // `THis` taken back says nothing about `this`.
+        let small = typed.to_lowercase();
+        self.taken_back.insert(if self.cased.is_some() {
+            typed.to_string()
+        } else {
+            small
+        });
+    }
+
+    fn is_taken_back(&self, typed: &str) -> bool {
+        !self.taken_back.is_empty()
+            && (self.taken_back.contains(typed) || self.taken_back.contains(&typed.to_lowercase()))
     }
 
     /// The word just got its first space: its capitals, layout and typos are fixed.
@@ -356,6 +417,7 @@ impl Engine {
             && let Some(text) = self.replacements.find(&self.word, layout, layouts)
         {
             let typed = layouts.render(layout, &self.word);
+            self.forget = true;
             let erase = self.shown + self.trailing;
             self.shown = text.chars().count();
             self.typo = typed;
@@ -372,15 +434,25 @@ impl Engine {
         if self.typed_in != Some(current) {
             return Vec::new();
         }
-        let slip = self
+        let typed = layouts.render(current, &self.word);
+        if typed.as_deref().is_some_and(|t| self.is_taken_back(t)) {
+            return Vec::new();
+        }
+        let modes = self.modes;
+        let slip = modes
             .fix_case
-            .then(|| detector.case_slip(&self.word, current, layouts, self.auto_switch))
+            .then(|| detector.case_slip(&self.word, current, layouts, modes.auto_switch))
             .flatten();
+        let capital = slip.is_none() && modes.capitals && self.place == Place::Start;
+        let slip = slip.or_else(|| {
+            capital
+                .then(|| detector.sentence_capital(&self.word, current, layouts, modes))
+                .flatten()
+        });
         let Some(slip) = slip else {
             return self.judge_word(current, layouts);
         };
         // The rest sees the word with its capitals right.
-        let typed = layouts.render(current, &self.word);
         self.cased = Some(std::mem::replace(&mut self.word, slip.word));
         let mut commands = self.judge_word(current, layouts);
         if commands.is_empty() {
@@ -388,6 +460,7 @@ impl Engine {
                 self.restore_case();
                 return commands;
             };
+            self.forget = capital;
             commands.push(Command::Replace {
                 erase: self.shown + self.trailing,
                 text: text + &" ".repeat(self.trailing),
@@ -409,7 +482,7 @@ impl Engine {
         let Some(detector) = &self.detector else {
             return Vec::new();
         };
-        let verdict = if self.auto_switch {
+        let verdict = if self.modes.auto_switch {
             detector.judge(&self.word, current, layouts)
         } else {
             Verdict::Stay
@@ -418,7 +491,7 @@ impl Engine {
             if verdict == Verdict::Wait {
                 self.short_in = Some(current);
             }
-            if self.fix_typos {
+            if self.modes.fix_typos {
                 return self.fix_typo(current, layouts, true);
             }
             return Vec::new();
@@ -455,7 +528,7 @@ impl Engine {
             return Vec::new();
         };
         let fixed = if unasked {
-            detector.typo_unasked(&self.word, layout, layouts, self.mid_sentence)
+            detector.typo_unasked(&self.word, layout, layouts, self.place == Place::Inside)
         } else {
             detector.typo(&self.word, layout, layouts)
         };
@@ -473,6 +546,7 @@ impl Engine {
 
     /// Undoes a typo or case fix: the word as it was typed.
     fn put_back(&mut self, typed: String) -> Vec<Command> {
+        self.take_back(&typed);
         self.restore_case();
         let erase = self.shown + self.trailing;
         self.shown = typed.chars().count();
@@ -499,10 +573,22 @@ impl Engine {
             return Vec::new();
         }
         // Undoing an automatic switch goes back to where the word came from.
-        let target = self.auto_from.take().or_else(|| {
+        let target = if let Some(from) = self.auto_from.take() {
+            if let Some(typed) = layouts.render(from, &self.word) {
+                self.take_back(&typed);
+            }
+            Some(from)
+        } else {
+            // Asked for: the word is not one to leave alone after all.
+            if let Some(shown) = self
+                .word_layout(layouts)
+                .and_then(|l| layouts.render(l, &self.word))
+            {
+                self.taken_back.remove(&shown.to_lowercase());
+            }
             self.word_layout(layouts)
                 .and_then(|c| next_layout(layouts, c))
-        });
+        };
         match target {
             Some(target) => self.convert_to(target, layouts),
             None => Vec::new(),
@@ -745,6 +831,15 @@ mod detector_tests {
     use crate::detect::tests::detector;
     use crate::fake::{EN, Fake, RU, strokes};
 
+    fn modes(auto_switch: bool, fix_typos: bool, fix_case: bool) -> Modes {
+        Modes {
+            auto_switch,
+            fix_typos,
+            fix_case,
+            capitals: false,
+        }
+    }
+
     fn typed(engine: &mut Engine, layouts: &Fake, text: &str) -> Vec<Command> {
         let mut out = Vec::new();
         for c in text.chars() {
@@ -939,7 +1034,7 @@ mod detector_tests {
     fn the_typo_hotkey_fixes_and_puts_back() {
         let fake = Fake::new(EN);
         let mut e = engine();
-        e.set_modes(true, false, true);
+        e.set_modes(modes(true, false, true));
         assert!(typed(&mut e, &fake, "hrllo ").is_empty());
         let fix = Input::Action(Action::FixTypo);
         assert_eq!(
@@ -982,10 +1077,10 @@ mod detector_tests {
     fn typos_stay_when_switched_off() {
         let fake = Fake::new(EN);
         let mut e = engine();
-        e.set_modes(true, false, true);
+        e.set_modes(modes(true, false, true));
         assert!(typed(&mut e, &fake, "hrllo ").is_empty());
         // Typos are fixed without auto-switching too.
-        e.set_modes(false, true, true);
+        e.set_modes(modes(false, true, true));
         assert!(typed(&mut e, &fake, "ghbdtn ").is_empty());
         assert_eq!(typed(&mut e, &fake, "hrllo ").len(), 1);
     }
@@ -1092,7 +1187,7 @@ mod detector_tests {
         );
         // Turned off.
         let mut e = engine();
-        e.set_modes(true, true, false);
+        e.set_modes(modes(true, true, false));
         assert!(typed(&mut e, &fake, "HEllo ").is_empty());
     }
 
@@ -1137,5 +1232,87 @@ mod detector_tests {
         assert_eq!(typed(&mut e, &fake, "omw ").len(), 1);
         e.keep_typed();
         assert_eq!(e.handle(convert, &fake)[0], text(4, "щьц "));
+    }
+
+    #[test]
+    fn a_word_taken_back_is_left_alone() {
+        let convert = Input::Action(Action::ConvertLast);
+        // A typo fix, in any case from then on.
+        let fake = Fake::new(EN);
+        let mut e = engine();
+        assert_eq!(typed(&mut e, &fake, "hrllo ").len(), 1);
+        e.handle(convert, &fake);
+        assert!(typed(&mut e, &fake, "hrllo Hrllo. ").is_empty());
+        assert_eq!(typed(&mut e, &fake, "hlelo ").len(), 1);
+        // A switched layout.
+        let mut e = engine();
+        assert_eq!(typed(&mut e, &fake, "ghbdtn ").len(), 2);
+        e.handle(convert, &fake);
+        e.handle(Input::Break, &fake);
+        assert!(typed(&mut e, &fake, "ghbdtn ").is_empty());
+        // Converted by hand: it was meant in Russian, and is moved again.
+        assert_eq!(e.handle(convert, &fake).len(), 2);
+        e.handle(Input::Break, &fake);
+        assert_eq!(typed(&mut e, &fake, "ghbdtn ").len(), 2);
+        // Capitals: only as they were typed.
+        let mut e = engine();
+        assert_eq!(typed(&mut e, &fake, "HEllo ").len(), 1);
+        e.handle(convert, &fake);
+        assert!(typed(&mut e, &fake, "HEllo ").is_empty());
+        assert_eq!(typed(&mut e, &fake, "hrllo ").len(), 1);
+    }
+
+    #[test]
+    fn a_replacement_taken_back_works_again() {
+        let fake = Fake::new(EN);
+        let mut e = engine();
+        e.set_replacements(&[("omw".into(), "on my way".into())]);
+        assert_eq!(typed(&mut e, &fake, "omw ").len(), 1);
+        e.handle(Input::Action(Action::ConvertLast), &fake);
+        assert_eq!(typed(&mut e, &fake, "omw ").len(), 1);
+    }
+
+    #[test]
+    fn sentences_start_with_a_capital() {
+        let with_capitals = || {
+            let mut e = engine();
+            e.set_modes(Modes {
+                capitals: true,
+                ..modes(true, true, true)
+            });
+            e
+        };
+        let fake = Fake::new(EN);
+        let mut e = with_capitals();
+        // The first word: what is before it is not known.
+        assert!(typed(&mut e, &fake, "hello ").is_empty());
+        assert!(typed(&mut e, &fake, "there ").is_empty());
+        assert!(typed(&mut e, &fake, "world. ").is_empty());
+        assert_eq!(typed(&mut e, &fake, "the "), [text(4, "The ")]);
+        assert!(typed(&mut e, &fake, "cat ").is_empty());
+        // Taken back, only this once.
+        typed(&mut e, &fake, "world. ");
+        assert_eq!(typed(&mut e, &fake, "the ").len(), 1);
+        let back = e.handle(Input::Action(Action::ConvertLast), &fake);
+        assert_eq!(back, [text(4, "the ")]);
+        typed(&mut e, &fake, "world. ");
+        assert_eq!(typed(&mut e, &fake, "the ").len(), 1);
+        // With a typo, and in the wrong layout.
+        typed(&mut e, &fake, "world. ");
+        assert_eq!(typed(&mut e, &fake, "hrllo "), [text(6, "Hello ")]);
+        typed(&mut e, &fake, "world. ");
+        assert_eq!(
+            typed(&mut e, &fake, "ghbdtn "),
+            [text(7, "Привет "), Command::SwitchLayout(RU)]
+        );
+        // An unknown word, an ellipsis, and the switch off.
+        let mut e = with_capitals();
+        typed(&mut e, &fake, "world. ");
+        assert!(typed(&mut e, &fake, "qwzx ").is_empty());
+        typed(&mut e, &fake, "world... ");
+        assert!(typed(&mut e, &fake, "the ").is_empty());
+        let mut e = engine();
+        typed(&mut e, &fake, "world. ");
+        assert!(typed(&mut e, &fake, "the ").is_empty());
     }
 }

@@ -1,9 +1,9 @@
-//! Slips of Shift and Caps Lock as a word ends. Shift held a letter too long: `ПРивет`, `THis`.
+//! Capitals as a word ends: slips of Shift and Caps Lock, and a sentence's first letter. Shift held a letter too long: `ПРивет`, `THis`.
 //! Caps Lock left on, with Shift for the first letter: `пРИВЕТ`, `tHIS`. The fix changes the keys'
 //! Shift and Caps Lock, not the text, so the word can still be shown in any layout.
 
 use crate::detect::{Detector, Verdict};
-use crate::engine::Layouts;
+use crate::engine::{Layouts, Modes};
 use crate::keys::{LayoutId, Stroke};
 use crate::typo::{CODE, one_char};
 
@@ -15,6 +15,62 @@ const MIN_FREQ: u64 = 30;
 
 /// Names that really start with two capitals and are common enough to be in a pack.
 const NAMES: [&str; 1] = ["вконтакте"];
+
+/// A full stop after these does not end a sentence (single letters never do).
+const ABBREVIATIONS: &[&str] = &[
+    "mr",
+    "mrs",
+    "ms",
+    "dr",
+    "prof",
+    "st",
+    "vs",
+    "etc",
+    "eg",
+    "ie",
+    "no",
+    "nos",
+    "inc",
+    "ltd",
+    "corp",
+    "co",
+    "approx",
+    "fig",
+    "dept",
+    "est",
+    "jr",
+    "sr",
+    "др",
+    "пр",
+    "см",
+    "ср",
+    "руб",
+    "коп",
+    "тыс",
+    "млн",
+    "млрд",
+    "стр",
+    "рис",
+    "им",
+    "ул",
+    "обл",
+    "гг",
+    "вв",
+    "мин",
+    "сек",
+    "чел",
+    "тел",
+    "проф",
+    "акад",
+    "напр",
+    "мн",
+    "ед",
+    "вин",
+    "дат",
+    "род",
+    "твор",
+    "предл",
+];
 
 /// A word with its capitals as they were meant.
 pub(crate) struct CaseSlip {
@@ -41,6 +97,77 @@ impl Detector {
                     (self.judge(&slip.word, current, layouts) == Verdict::Switch(l)).then_some(slip)
                 })
         })
+    }
+
+    /// Whether a sentence ends with `text`: a word of `layout`'s language and `.`, `!` or `?`.
+    pub(crate) fn ends_sentence(&self, text: &str, layout: LayoutId) -> bool {
+        let Some(pack) = self.pack(layout) else {
+            return false;
+        };
+        let said = text;
+        let text = text.trim_end_matches(['"', '\'', ')', '»', '”']);
+        let word = text.trim_end_matches(['.', '!', '?']);
+        let marks = &text[word.len()..];
+        // `...` may go on, and so does `"Really?" she asked`.
+        let speech = said.len() > text.len() && marks != ".";
+        if marks.is_empty() || marks.contains("..") || speech {
+            return false;
+        }
+        let word = word
+            .trim_start_matches(|c: char| !c.is_alphanumeric())
+            .to_lowercase();
+        let abbreviation = word.chars().count() < 2 || ABBREVIATIONS.contains(&word.as_str());
+        (marks != "." || !abbreviation) && (pack.frequency(&word).is_some() || self.is_own(&word))
+    }
+
+    /// `word`, the first of a sentence, with a capital letter: when it is all small and a word (or
+    /// a typo in one) of `current`'s language, or of the layout it is about to be moved to.
+    pub(crate) fn sentence_capital(
+        &self,
+        word: &[Stroke],
+        current: LayoutId,
+        layouts: &dyn Layouts,
+        modes: Modes,
+    ) -> Option<CaseSlip> {
+        let other = self
+            .layouts()
+            .filter(|&l| modes.auto_switch && l != current);
+        std::iter::once(current).chain(other).find_map(|l| {
+            let word = self.capital_in(word, l, layouts, modes.fix_typos && l == current)?;
+            let there = l == current || self.judge(&word, current, layouts) == Verdict::Switch(l);
+            there.then_some(CaseSlip { word, caps: false })
+        })
+    }
+
+    fn capital_in(
+        &self,
+        word: &[Stroke],
+        layout: LayoutId,
+        layouts: &dyn Layouts,
+        typos: bool,
+    ) -> Option<Vec<Stroke>> {
+        let pack = self.pack(layout)?;
+        let text = layouts
+            .render(layout, word)
+            .filter(|t| t.chars().count() == word.len())?;
+        if text.contains(|c: char| c.is_uppercase() || c.is_ascii_digit() || CODE.contains(c))
+            || self.is_own(&text)
+        {
+            return None;
+        }
+        let first = text.chars().position(char::is_alphanumeric)?;
+        let known = text.trim_matches(|c: char| !c.is_alphanumeric());
+        if word[first].caps || !known.chars().all(|c| pack.has_letter(c)) {
+            return None;
+        }
+        let mut capital = word.to_vec();
+        capital[first].shift = true;
+        let fits = pack.frequency(known).is_some()
+            || (typos
+                && self
+                    .typo_unasked(&capital, layout, layouts, false)
+                    .is_some());
+        fits.then_some(capital)
     }
 
     fn case_slip_in(

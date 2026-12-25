@@ -12,7 +12,7 @@ use std::sync::mpsc::{Receiver, sync_channel};
 use std::sync::{PoisonError, RwLock};
 
 use gob_i18n::I18n;
-use kbg_core::{Command, Engine, Input, Layouts};
+use kbg_core::{Command, Engine, Input, Layouts, Modes};
 use kbg_platform::{SystemLayouts, TrayEvent, TrayMenu};
 use kbg_settings::{Exclusions, Hotkeys, PasteAs, Settings, Words};
 
@@ -34,13 +34,14 @@ const INPUT_QUEUE: usize = 256;
 /// Bumped when the engine thread must load the language packs and the user's words again (start,
 /// settings saved).
 static DETECTOR: AtomicU32 = AtomicU32::new(0);
-/// What the engine does as words end: [`AUTO_SWITCH`], [`FIX_TYPOS`] and [`FIX_CASE`].
+/// What the engine does as words end: [`AUTO_SWITCH`] and the bits after it.
 static MODES: AtomicU8 = AtomicU8::new(0);
 const AUTO_SWITCH: u8 = 1;
 const FIX_TYPOS: u8 = 2;
 const FIX_CASE: u8 = 4;
 /// The language packs are needed; else none is loaded.
 const PACKS: u8 = 8;
+const CAPITALS: u8 = 16;
 
 /// The user's own words and replacements.
 static WORDS: RwLock<Option<Words>> = RwLock::new(None);
@@ -66,7 +67,8 @@ fn want_detector(settings: &Settings) {
     static NEXT: AtomicU32 = AtomicU32::new(1);
     let modes = (if settings.auto_switch { AUTO_SWITCH } else { 0 })
         | (if settings.fix_typos { FIX_TYPOS } else { 0 })
-        | (if settings.fix_case { FIX_CASE } else { 0 });
+        | (if settings.fix_case { FIX_CASE } else { 0 })
+        | (if settings.capitals { CAPITALS } else { 0 });
     // Packs also for the typo hotkey alone.
     let packs = modes != 0 || settings.hotkeys.fix_typo.is_some();
     MODES.store(modes | if packs { PACKS } else { 0 }, Ordering::Relaxed);
@@ -194,11 +196,12 @@ fn run_engine(rx: Receiver<Input>) {
         }
         load_packs(&mut engine);
         let modes = MODES.load(Ordering::Relaxed);
-        engine.set_modes(
-            modes & AUTO_SWITCH != 0,
-            modes & FIX_TYPOS != 0,
-            modes & FIX_CASE != 0,
-        );
+        engine.set_modes(Modes {
+            auto_switch: modes & AUTO_SWITCH != 0,
+            fix_typos: modes & FIX_TYPOS != 0,
+            fix_case: modes & FIX_CASE != 0,
+            capitals: modes & CAPITALS != 0,
+        });
         let commands = engine.handle(input, &layouts);
         // A fix nobody asked for (a hotkey is asked for) never touches an excluded program or a
         // password. Nor is it typed when the user went on during the check: it would erase the

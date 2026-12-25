@@ -21,7 +21,7 @@ mod timings;
 mod typo;
 
 pub use detect::Detector;
-pub use engine::{Command, Engine, Input, Layouts, next_layout};
+pub use engine::{Command, Engine, Input, Layouts, Modes, next_layout};
 pub use kbg_settings::Action;
 pub use keys::{Key, LayoutId, Stroke};
 pub use pack::{Bytes, Manifest, Pack, PackError};

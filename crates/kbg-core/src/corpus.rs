@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::fs;
 
 use crate::eval::{load, target};
-use crate::{Command, Detector, Engine, Input, Key, LayoutId, Layouts, Stroke};
+use crate::{Command, Detector, Engine, Input, Key, LayoutId, Layouts, Modes, Stroke};
 
 const EN: LayoutId = LayoutId(0x0409_0409);
 const RU: LayoutId = LayoutId(0x0419_0419);
@@ -395,6 +395,58 @@ fn slips_are_fixed() {
             percent(bad, known),
             percent(moved, known),
             top(&examples, 25),
+        );
+    }
+}
+
+/// Sentence capitals alone, on neighbouring lines as one text: small letters that were right as
+/// typed, and first words typed small that get their capital.
+#[test]
+#[ignore = "needs the packs and texts; see the module comment"]
+fn sentence_capitals() {
+    for (code, home, kind) in TEXTS {
+        let (mut engine, keyboard) = (engine(), Keyboard::new());
+        engine.set_modes(Modes {
+            auto_switch: false,
+            fix_typos: false,
+            fix_case: false,
+            capitals: true,
+        });
+        keyboard.current.set(home);
+        let (mut small, mut wrong, mut firsts, mut caught) = (0, 0, 0, 0);
+        let mut examples = HashMap::new();
+        for sentence in sentences(code, kind) {
+            let mut before = String::new();
+            for (i, word) in sentence.split(' ').enumerate() {
+                let lower: String = word.to_lowercase();
+                // A line's first word is typed small when it starts with a capital.
+                let first =
+                    i == 0 && lower != word && word.chars().skip(1).all(|c| !c.is_uppercase());
+                let Some(keys) = keyboard.strokes(home, if first { &lower } else { word }) else {
+                    engine.handle(Input::Break, &keyboard);
+                    continue;
+                };
+                let fixed = !type_word(&mut engine, &keyboard, &keys).is_empty();
+                engine.keep_typed();
+                if first {
+                    firsts += 1;
+                    caught += usize::from(fixed);
+                } else if i > 0 && lower == word && has_letters(word) {
+                    small += 1;
+                    if fixed {
+                        wrong += 1;
+                        *examples.entry(format!("{before} {word}")).or_insert(0) += 1;
+                    }
+                }
+                before = word.to_string();
+            }
+        }
+        println!(
+            "CAPITALS {code} {kind}: {small} small words, made capital by mistake {:.3}% ({wrong}); \
+             of {firsts} first words given a capital {:.1}%\n    wrong: {}",
+            percent(wrong, small),
+            percent(caught, firsts),
+            top(&examples, 40),
         );
     }
 }
