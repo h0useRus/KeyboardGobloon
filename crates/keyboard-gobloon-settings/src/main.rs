@@ -241,6 +241,15 @@ impl App {
         set_language(&mut i18n, &settings.language);
         let mut fonts = egui::FontDefinitions::default();
         gob_ui::add_icon_font(&mut fonts);
+        // After egui's own: arrows, ✓, ₽ and other characters those lack.
+        for (i, font) in kbg_platform::symbol_fonts().into_iter().enumerate() {
+            let name = format!("windows-{i}");
+            let data = egui::FontData::from_owned(font);
+            fonts.font_data.insert(name.clone(), data.into());
+            if let Some(names) = fonts.families.get_mut(&egui::FontFamily::Proportional) {
+                names.push(name);
+            }
+        }
         cc.egui_ctx.set_fonts(fonts);
         apply_style(&cc.egui_ctx, &settings);
         let logo = eframe::icon_data::from_png_bytes(LOGO_PNG).expect("embedded logo is a PNG");
@@ -512,7 +521,11 @@ impl eframe::App for App {
             }
             _ => {}
         }
-        if !self.recorder.recording() && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+        if !self.recorder.recording()
+            // Esc closes an open menu first.
+            && !egui::Popup::is_any_open(&ctx)
+            && ctx.input(|i| i.key_pressed(egui::Key::Escape))
+        {
             self.close(&ctx, false);
         }
 
