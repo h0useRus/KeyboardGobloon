@@ -9,11 +9,12 @@ use std::path::Path;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU8, AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, sync_channel};
+use std::sync::{PoisonError, RwLock};
 
 use gob_i18n::I18n;
 use kbg_core::{Command, Engine, Input, Layouts};
 use kbg_platform::{SystemLayouts, TrayEvent, TrayMenu};
-use kbg_settings::{Hotkeys, PasteAs, Settings};
+use kbg_settings::{Exclusions, Hotkeys, PasteAs, Settings};
 
 pub const APP_NAME: &str = "Keyboard Gobloon";
 /// Set by build.rs: CI's release version, else git describe, else the crate version.
@@ -37,6 +38,23 @@ static DETECTOR: AtomicU32 = AtomicU32::new(0);
 static MODES: AtomicU8 = AtomicU8::new(0);
 const AUTO_SWITCH: u8 = 1;
 const FIX_TYPOS: u8 = 2;
+
+/// Where words are not fixed by themselves; read only when one is about to be.
+static EXCLUSIONS: RwLock<Option<Exclusions>> = RwLock::new(None);
+
+fn set_exclusions(settings: &Settings) {
+    let mut exclusions = EXCLUSIONS.write().unwrap_or_else(PoisonError::into_inner);
+    *exclusions = Some(settings.exclusions.clone());
+}
+
+/// Whether the program in front is one where words stay as typed.
+fn excluded() -> bool {
+    let exclusions = EXCLUSIONS.read().unwrap_or_else(PoisonError::into_inner);
+    exclusions.as_ref().is_some_and(|e| {
+        let app = kbg_platform::front_app();
+        e.covers(&app.exe, app.full_screen)
+    })
+}
 
 fn want_detector(settings: &Settings) {
     static NEXT: AtomicU32 = AtomicU32::new(1);
@@ -166,12 +184,13 @@ fn run_engine(rx: Receiver<Input>) {
         let modes = MODES.load(Ordering::Relaxed);
         engine.set_modes(modes & AUTO_SWITCH != 0, modes & FIX_TYPOS != 0);
         let commands = engine.handle(input, &layouts);
-        // A fix nobody asked for (a hotkey is asked for) never touches a password. Nor is it
-        // typed when the user went on during the check: it would erase the new keys.
+        // A fix nobody asked for (a hotkey is asked for) never touches an excluded program or a
+        // password. Nor is it typed when the user went on during the check: it would erase the
+        // new keys.
         if input == Input::Space && !commands.is_empty() {
-            let password = passwords.focused();
+            let hands_off = excluded() || passwords.focused();
             waiting = rx.try_recv().ok();
-            if password || waiting.is_some() {
+            if hands_off || waiting.is_some() {
                 engine.keep_typed();
                 continue;
             }
@@ -219,6 +238,7 @@ fn main() {
         start_panel(&["--update".into()]);
     }
     kbg_platform::set_hotkeys(&settings.hotkeys);
+    set_exclusions(&settings);
     want_detector(&settings);
     let texts = i18n(&settings);
     let menu = tray_menu(&texts, &settings);
@@ -239,6 +259,7 @@ fn main() {
             let new = load_settings();
             logfile::set_debug(new.debug_log);
             kbg_platform::set_hotkeys(&new.hotkeys);
+            set_exclusions(&new);
             // Also picks up layouts added in Windows since.
             want_detector(&new);
             let texts = i18n(&new);
