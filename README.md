@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/h0useRus/KeyboardGobloon/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/h0useRus/KeyboardGobloon?include_prereleases&label=release"></a>
+  <a href="https://github.com/h0useRus/KeyboardGobloon/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/h0useRus/KeyboardGobloon?label=release"></a>
   <a href="https://github.com/h0useRus/KeyboardGobloon/actions/workflows/release.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/h0useRus/KeyboardGobloon/release.yml?branch=dev&label=build"></a>
   <img alt="Windows 10 / 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4">
   <a href="https://discord.gg/8cd9APqwG4"><img alt="Discord" src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white"></a>
