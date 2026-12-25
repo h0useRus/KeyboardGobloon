@@ -313,8 +313,11 @@ fn refresh(window: HWND) {
         }
         let data = icon_data(window, new_icon, &tooltip);
         let message = if tray.added { NIM_MODIFY } else { NIM_ADD };
-        // SAFETY: the struct is fully initialized and outlives the call.
-        if unsafe { Shell_NotifyIconW(message, &data) }.as_bool() {
+        // SAFETY: the struct is fully initialized and outlives the calls.
+        let send = |message| unsafe { Shell_NotifyIconW(message, &data) }.as_bool();
+        // The taskbar also says it was created when the screen's scale changes: the icon is still
+        // there then and cannot be added, only changed.
+        if send(message) || (!tray.added && send(NIM_MODIFY)) {
             tray.added = true;
         } else if !tray.added {
             log::warn!("tray icon could not be added");
