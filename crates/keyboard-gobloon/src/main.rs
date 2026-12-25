@@ -162,6 +162,7 @@ fn open_settings() {
 fn run_engine(rx: Receiver<Input>) {
     let layouts = SystemLayouts;
     let mut engine = Engine::new();
+    let mut transliterator = kbg_core::Transliterator::default();
     let mut loaded = 0;
     let mut load_packs = |engine: &mut Engine| {
         let wanted = DETECTOR.load(Ordering::Acquire);
@@ -239,10 +240,9 @@ fn run_engine(rx: Receiver<Input>) {
                     let changed = kbg_core::cycle_case(text);
                     (changed != text).then_some(changed)
                 }),
-                Command::Transliterate => kbg_platform::transform_selection(|text| {
-                    let changed = kbg_core::transliterate(text);
-                    (changed != text).then_some(changed)
-                }),
+                Command::Transliterate => {
+                    kbg_platform::transform_selection(|text| transliterator.turn(text));
+                }
             }
         }
         kbg_platform::notify_input();
