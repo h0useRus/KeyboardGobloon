@@ -29,6 +29,9 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   capitals inside a sentence (not German) alone, the FixTypo action does not; ConvertLast or the FixTypo action right after puts the word back;
   case.rs = `Detector::case_slip`: Shift held too long (`ПРивет`, a known word) or Caps Lock left on with Shift
   first (`пРИВЕТ`, any word; also `CapsLockOff`), fixed on the keys before the word is judged, so with the layout too;
+  replace.rs = the user's replacements (whole word as typed, `Omw` for `omw`, punctuation after it; one with a symbol
+  like `(c)` in any layout), first at a word's end and without packs; `Detector::set_own_words` = the user's words:
+  never fixed, moved from the wrong layout;
   eval.rs `eval_typos` measures typos (2026-12-18: about 80 % of slips fixed, under 1 % fixed wrong, right words changed
   0.02-0.2 %: names, slang, foreign words). Unit-tested with a
   fake US/RU `Layouts` and small packs made by kbg-pack-builder (dev-dependency)
@@ -66,7 +69,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   `tray_icon` (`TrayIcon`: letters | letters-key (default) | flag | flag-key; alpha.14's `tray_flag = true` = flag),
   `lock_overlay` + `lock_overlay_corner` (`Corner`, default bottom-right), `[exclusions]` (exclusions.rs: `full_screen`,
   `remote` = a built-in list of remote desktop / VM programs, both on by default, `apps` = the user's exe names): no
-  automatic fixes there, hotkeys work
+  automatic fixes there, hotkeys work; `[words]` (words.rs: `own`, `replace` = pairs, one line each)
 - crates/kbg-pack-builder  CLI + lib, not shipped: a source folder (`source.toml`: code, KLIDs, license, alphabet, word
   lists of `word [count]`) -> `<code>.lng` (a zip) with pack.toml, words.fst (word -> Zipf x 10, 0 = no count) and
   trigrams.bin (letter-trigram costs, format in trigrams.rs), plus packs.json (size, SHA-256, URL). Deterministic zips
@@ -92,17 +95,17 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   `paste`: text or files as CF_HDROP; ocr.rs = Windows.Media.Ocr in the profile's languages);
   logfile.rs; build.rs embeds version + Windows resources
 - crates/keyboard-gobloon-settings  the panel -> KeyboardGobloonSettings.exe, Monitor Gobloon's panel design (eframe
-  glow: wgpu took ~400 MB; egui + gob-ui): frameless 480 x 650 px flyout above the tray icon (one height for every view so
+  glow: wgpu took ~400 MB; egui + gob-ui): frameless 560 x 650 px flyout above the tray icon (one height for every view so
   switching never resizes it; taller content grows it, never shrinks while open) (`--at x,y`), transparent and cloaked until it fits its content, then slides in (gob-ui `Reveal`);
   closes on focus loss (posts panel-closed first), Esc, or a second tray click (the app closes it by title). Header
   (logo + name, heart = PayPal), footer (the app's memory/CPU read every second, notes for
   6 s, version). One screen, no separate settings (user's decision, unlike Monitor's): tabs.rs =
-  Home, Hotkeys, Apps, General, About, always named, all five must fit the width in every language.
+  Home, Hotkeys, Words, Apps, General, About, always named, all six must fit the width in every language.
   home_view.rs: cards as Monitor's screen cards (accent mark, strong title, small weak line, a button on the
   right): Keyboard Gobloon (Turn on/off via the app, auto-switch, typos, capitals), then one card per installed
   layout with its language pack (languages.rs: Get pack loads packs.json from the `packs` release only on that click,
   downloads checked by size + SHA-256 into <data>\packs\<code>.lng, ureq over native-tls; then Update / delete).
-  Other tabs: Hotkeys (hotkeys.rs, Monitor's rows: click the keys to record
+  Other tabs: Words (words_view.rs: own words as chips, replacements), Hotkeys (hotkeys.rs, Monitor's rows: click the keys to record
   via held_keys polling, Esc cancels, Backspace or a right click clears; the app's hotkeys rest meanwhile), General (general_view.rs: switches, then
   theme icon toggles, accent colour (picker, take Windows' once = `system_accent`, reset), tray icon (tray_icons.rs: four buttons with previews from `tray_preview`), lock box corner, language), Apps (apps_view.rs: the exclusions; Add a program lists the open ones), About (about_view.rs, Monitor's: channel combo
   Releases only / Alpha builds too, update state, Check for updates / Update now). update.rs = Monitor's updater
@@ -114,7 +117,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   JSON / XML (quick-xml) / CSV-TSV tables -> JSON, files in %TEMP%\KeyboardGobloon-paste, DIB/PNG -> png, OCR. Saves on every change and posts
   `KeyboardGobloon.reload` to the app's hidden window (class `KeyboardGobloon.tray`). `KEYBOARD_GOBLOON_DEMO=1` = a
   normal window with a made-up app state, nothing saved; debug builds open the view in `KEYBOARD_GOBLOON_VIEW` =
-  home | hotkeys | general | apps | about (screenshots: PrintWindow, never clicks)
+  home | hotkeys | words | general | apps | about (screenshots: PrintWindow, never clicks)
 
 ## Rules
 - **No AI attribution, ever** (the user's top rule): no "Co-Authored-By: Claude", no "Generated with Claude Code",

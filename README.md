@@ -43,6 +43,8 @@ stores what you type.
   alone.
 - **Capitals:** Shift held too long (`ПРивет`) and Caps Lock left on (`пРИВЕТ`) become `Привет` as the
   word ends, and Caps Lock is turned off.
+- **Your words:** names, slang and terms you add on the Words tab are never "fixed". Your own
+  replacements (`omw` → `on my way`, `(c)` → `©`) are typed for you as the word ends.
 - **Not everywhere:** words stay as typed in full-screen programs such as games, in remote desktops and
   virtual machines, and in the programs you add (the Apps tab). The hotkeys still work there.
 - **Paste as plain text:** Ctrl+Alt+V pastes only the text, without the font and colours it was copied
@@ -64,7 +66,6 @@ stores what you type.
 
 ## Coming next
 
-- A dictionary of your own words, and your own replacements.
 - A local AI that turns a rough prompt into a better one for Claude, ChatGPT or Gemini.
 
 ## Getting started
