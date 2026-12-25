@@ -16,7 +16,7 @@ tab-about = About
 # General tab
 general-autostart = Start with Windows
 general-auto-switch = Fix words typed in the wrong layout
-general-auto-switch-tip = When a word ends, Keyboard Gobloon retypes it in the right layout and switches to it. Pause right after undoes it. Works for languages with a language pack (English, Russian).
+general-auto-switch-tip = When a word ends, Keyboard Gobloon retypes it in the right layout and switches to it. Pause right after undoes it. Works for languages with a language pack.
 general-fix-typos = Fix typos as you type
 general-fix-typos-tip = When a word ends and is not in the dictionary, Keyboard Gobloon fixes a slip of a finger (a neighbouring key, two keys swapped, a key missed or doubled) when the right word is clear. Pause right after puts the word back. Works for languages with a language pack.
 general-fix-case = Fix slips of Shift and Caps Lock
@@ -57,7 +57,7 @@ keys-clear = Right-click to clear
 keys-moved = { $keys } was used by “{ $action }”: it moved here.
 
 # Apps tab
-apps-intro = Here words stay as you typed them: no layout fixes and no typo fixes. The hotkeys still work.
+apps-intro = Here words stay as you typed them: nothing is fixed by itself. The hotkeys still work.
 apps-full-screen = Full-screen programs
 apps-full-screen-tip = Games, videos and anything else that covers the whole screen, taskbar included. A maximized window does not count.
 apps-remote = Remote desktops and virtual machines
