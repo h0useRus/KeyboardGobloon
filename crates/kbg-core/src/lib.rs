@@ -28,4 +28,4 @@ pub use keys::{Key, LayoutId, Stroke};
 pub use pack::{Bytes, Manifest, Pack, PackError};
 pub use text::{convert_text, cycle_case};
 pub use timings::Timings;
-pub use translit::transliterate;
+pub use translit::Transliterator;

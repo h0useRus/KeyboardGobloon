@@ -42,7 +42,7 @@ pub enum Command {
     ConvertSelection,
     /// Give the selected text the next case ([`crate::cycle_case`]).
     ChangeCase,
-    /// Give the selected text in the other alphabet ([`crate::transliterate`]).
+    /// Give the selected text in the other alphabet ([`crate::Transliterator`]).
     Transliterate,
     /// Paste the clipboard as something else ([`PasteAs`]).
     Paste(PasteAs),
