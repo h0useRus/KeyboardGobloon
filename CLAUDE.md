@@ -18,13 +18,15 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   the files); `Detector` scores the word's rendering in each packed layout (dictionary hit, letter-trigram bits per
   letter); the engine asks it at the word's first space, and ConvertLast right after undoes it. Words too short to judge
   (1-2 letters, `Detector::short`) wait for the next word and go along when it is moved and they are a more common
-  word there (`Detector::follows`: `Ш ьфлу` -> `I make`, `я` stays); eval.rs `eval_short` measures it. corpus.rs = real sentences typed
+  word there (`Detector::follows`: `Ш ьфлу` -> `I make`, `я` stays); acronyms up to 4 capitals (`TLS`) and rare
+  3-letter words (`cfg`) wait the same way (`Verdict::Wait`); eval.rs `eval_short` measures it. corpus.rs = real sentences typed
   through the whole engine in EN + RU (right, in the wrong layout, with slips; texts: `python tools/eval-text.py`, then
   `cargo test --release -p kbg-core corpus -- --ignored --nocapture`). typo.rs =
   `Detector::typo`: a word of 4+ letters not in its pack (nor in another installed pack) is compared with the words one
   slip away by physical key (neighbouring key, two keys swapped, one missed or extra; candidates of 4+ letters); fixed
   when the best is Zipf >= 3.5 and 15 (x10) above the next. The engine fixes at the first space when no layout switch
-  happened (`set_modes(auto_switch, fix_typos)`); ConvertLast or the FixTypo action right after puts the word back;
+  happened (`set_modes(auto_switch, fix_typos)`); unasked fixes (`typo_unasked`) leave code characters, hyphens and
+  capitals inside a sentence (not German) alone, the FixTypo action does not; ConvertLast or the FixTypo action right after puts the word back;
   eval.rs `eval_typos` measures it (2026-12-18: about 80 % of slips fixed, under 1 % fixed wrong, right words changed
   0.02-0.2 %: names, slang, foreign words). Unit-tested with a
   fake US/RU `Layouts` and small packs made by kbg-pack-builder (dev-dependency)

@@ -63,7 +63,39 @@ fn lower(c: char) -> char {
     c.to_lowercase().next().unwrap_or(c)
 }
 
+/// Characters of code, paths, addresses and tags: such words are not fixed unasked.
+const CODE: &str = "`_/\\@#=<>{}[]|$&+~^%";
+
+/// German writes every noun with a capital, not only names.
+const CAPITAL_NOUNS: &str = "de";
+
 impl Detector {
+    /// [`Detector::typo`] for a fix nobody asked for: also leaves alone what only looks like a
+    /// typo. That is code (`` `prost` ``, `aarch64`), a hyphen (`e-mail`), and inside a sentence
+    /// (`mid_sentence`) a word with a capital, most likely a name.
+    pub fn typo_unasked(
+        &self,
+        word: &[Stroke],
+        layout: LayoutId,
+        layouts: &dyn Layouts,
+        mid_sentence: bool,
+    ) -> Option<String> {
+        let typed = layouts.render(layout, word)?;
+        if typed.contains(|c: char| c.is_ascii_digit() || CODE.contains(c)) {
+            return None;
+        }
+        let capital = typed
+            .chars()
+            .find(|c| c.is_alphabetic())
+            .is_some_and(char::is_uppercase);
+        if mid_sentence && capital && self.pack(layout)?.manifest.code != CAPITAL_NOUNS {
+            return None;
+        }
+        let hyphens = |text: &str| text.matches('-').count();
+        self.typo(word, layout, layouts)
+            .filter(|fixed| hyphens(fixed) >= hyphens(&typed))
+    }
+
     /// The word `word` was meant to be, when it is a typo in `layout`'s language: the whole
     /// rendering with the word part corrected (punctuation around it kept, a capital first letter
     /// too). `None` when it is a known word, too short, mixed case, or the fix is not clear.
@@ -219,6 +251,20 @@ mod tests {
     fn keeps_a_capital_and_punctuation() {
         assert_eq!(fix(EN, "Hrllo").as_deref(), Some("Hello"));
         assert_eq!(fix(RU, "Привте.").as_deref(), Some("Привет."));
+    }
+
+    #[test]
+    fn unasked_leaves_names_code_and_hyphens() {
+        let unasked = |typed: &str, mid_sentence| {
+            detector().typo_unasked(&strokes(EN, typed), EN, &Fake::new(EN), mid_sentence)
+        };
+        assert_eq!(unasked("hrllo", true).as_deref(), Some("hello"));
+        assert_eq!(unasked("Hrllo", false).as_deref(), Some("Hello"));
+        assert_eq!(unasked("Hrllo", true), None);
+        assert_eq!(unasked("hel-lo", true), None);
+        assert_eq!(unasked("`hrllo`", false), None);
+        // Asked for, they are fixed.
+        assert_eq!(fix(EN, "`hrllo`").as_deref(), Some("`hello`"));
     }
 
     #[test]
