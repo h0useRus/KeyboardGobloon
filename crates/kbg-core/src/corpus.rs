@@ -309,11 +309,11 @@ fn slips_are_fixed() {
         let (mut total, mut real, mut right, mut bad, mut moved) = (0, 0, 0, 0, 0);
         let mut examples = HashMap::new();
         for (n, sentence) in sentences(code, kind).iter().enumerate() {
-            let long: Vec<&str> = sentence
-                .split(' ')
-                .filter(|w| w.chars().filter(|c| c.is_alphabetic()).count() >= 4)
+            let words: Vec<&str> = sentence.split(' ').collect();
+            let long: Vec<usize> = (0..words.len())
+                .filter(|&i| words[i].chars().filter(|c| c.is_alphabetic()).count() >= 4)
                 .collect();
-            let Some(word) = long.get(n % long.len().max(1)) else {
+            let Some((at, word)) = long.get(n % long.len().max(1)).map(|&i| (i, &words[i])) else {
                 continue;
             };
             let Some(keys) = keyboard.strokes(home, word) else {
@@ -361,6 +361,13 @@ fn slips_are_fixed() {
                 continue;
             }
             engine.handle(Input::Break, &keyboard);
+            if let Some(before) = at.checked_sub(1)
+                && let Some(before) = keyboard.strokes(home, words[before])
+            {
+                type_word(&mut engine, &keyboard, &before);
+                engine.keep_typed();
+                keyboard.current.set(home);
+            }
             let commands = type_word(&mut engine, &keyboard, &slip);
             if let Some(Command::Replace { text, .. }) = commands.first() {
                 let text = text.trim_end();
