@@ -101,6 +101,7 @@ fn tray_menu(i18n: &I18n, settings: &Settings) -> TrayMenu {
         settings: i18n.tr("tray-settings"),
         exit: i18n.tr("tray-exit"),
         icon: settings.tray_icon,
+        accent: settings.accent,
     }
 }
 
@@ -144,10 +145,10 @@ fn toggle_panel(x: i32, y: i32) {
     }
 }
 
-/// "Settings…" in the menu: the panel opens on its settings, or comes to the front.
+/// "Settings…" in the menu: the panel opens, or comes to the front.
 fn open_settings() {
     if !kbg_platform::focus_window(APP_NAME) {
-        start_panel(&["--settings".into()]);
+        start_panel(&[]);
     }
 }
 
