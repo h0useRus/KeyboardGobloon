@@ -37,7 +37,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
-use super::{flags, hook, icon, layouts};
+use super::{flags, hook, icon, layouts, programs};
 use kbg_settings::TrayIcon;
 
 use crate::{TrayEvent, TrayMenu};
@@ -382,6 +382,7 @@ unsafe extern "system" fn foreground_changed(
     _thread: u32,
     _time: u32,
 ) {
+    programs::window_changed();
     notify_input();
 }
 
@@ -421,6 +422,9 @@ unsafe extern "system" fn window_proc(
             // SAFETY: our own timer.
             let _ = unsafe { KillTimer(Some(window), TIMER_LAYOUT) };
             refresh(window);
+            if programs::note_layout() {
+                notify_input();
+            }
         }
         WM_SETTINGCHANGE | WM_DISPLAYCHANGE => {
             // The icon size may have changed.
