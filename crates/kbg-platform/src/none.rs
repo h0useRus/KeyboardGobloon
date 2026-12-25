@@ -235,6 +235,10 @@ pub fn preview_lock_overlay() -> bool {
 #[doc(hidden)]
 pub fn sample_lock_overlay(_caps: bool, _on: bool, _corner: kbg_settings::Corner) {}
 
+pub fn symbol_fonts() -> Vec<Vec<u8>> {
+    Vec::new()
+}
+
 pub fn installed_copy(_exe_dir: &std::path::Path) -> bool {
     false
 }

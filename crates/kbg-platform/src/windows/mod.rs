@@ -30,7 +30,9 @@ pub use layouts::{SystemLayouts, language_letters, layout_serves, switch as swit
 pub use mapped::map_file;
 pub use ocr::recognize_text;
 pub use overlay::{configure as set_lock_overlay, sample as sample_lock_overlay};
-pub use panel::{animations, app_usage, cloak, close_window, cursor, own_usage, work_area_at};
+pub use panel::{
+    animations, app_usage, cloak, close_window, cursor, own_usage, symbol_fonts, work_area_at,
+};
 pub use password::PasswordFields;
 pub use programs::configure as set_program_layouts;
 pub use selection::{
