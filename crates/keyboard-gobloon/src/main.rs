@@ -268,6 +268,7 @@ fn main() {
     let menu = tray_menu(&texts, &settings);
     set_lock_overlay(&settings);
     kbg_platform::set_program_layouts(settings.layout_per_program);
+    kbg_platform::set_language_mark(settings.language_mark);
     let (tx, rx) = sync_channel(INPUT_QUEUE);
     let Some(hook) = kbg_platform::start_input(tx) else {
         log::error!("no keyboard input: exiting");
@@ -291,6 +292,7 @@ fn main() {
             kbg_platform::set_tray_menu(tray_menu(&texts, &new));
             set_lock_overlay(&new);
             kbg_platform::set_program_layouts(new.layout_per_program);
+            kbg_platform::set_language_mark(new.language_mark);
             log::info!("settings reloaded");
             *settings.borrow_mut() = new;
         }
