@@ -249,7 +249,10 @@ pub(crate) fn agent() -> ureq::Agent {
     ureq::Agent::config_builder()
         .tls_config(tls)
         .user_agent(format!("KeyboardGobloon/{}", crate::VERSION))
-        .timeout_global(Some(Duration::from_secs(120)))
+        // A server that does not answer is given up soon; a slow download gets its time.
+        .timeout_connect(Some(Duration::from_secs(30)))
+        .timeout_recv_response(Some(Duration::from_secs(30)))
+        .timeout_global(Some(Duration::from_secs(20 * 60)))
         .build()
         .new_agent()
 }
@@ -530,6 +533,9 @@ pub fn apply(prepared: &Prepared) -> Result<(), String> {
             // so a setup that cannot start leaves the app running.
             kbg_platform::run_installer(setup)?;
             kbg_platform::quit_app();
+            // Also a panel left open during the check on start: the installer gives up on it, and
+            // the app would stay closed.
+            kbg_platform::close_window(crate::APP_NAME);
             Ok(())
         }
         Prepared::Portable(new) => {

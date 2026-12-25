@@ -168,6 +168,11 @@ impl Languages {
             || (matches!(self.catalog, Some(None)) && self.wanted.iter().any(|(c, _)| c == code))
     }
 
+    /// Something is being downloaded: closing the panel would drop it.
+    pub fn downloading(&self) -> bool {
+        !self.busy.is_empty() || matches!(self.catalog, Some(None))
+    }
+
     /// The catalog's pack for `archive` when it is newer (only once the catalog is loaded).
     pub fn update(&self, archive: &Archive) -> Option<&Entry> {
         self.entries()
