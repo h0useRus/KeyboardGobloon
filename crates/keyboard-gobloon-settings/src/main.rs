@@ -1,6 +1,6 @@
-//! Keyboard Gobloon's panel: one small window next to the tray icon with the main switches,
-//! the layouts and their language packs, the hotkeys, and the settings behind the gear (as
-//! Monitor Gobloon's). A process of its own, started from the tray and gone when closed (a
+//! Keyboard Gobloon's panel: one small window next to the tray icon with everything on tabs:
+//! the main switches with the layouts and their language packs, the hotkeys, the excluded
+//! programs, the general settings, About. A process of its own, started from the tray and gone when closed (a
 //! click elsewhere, Esc, or the tray icon again): the app in the background never loads a UI
 //! library. Every change is saved to settings.gob at once and the app is told to read it again.
 
@@ -8,11 +8,13 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod about_view;
+mod apps_view;
+mod general_view;
 mod home_view;
 mod hotkeys;
 mod languages;
 mod paste;
-mod settings_view;
+mod tabs;
 mod tray_icons;
 mod update;
 
@@ -60,7 +62,7 @@ pub const DEFAULT_ACCENT: [u8; 3] = [0x8c, 0xc8, 0x2c];
 const LIGHT_SHADE: f32 = 0.8;
 
 /// The panel's width in points.
-const WIDTH: f32 = 400.0;
+const WIDTH: f32 = 480.0;
 /// Its height in points, the same on every view (the tallest, About with an update line, fits): switching views
 /// never resizes it. Content taller than that (many layouts, a longer translation) makes it
 /// grow, never shrink back while open, and never past the screen.
@@ -79,8 +81,28 @@ pub fn palettes(accent: Option<[u8; 3]>) -> Palettes {
         p.dark.accent = Color32::from_rgb(r, g, b);
         let darker = |c: u8| (f32::from(c) * LIGHT_SHADE).round() as u8;
         p.light.accent = Color32::from_rgb(darker(r), darker(g), darker(b));
+        // It is a text colour too: Windows' darkest accents would vanish on the dark cards, the
+        // lightest on the white ones.
+        p.dark.accent = readable(p.dark.accent, p.dark.window, Color32::WHITE);
+        p.light.accent = readable(p.light.accent, p.light.window, Color32::BLACK);
     }
     p
+}
+
+/// `color`, moved towards `to` until it stands out enough on `background`.
+fn readable(color: Color32, background: Color32, to: Color32) -> Color32 {
+    const STEPS: u8 = 20;
+    (0..=STEPS)
+        .map(|i| color.lerp_to_gamma(to, f32::from(i) / f32::from(STEPS)))
+        .find(|c| contrast(*c, background) >= 3.0)
+        .unwrap_or(to)
+}
+
+/// The contrast of two colours, 1..21.
+fn contrast(a: Color32, b: Color32) -> f32 {
+    let light = |c| egui::Rgba::from(c).intensity() + 0.05;
+    let (a, b): (f32, f32) = (light(a), light(b));
+    a.max(b) / a.min(b)
 }
 
 fn theme_preference(theme: Theme) -> egui::ThemePreference {
@@ -132,6 +154,7 @@ struct Place {
 pub enum View {
     Home,
     Hotkeys,
+    Apps,
     General,
     About,
 }
@@ -186,19 +209,17 @@ pub struct App {
     window: Option<isize>,
 }
 
-/// The first view: `--settings` (the tray menu) opens the settings. Debug builds open the
-/// view named in `KEYBOARD_GOBLOON_VIEW` (home | hotkeys | general | about), to check
+/// The first tab: Home. Debug builds open the
+/// view named in `KEYBOARD_GOBLOON_VIEW` (home | hotkeys | general | apps | about), to check
 /// a view by screenshot without clicking.
 fn start_view() -> View {
-    if std::env::args().any(|a| a == "--settings") {
-        return View::General;
-    }
     let wanted = cfg!(debug_assertions)
         .then(|| std::env::var("KEYBOARD_GOBLOON_VIEW").ok())
         .flatten();
     match wanted.as_deref() {
         Some("hotkeys") => View::Hotkeys,
         Some("general") => View::General,
+        Some("apps") => View::Apps,
         Some("about") => View::About,
         _ => View::Home,
     }
@@ -326,30 +347,9 @@ impl App {
     fn header(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             ui.set_min_height(gob_ui::TOOLBAR_BUTTON);
-            if self.view == View::Home {
-                ui.add(egui::Image::new(&self.logo).fit_to_exact_size(Vec2::splat(24.0)));
-                ui.label(RichText::new(APP_NAME).size(15.0).strong());
-            } else {
-                if gob_ui::icon_button(ui, true, glyph::ARROW_LEFT, &self.i18n.tr("panel-back"))
-                    .clicked()
-                {
-                    self.recorder.stop();
-                    self.view = View::Home;
-                }
-                ui.label(
-                    RichText::new(self.i18n.tr("panel-settings"))
-                        .size(15.0)
-                        .strong(),
-                );
-            }
+            ui.add(egui::Image::new(&self.logo).fit_to_exact_size(Vec2::splat(24.0)));
+            ui.label(RichText::new(APP_NAME).size(15.0).strong());
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let settings = self.view != View::Home;
-                if gob_ui::icon_toggle(ui, settings, glyph::GEAR, &self.i18n.tr("panel-settings"))
-                    .clicked()
-                {
-                    self.recorder.stop();
-                    self.view = if settings { View::Home } else { View::General };
-                }
                 // Support development (PayPal), as on the About page.
                 let tip = format!(
                     "{} · {}",
@@ -360,6 +360,7 @@ impl App {
                     ui.ctx()
                         .open_url(egui::OpenUrl::new_tab(about_view::DONATE_URL));
                 }
+                // The Home tab says it on a card.
                 if self.app.enabled.is_none() && self.view != View::Home {
                     gob_ui::warn_mark(ui, glyph::WARNING, &self.i18n.tr("panel-no-app"));
                 }
@@ -520,10 +521,7 @@ impl eframe::App for App {
                         ui.separator();
                         self.footer(ui);
                     });
-                match self.view {
-                    View::Home => home_view::show(self, ui),
-                    _ => settings_view::show(self, ui),
-                }
+                tabs::show(self, ui);
             });
         });
         let fitted = self.fit_content(&ctx);
@@ -647,6 +645,26 @@ mod tests {
         let [r, g, b] = DEFAULT_ACCENT;
         assert_eq!(PALETTES.dark.accent, Color32::from_rgb(r, g, b));
         assert_eq!(palettes(None), PALETTES);
+    }
+
+    #[test]
+    fn any_accent_is_readable_in_both_themes() {
+        // Dark grey, dark blue, black, yellow, white.
+        for accent in [
+            [0x4c, 0x4a, 0x48],
+            [0, 0x63, 0xb1],
+            [0; 3],
+            [255, 220, 0],
+            [255; 3],
+        ] {
+            let p = palettes(Some(accent));
+            for t in [p.dark, p.light] {
+                assert!(contrast(t.accent, t.window) >= 3.0, "{accent:?}: {t:?}");
+            }
+        }
+        // One that is readable already stays as picked.
+        let blue = palettes(Some([0x2f, 0x8c, 0xcc])).dark.accent;
+        assert_eq!(blue, Color32::from_rgb(0x2f, 0x8c, 0xcc));
     }
 
     #[test]

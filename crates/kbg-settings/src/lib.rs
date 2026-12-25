@@ -2,6 +2,7 @@
 //! settings window saves) and written by the settings window. Unknown or broken values fall
 //! back to their defaults, so an old or hand-edited file never stops the app.
 
+mod exclusions;
 mod hotkey;
 
 use std::path::{Path, PathBuf};
@@ -9,6 +10,7 @@ use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
 
+pub use exclusions::Exclusions;
 pub use hotkey::{Hotkey, is_modifier, key_code, key_name};
 
 pub const FILE: &str = "settings.gob";
@@ -342,9 +344,11 @@ pub struct Settings {
     pub check_updates: bool,
     pub update_channel: UpdateChannel,
     /// Write events and timings to the log too, not only errors. No switch in the panel: set
-    /// `debug_log = true` at the top of settings.gob (before `[hotkeys]`) by hand.
+    /// `debug_log = true` at the top of settings.gob (before the first `[table]`) by hand.
     #[serde(skip_serializing_if = "is_false")]
     pub debug_log: bool,
+    /// Where words are not fixed by themselves.
+    pub exclusions: Exclusions,
     pub hotkeys: Hotkeys,
 }
 
@@ -366,6 +370,7 @@ impl Default for Settings {
             check_updates: true,
             update_channel: UpdateChannel::default(),
             debug_log: false,
+            exclusions: Exclusions::default(),
             hotkeys: Hotkeys::default(),
         }
     }
@@ -450,6 +455,9 @@ impl Settings {
         }
         if let Some(Ok(v)) = field("debug_log").map(toml::Value::try_into) {
             settings.debug_log = v;
+        }
+        if let Some(toml::Value::Table(exclusions)) = field("exclusions") {
+            settings.exclusions = Exclusions::from_table(&exclusions);
         }
         if let Some(toml::Value::Table(hotkeys)) = field("hotkeys") {
             for (name, value) in hotkeys {

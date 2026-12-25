@@ -5,9 +5,11 @@ tray-enabled = Enabled
 tray-settings = Settings…
 tray-exit = Exit
 
-# Settings tabs (behind the gear)
-tab-general = General
+# Panel: tabs
+tab-home = Home
 tab-hotkeys = Hotkeys
+tab-apps = Apps
+tab-general = General
 tab-about = About
 
 # General tab
@@ -20,6 +22,7 @@ general-language = Language
 general-theme = Theme
 general-accent = Accent colour
 general-accent-reset = Back to the Gobloon green
+general-accent-windows = Use Windows' accent colour
 general-language-system = Windows' language
 theme-system = System
 theme-system-tip = Light or dark, as set in Windows
@@ -47,6 +50,19 @@ keys-press = Press the keys…
 keys-record = Click and press the new keys
 keys-clear = Right-click to clear
 keys-moved = { $keys } was used by “{ $action }”: it moved here.
+
+# Apps tab
+apps-intro = Here words stay as you typed them: no layout fixes and no typo fixes. The hotkeys still work.
+apps-full-screen = Full-screen programs
+apps-full-screen-tip = Games, videos and anything else that covers the whole screen, taskbar included. A maximized window does not count.
+apps-remote = Remote desktops and virtual machines
+apps-remote-tip = Remote Desktop, Hyper-V, VMware, VirtualBox, TeamViewer, AnyDesk and others: the computer on the other side has a layout of its own.
+apps-list = Your programs
+apps-none = None yet
+apps-add = Add a program
+apps-add-tip = Lists the programs that are open now
+apps-add-none = No other programs are open
+apps-remove = Remove: fix words here again
 
 # About tab
 about-text = Fixes text typed in the wrong keyboard layout.
@@ -78,6 +94,7 @@ update-install-error = Could not install the update: { $error }
 
 # Notes in the footer
 status-autostart-failed = Could not change starting with Windows.
+status-accent-failed = Could not read Windows' accent colour.
 status-pack-downloaded = { $name } downloaded.
 status-pack-failed = { $name } could not be downloaded: { $error }
 status-pack-deleted = { $name } deleted.
@@ -85,8 +102,6 @@ status-pack-none = There is no language pack for { $name } yet.
 status-catalog-failed = Could not load the list of language packs: { $error }
 
 # Panel: header, footer
-panel-settings = Settings
-panel-back = Back
 panel-usage = Keyboard Gobloon: { $mem } MB · CPU { $cpu } %
 panel-usage-tip = What the background app uses (memory, and CPU over the last second). This panel uses { $panel } MB while open, and nothing once closed.
 panel-no-app = Keyboard Gobloon is not running: nothing is fixed while you type. Settings changed here apply when it starts.
@@ -119,9 +134,9 @@ general-lock-overlay-tip = For a moment after you press Caps Lock or Num Lock, a
 general-lock-corner = Lock keys box
 general-tray-icon = Tray icon
 tray-icon-letters = Two letters
-tray-icon-letters-key = Two letters on the green key
+tray-icon-letters-key = Two letters on a key in the accent colour
 tray-icon-flag = The country's flag (letters when there is no flag for it)
-tray-icon-flag-key = The country's flag on the green key (letters when there is no flag for it)
+tray-icon-flag-key = The country's flag on a key in the accent colour (letters when there is no flag for it)
 general-check-updates = Check for a new version on startup and install it
 corner-top-left = Top left
 corner-top-center = Top centre

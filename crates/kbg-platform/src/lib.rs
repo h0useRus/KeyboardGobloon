@@ -21,6 +21,8 @@ pub struct TrayMenu {
     pub settings: String,
     pub exit: String,
     pub icon: kbg_settings::TrayIcon,
+    /// The colour of the icon's key; none = the Gobloon green.
+    pub accent: Option<[u8; 3]>,
 }
 
 /// What the tray asks of the app; handled on the tray's thread.
@@ -34,6 +36,15 @@ pub enum TrayEvent {
     Reload,
     /// The settings window records a hotkey (true) or stopped (false): hotkeys rest meanwhile.
     Recording(bool),
+}
+
+/// The program in front.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FrontApp {
+    /// Its file name (`Code.exe`); empty when Windows does not say.
+    pub exe: String,
+    /// It covers its whole screen, as games and videos do.
+    pub full_screen: bool,
 }
 
 /// A rectangle on the screen, in physical pixels.

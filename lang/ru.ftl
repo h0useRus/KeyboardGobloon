@@ -5,10 +5,12 @@ tray-enabled = Включён
 tray-settings = Настройки…
 tray-exit = Выход
 
-# Settings tabs (behind the gear)
-tab-general = Общие
+# Panel: tabs
+tab-home = Главная
 tab-hotkeys = Клавиши
-tab-about = О программе
+tab-apps = Программы
+tab-general = Общие
+tab-about = Инфо
 
 # General tab
 general-autostart = Запускать вместе с Windows
@@ -20,6 +22,7 @@ general-language = Язык
 general-theme = Тема
 general-accent = Цвет акцента
 general-accent-reset = Вернуть зелёный Gobloon
+general-accent-windows = Взять цвет акцента Windows
 general-language-system = Как в Windows
 theme-system = Системная
 theme-system-tip = Светлая или тёмная, как настроено в Windows
@@ -47,6 +50,19 @@ keys-press = Нажмите клавиши…
 keys-record = Нажмите и затем новые клавиши
 keys-clear = Правый щелчок очищает
 keys-moved = { $keys } было у действия «{ $action }»: теперь оно здесь.
+
+# Apps tab
+apps-intro = Здесь слова остаются такими, как вы их набрали: ни раскладка, ни опечатки не исправляются. Горячие клавиши работают.
+apps-full-screen = Полноэкранные программы
+apps-full-screen-tip = Игры, видео и всё, что занимает весь экран вместе с панелью задач. Развёрнутое окно не считается.
+apps-remote = Удалённые рабочие столы и виртуальные машины
+apps-remote-tip = Удалённый рабочий стол, Hyper-V, VMware, VirtualBox, TeamViewer, AnyDesk и другие: у компьютера на той стороне своя раскладка.
+apps-list = Ваши программы
+apps-none = Пока нет
+apps-add = Добавить программу
+apps-add-tip = Показывает программы, открытые сейчас
+apps-add-none = Других открытых программ нет
+apps-remove = Убрать: снова исправлять слова здесь
 
 # About tab
 about-text = Исправляет текст, набранный не в той раскладке.
@@ -78,6 +94,7 @@ update-install-error = Не удалось установить обновлен
 
 # Notes in the footer
 status-autostart-failed = Не удалось изменить запуск вместе с Windows.
+status-accent-failed = Не удалось прочитать цвет акцента Windows.
 status-pack-downloaded = «{ $name }»: скачан.
 status-pack-failed = Не удалось скачать «{ $name }»: { $error }
 status-pack-deleted = «{ $name }»: удалён.
@@ -85,8 +102,6 @@ status-pack-none = Языкового пакета для языка «{ $name }
 status-catalog-failed = Не удалось загрузить список языковых пакетов: { $error }
 
 # Panel: header, footer
-panel-settings = Настройки
-panel-back = Назад
 panel-usage = Keyboard Gobloon: { $mem } МБ · ЦП { $cpu } %
 panel-usage-tip = Сколько использует фоновая программа (память и ЦП за последнюю секунду). Эта панель занимает { $panel } МБ, пока открыта, и ничего после закрытия.
 panel-no-app = Keyboard Gobloon не запущен: при наборе ничего не исправляется. Изменённые здесь настройки вступят в силу при запуске.
@@ -119,9 +134,9 @@ general-lock-overlay-tip = На мгновение после нажатия Cap
 general-lock-corner = Окно клавиш
 general-tray-icon = Значок в трее
 tray-icon-letters = Две буквы
-tray-icon-letters-key = Две буквы на зелёной клавише
+tray-icon-letters-key = Две буквы на клавише цвета акцента
 tray-icon-flag = Флаг страны (буквы, если флага для неё нет)
-tray-icon-flag-key = Флаг страны на зелёной клавише (буквы, если флага для неё нет)
+tray-icon-flag-key = Флаг страны на клавише цвета акцента (буквы, если флага для неё нет)
 general-check-updates = Проверять новую версию при запуске и устанавливать её
 corner-top-left = Вверху слева
 corner-top-center = Вверху по центру

@@ -72,6 +72,14 @@ impl PasswordFields {
     }
 }
 
+pub fn front_app() -> crate::FrontApp {
+    crate::FrontApp::default()
+}
+
+pub fn open_apps() -> Vec<String> {
+    Vec::new()
+}
+
 pub fn switch_layout(_layout: LayoutId) {}
 
 pub fn transform_selection(_change: impl FnOnce(&str) -> Option<String>) {}
@@ -119,7 +127,16 @@ pub fn run_tray(_menu: TrayMenu, _on_event: Rc<dyn Fn(TrayEvent)>) {}
 
 pub fn set_tray_menu(_menu: TrayMenu) {}
 
-pub fn tray_preview(_icon: kbg_settings::TrayIcon, _size: i32, _light: bool) -> Option<Vec<u8>> {
+pub fn system_accent() -> Option<[u8; 3]> {
+    None
+}
+
+pub fn tray_preview(
+    _icon: kbg_settings::TrayIcon,
+    _accent: Option<[u8; 3]>,
+    _size: i32,
+    _light: bool,
+) -> Option<Vec<u8>> {
     None
 }
 

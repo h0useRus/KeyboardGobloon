@@ -1,6 +1,5 @@
-//! The first view, cards as Monitor Gobloon's screen cards: Keyboard Gobloon itself (on/off,
-//! auto-switch, the hotkeys at a glance), then one card per keyboard layout with its language
-//! pack (get, update, delete). Changing the hotkeys happens in the settings (the gear).
+//! The Home tab, cards as Monitor Gobloon's screen cards: Keyboard Gobloon itself (on/off, what it
+//! fixes), then one card per keyboard layout with its language pack (get, update, delete).
 
 use eframe::egui::{self, RichText, Vec2};
 use gob_ui::icon as glyph;
@@ -8,28 +7,22 @@ use kbg_core::{LayoutId, Layouts};
 use kbg_settings::Action;
 
 use crate::App;
-use crate::hotkeys::{action_key, keys_text};
 
 pub fn show(app: &mut App, ui: &mut egui::Ui) {
-    let out = egui::ScrollArea::vertical()
-        .auto_shrink([false, false])
-        .show(ui, |ui| {
-            if app.app.enabled.is_none() {
-                card(ui, true, |ui| not_running(app, ui));
-                ui.add_space(gob_ui::SPACE_S);
-            }
-            card(ui, app.app.enabled == Some(true), |ui| main_card(app, ui));
-            ui.add_space(gob_ui::SPACE_S);
-            let installed = kbg_platform::SystemLayouts.installed();
-            if installed.is_empty() {
-                ui.label(RichText::new(app.i18n.tr("home-no-layouts")).weak());
-            }
-            for layout in installed {
-                card(ui, true, |ui| layout_card(app, ui, layout));
-                ui.add_space(gob_ui::SPACE_S);
-            }
-        });
-    app.fit = Some((out.inner_rect.height(), out.content_size.y));
+    if app.app.enabled.is_none() {
+        card(ui, true, |ui| not_running(app, ui));
+        ui.add_space(gob_ui::SPACE_S);
+    }
+    card(ui, app.app.enabled == Some(true), |ui| main_card(app, ui));
+    let installed = kbg_platform::SystemLayouts.installed();
+    if installed.is_empty() {
+        ui.add_space(gob_ui::SPACE_S);
+        ui.label(RichText::new(app.i18n.tr("home-no-layouts")).weak());
+    }
+    for layout in installed {
+        ui.add_space(gob_ui::SPACE_S);
+        card(ui, true, |ui| layout_card(app, ui, layout));
+    }
 }
 
 /// A card; a resting one (off) on the panel's own colour, as Monitor's sleeping screens.
@@ -94,7 +87,7 @@ fn not_running(app: &mut App, ui: &mut egui::Ui) {
     }
 }
 
-/// On/off, auto-switch and the hotkeys at a glance.
+/// On/off and what is fixed while typing.
 fn main_card(app: &mut App, ui: &mut egui::Ui) {
     let on = app.app.enabled;
     let sub = match on {
@@ -137,23 +130,6 @@ fn main_card(app: &mut App, ui: &mut egui::Ui) {
         .changed()
     {
         app.save();
-    }
-    ui.separator();
-    // The hotkeys, as Monitor's sleep hotkey under each screen: small, keys on the right.
-    // Rows as tall as their small text, not as a button.
-    ui.spacing_mut().interact_size.y = 0.0;
-    ui.spacing_mut().item_spacing.y = gob_ui::SPACE_S;
-    for action in Action::ALL {
-        if app.settings.hotkeys.get(action).is_none() && action != Action::SwitchLayout {
-            continue;
-        }
-        let keys = keys_text(&app.settings.hotkeys, action);
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(app.i18n.tr(action_key(action))).small());
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label(RichText::new(keys).small().weak());
-            });
-        });
     }
 }
 

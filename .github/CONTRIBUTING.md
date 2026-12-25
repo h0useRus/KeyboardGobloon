@@ -37,7 +37,7 @@ lines in an issue.
 
 A new language: copy `en.ftl` to `<code>.ftl` (e.g. `pl.ftl`), translate the text after each `=`, and keep the
 keys and `{ $placeholders }` as they are. To try it without building, put a `lang` folder with your file next to
-`KeyboardGobloon.exe` and pick it in the panel's settings (the gear) → General. "Keyboard Gobloon" stays untranslated.
+`KeyboardGobloon.exe` and pick it on the panel's General tab. "Keyboard Gobloon" stays untranslated.
 
 ## Language packs
 

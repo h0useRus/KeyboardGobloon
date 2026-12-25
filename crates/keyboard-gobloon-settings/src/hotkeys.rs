@@ -20,7 +20,7 @@ pub struct Recorder {
     recording: Option<(Action, Vec<u16>)>,
 }
 
-pub fn action_key(action: Action) -> &'static str {
+fn action_key(action: Action) -> &'static str {
     match action {
         Action::SwitchLayout => "action-switch-layout",
         Action::ConvertLast => "action-convert-last",
@@ -39,7 +39,7 @@ pub fn action_key(action: Action) -> &'static str {
 }
 
 /// An action's keys as text; the unbound layout switch shows the Windows hotkeys it follows.
-pub fn keys_text(hotkeys: &Hotkeys, action: Action) -> String {
+fn keys_text(hotkeys: &Hotkeys, action: Action) -> String {
     match hotkeys.get(action) {
         Some(hotkey) => hotkey.to_string(),
         None if action == Action::SwitchLayout => kbg_platform::system_switch_keys().join(", "),
