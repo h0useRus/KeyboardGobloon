@@ -4,6 +4,7 @@
 
 mod exclusions;
 mod hotkey;
+mod words;
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -12,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 pub use exclusions::Exclusions;
 pub use hotkey::{Hotkey, is_modifier, key_code, key_name};
+pub use words::Words;
 
 pub const FILE: &str = "settings.gob";
 /// A copy of a settings file that could not be read, made before it is replaced.
@@ -353,6 +355,7 @@ pub struct Settings {
     pub debug_log: bool,
     /// Where words are not fixed by themselves.
     pub exclusions: Exclusions,
+    pub words: Words,
     pub hotkeys: Hotkeys,
 }
 
@@ -376,6 +379,7 @@ impl Default for Settings {
             update_channel: UpdateChannel::default(),
             debug_log: false,
             exclusions: Exclusions::default(),
+            words: Words::default(),
             hotkeys: Hotkeys::default(),
         }
     }
@@ -466,6 +470,9 @@ impl Settings {
         }
         if let Some(toml::Value::Table(exclusions)) = field("exclusions") {
             settings.exclusions = Exclusions::from_table(&exclusions);
+        }
+        if let Some(toml::Value::Table(words)) = field("words") {
+            settings.words = Words::from_table(&words);
         }
         if let Some(toml::Value::Table(hotkeys)) = field("hotkeys") {
             for (name, value) in hotkeys {
