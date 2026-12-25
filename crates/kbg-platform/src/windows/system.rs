@@ -5,8 +5,8 @@ use std::path::Path;
 
 use windows::Win32::Foundation::{ERROR_SUCCESS, WIN32_ERROR};
 use windows::Win32::System::Registry::{
-    HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW,
-    RegSetKeyValueW,
+    HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_BINARY, RRF_RT_REG_DWORD, RRF_RT_REG_SZ,
+    RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -22,6 +22,30 @@ pub(super) const PANEL_CLASS: PCWSTR = w!("Window Class");
 const RUN: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
 /// The value the installer and the settings window write (installer/KeyboardGobloon.iss).
 const RUN_VALUE: PCWSTR = w!("KeyboardGobloon");
+
+/// Where Task Manager and Windows' settings keep what the user switched off there: the first byte
+/// is odd for a program that must not start, whatever [`RUN`] says.
+const APPROVED: PCWSTR =
+    w!("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run");
+
+/// Switched off in Task Manager or Windows' settings.
+fn startup_disabled() -> bool {
+    let mut state = [0u8; 12];
+    let mut size = state.len() as u32;
+    // SAFETY: the buffer and its size in bytes match.
+    let result = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            APPROVED,
+            RUN_VALUE,
+            RRF_RT_REG_BINARY,
+            None,
+            Some(state.as_mut_ptr().cast()),
+            Some(&mut size),
+        )
+    };
+    result == ERROR_SUCCESS && state[0] & 1 != 0
+}
 
 fn read_string(key: PCWSTR, value: PCWSTR) -> Option<String> {
     let mut buf = [0u16; 512];
@@ -68,7 +92,7 @@ pub fn system_accent() -> Option<[u8; 3]> {
 
 /// Whether Keyboard Gobloon starts with Windows.
 pub fn autostart() -> bool {
-    read_string(RUN, RUN_VALUE).is_some()
+    read_string(RUN, RUN_VALUE).is_some() && !startup_disabled()
 }
 
 /// Starts `exe` with Windows, or stops doing so.
@@ -76,6 +100,10 @@ pub fn set_autostart(exe: &Path, on: bool) -> bool {
     // SAFETY: registry writes of a string we own, with its size in bytes.
     let result: WIN32_ERROR = unsafe {
         if on {
+            // Else a program switched off in Task Manager would stay off.
+            if startup_disabled() {
+                let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, APPROVED, RUN_VALUE);
+            }
             let command: Vec<u16> = format!("\"{}\"", exe.display())
                 .encode_utf16()
                 .chain([0])

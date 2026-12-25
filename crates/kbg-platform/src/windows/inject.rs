@@ -6,8 +6,8 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     VK_LMENU, VK_LSHIFT, VK_LWIN, VK_RCONTROL, VK_RETURN, VK_RMENU, VK_RSHIFT, VK_RWIN, VK_V,
 };
 
-/// Marks our own events (`dwExtraInfo`), "KBG0".
-const MARK: usize = 0x4B42_4730;
+/// Marks our own events (`dwExtraInfo`), "KBG0"; the hook tells them from other programs' by it.
+pub(super) const MARK: usize = 0x4B42_4730;
 /// An unassigned key: pressing it between Alt (or Win) going down and up keeps that from
 /// counting as a tap, which would open the window's menu (or Start).
 const VK_NOTHING: VIRTUAL_KEY = VIRTUAL_KEY(0xE8);
