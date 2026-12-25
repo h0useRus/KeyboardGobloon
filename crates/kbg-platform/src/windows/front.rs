@@ -14,8 +14,8 @@ use windows::Win32::UI::HiDpi::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumChildWindows, EnumWindows, GWL_EXSTYLE, GWL_STYLE, GetForegroundWindow, GetWindowLongW,
-    GetWindowRect, GetWindowTextLengthW, GetWindowThreadProcessId, IsWindowVisible, WS_CAPTION,
-    WS_EX_TOOLWINDOW,
+    GetWindowRect, GetWindowTextLengthW, GetWindowThreadProcessId, IsWindowVisible, IsZoomed,
+    WS_CAPTION, WS_EX_TOOLWINDOW, WS_THICKFRAME,
 };
 use windows::core::{BOOL, PWSTR};
 
@@ -61,7 +61,9 @@ pub fn open_apps() -> Vec<String> {
             continue;
         }
         let Some(exe) = exe_of(window) else { continue };
-        if !is_any(&exe, &SHELL) && !apps.contains(&exe) {
+        // A minimized Store app does not tell its own name: the frame's would match nothing.
+        let known = !is_any(&exe, &SHELL) && !exe.eq_ignore_ascii_case(STORE_FRAME);
+        if known && !apps.contains(&exe) {
             apps.push(exe);
         }
     }
@@ -139,8 +141,9 @@ fn exe_name(pid: u32) -> Option<String> {
     path.rsplit('\\').next().map(str::to_string)
 }
 
-/// Covers its whole screen, taskbar included, without a title bar. A maximized window has one,
-/// so it does not count even when the taskbar hides itself.
+/// Covers its whole screen, taskbar included, without a title bar. A maximized window does not
+/// count, even where no taskbar is in its way: it has a title bar, or (drawing its own) still the
+/// frame to resize it, which programs take off for full screen.
 fn fills_screen(window: HWND) -> bool {
     let mut rect = RECT::default();
     let mut info = MONITORINFO {
@@ -150,7 +153,9 @@ fn fills_screen(window: HWND) -> bool {
     // SAFETY: plain queries into locals; this thread's DPI awareness is put back after them, so
     // both rectangles are in real pixels.
     unsafe {
-        if GetWindowLongW(window, GWL_STYLE) as u32 & WS_CAPTION.0 == WS_CAPTION.0 {
+        let style = GetWindowLongW(window, GWL_STYLE) as u32;
+        let framed = IsZoomed(window).as_bool() && style & WS_THICKFRAME.0 != 0;
+        if framed || style & WS_CAPTION.0 == WS_CAPTION.0 {
             return false;
         }
         let before = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
