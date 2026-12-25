@@ -30,7 +30,18 @@ impl Replacements {
         let typed = layouts
             .render(layout, word)
             .filter(|t| t.chars().count() == word.len())?;
-        self.text(&typed, |_| true).or_else(|| {
+        // Punctuation after the word, one character per key too.
+        let after = &typed[typed.trim_end_matches(|c| AFTER.contains(c)).len()..];
+        let keys = word.len() - after.len();
+        let with_after = |word: &str, allowed: &dyn Fn(&str) -> bool| {
+            let text = self.exact(word, allowed)?;
+            Some(text + after)
+        };
+        let any = |_: &str| true;
+        let here = self
+            .exact(&typed, &any)
+            .or_else(|| with_after(typed.strip_suffix(after)?, &any));
+        here.or_else(|| {
             // `(c)` typed in Russian is `(с)` with another letter. Only what has a symbol in it:
             // the letters of a word alone are another word there.
             layouts
@@ -39,26 +50,16 @@ impl Replacements {
                 .filter(|&l| l != layout)
                 .find_map(|l| {
                     let symbols = |from: &str| from.contains(|c: char| !c.is_alphanumeric());
-                    self.text(&layouts.render(l, word)?, symbols)
+                    // The punctuation stays as it was typed: a comma in Russian is `?` in English.
+                    let whole = layouts.render(l, word)?;
+                    self.exact(&whole, &symbols)
+                        .or_else(|| with_after(&layouts.render(l, &word[..keys])?, &symbols))
                 })
         })
     }
 
-    /// The replacement for `typed`, of those whose word `allowed` accepts.
-    fn text(&self, typed: &str, allowed: impl Fn(&str) -> bool) -> Option<String> {
-        if let Some(text) = self.exact(typed, &allowed) {
-            return Some(text);
-        }
-        let word = typed.trim_end_matches(|c| AFTER.contains(c));
-        let after = &typed[word.len()..];
-        if after.is_empty() {
-            return None;
-        }
-        self.exact(word, &allowed).map(|text| text + after)
-    }
-
     /// As it is in the list, or `Omw` for `omw`: a capital letter for a capital letter.
-    fn exact(&self, typed: &str, allowed: &impl Fn(&str) -> bool) -> Option<String> {
+    fn exact(&self, typed: &str, allowed: &dyn Fn(&str) -> bool) -> Option<String> {
         let mut list = self.0.iter().filter(|(from, _)| allowed(from));
         if let Some((_, to)) = list.clone().find(|(from, _)| from == typed) {
             return Some(to.clone());
@@ -100,6 +101,8 @@ mod tests {
         // The C key in Russian types `с`.
         assert_eq!(find(EN, "-c").as_deref(), Some("©"));
         assert_eq!(find(RU, "-с").as_deref(), Some("©"));
+        // The punctuation after it as typed: the full stop's key in Russian is `/` in English.
+        assert_eq!(find(RU, "-с.").as_deref(), Some("©."));
         // `omw` in Russian is `щьц`, `тк` in English `nr`: words of their own.
         assert_eq!(find(RU, "щьц"), None);
         assert_eq!(find(EN, "nr"), None);
