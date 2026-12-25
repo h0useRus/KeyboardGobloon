@@ -30,6 +30,8 @@ pub enum Action {
     ConvertSelection,
     /// Cycle the selected text through lower, UPPER and Title case.
     ChangeCase,
+    /// Give the selected text in the other alphabet (`привет` as `privet`).
+    Transliterate,
     /// Fix the typo in the last word, or put back the word a fix changed.
     FixTypo,
     /// Pause or resume Keyboard Gobloon (the hotkey itself keeps working).
@@ -87,11 +89,12 @@ impl PasteAs {
 }
 
 impl Action {
-    pub const ALL: [Action; 13] = [
+    pub const ALL: [Action; 14] = [
         Action::SwitchLayout,
         Action::ConvertLast,
         Action::ConvertSelection,
         Action::ChangeCase,
+        Action::Transliterate,
         Action::FixTypo,
         Action::Paste(PasteAs::Plain),
         Action::Paste(PasteAs::Markdown),
@@ -124,6 +127,9 @@ pub struct Hotkeys {
     pub convert_selection: Option<Hotkey>,
     #[serde(with = "hotkey::text")]
     pub change_case: Option<Hotkey>,
+    /// No keys until the user gives it some.
+    #[serde(with = "hotkey::text")]
+    pub transliterate: Option<Hotkey>,
     #[serde(with = "hotkey::text")]
     pub toggle_enabled: Option<Hotkey>,
     /// No keys until the user gives it some: typos are fixed as words end.
@@ -172,6 +178,7 @@ impl Hotkeys {
         convert_last: None,
         convert_selection: None,
         change_case: None,
+        transliterate: None,
         toggle_enabled: None,
         fix_typo: None,
         paste_plain: None,
@@ -189,6 +196,7 @@ impl Hotkeys {
             Action::ConvertLast => self.convert_last,
             Action::ConvertSelection => self.convert_selection,
             Action::ChangeCase => self.change_case,
+            Action::Transliterate => self.transliterate,
             Action::ToggleEnabled => self.toggle_enabled,
             Action::FixTypo => self.fix_typo,
             Action::Paste(PasteAs::Plain) => self.paste_plain,
@@ -207,6 +215,7 @@ impl Hotkeys {
             Action::ConvertLast => &mut self.convert_last,
             Action::ConvertSelection => &mut self.convert_selection,
             Action::ChangeCase => &mut self.change_case,
+            Action::Transliterate => &mut self.transliterate,
             Action::ToggleEnabled => &mut self.toggle_enabled,
             Action::FixTypo => &mut self.fix_typo,
             Action::Paste(PasteAs::Plain) => &mut self.paste_plain,
@@ -346,6 +355,8 @@ pub struct Settings {
     pub capitals: bool,
     /// Each program gets back the layout last used in it.
     pub layout_per_program: bool,
+    /// The new language shows next to the text cursor for a moment when the layout changes.
+    pub language_mark: bool,
     /// Show Caps Lock and Num Lock changes on the screen for a moment.
     pub lock_overlay: bool,
     pub lock_overlay_corner: Corner,
@@ -378,6 +389,7 @@ impl Default for Settings {
             fix_case: true,
             capitals: false,
             layout_per_program: false,
+            language_mark: false,
             lock_overlay: true,
             lock_overlay_corner: Corner::default(),
             tray_icon: TrayIcon::default(),
@@ -462,6 +474,9 @@ impl Settings {
         if let Some(Ok(v)) = field("layout_per_program").map(toml::Value::try_into) {
             settings.layout_per_program = v;
         }
+        if let Some(Ok(v)) = field("language_mark").map(toml::Value::try_into) {
+            settings.language_mark = v;
+        }
         if let Some(Ok(v)) = field("lock_overlay").map(toml::Value::try_into) {
             settings.lock_overlay = v;
         }
@@ -533,6 +548,7 @@ mod tests {
             fix_case: false,
             capitals: true,
             layout_per_program: true,
+            language_mark: true,
             lock_overlay: false,
             lock_overlay_corner: Corner::TopCenter,
             tray_icon: TrayIcon::FlagKey,
@@ -601,6 +617,8 @@ mod tests {
         assert!(!s.capitals);
         assert!(!s.layout_per_program);
         assert!(Settings::parse("theme = 1\nlayout_per_program = true\n").layout_per_program);
+        assert!(!s.language_mark);
+        assert!(Settings::parse("theme = 1\nlanguage_mark = true\n").language_mark);
         assert!(Settings::parse("theme = 1\ncapitals = true\n").capitals);
         assert!(!Settings::parse("theme = 1\nfix_case = false\n").fix_case);
         assert_eq!(s.accent, None);

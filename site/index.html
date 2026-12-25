@@ -71,7 +71,7 @@
         {
           "@type": "Question",
           "name": "Does it send or store what I type?",
-          "acceptedAnswer": { "@type": "Answer", "text": "No. It keeps only the last word or two in memory so it can retype them, and the words whose fix you took back until it exits. It writes nothing you type to disk and sends nothing anywhere." }
+          "acceptedAnswer": { "@type": "Answer", "text": "No. It keeps only the last word or two in memory so it can retype them, and until it exits the words whose fix you took back and the last text you transliterated. It writes nothing you type to disk and sends nothing anywhere." }
         },
         {
           "@type": "Question",
@@ -220,6 +220,8 @@
           <li><i class="ph ph-keyboard" aria-hidden="true"></i>Every hotkey is yours to choose; right-click one to clear it</li>
           <li><i class="ph ph-translate" aria-hidden="true"></i>The language in the tray, as letters or a flag</li>
           <li><i class="ph ph-app-window" aria-hidden="true"></i>Remembers the layout of each program, if you like</li>
+          <li><i class="ph ph-cursor-text" aria-hidden="true"></i>Shows the new language at the text cursor, if you like</li>
+          <li><i class="ph ph-swap" aria-hidden="true"></i>Turns selected привет into privet and back</li>
           <li><i class="ph ph-lock-simple" aria-hidden="true"></i>Never logs or sends what you type</li>
           <li><i class="ph ph-password" aria-hidden="true"></i>Fixes nothing by itself in password boxes</li>
           <li><i class="ph ph-game-controller" aria-hidden="true"></i>Stays out of games, remote desktops and the programs you exclude</li>
@@ -279,12 +281,13 @@
             <tbody>
               <tr><th scope="row">Automatic switching</th><td>Notices a word typed in the wrong layout as it ends, retypes it and switches the layout; Pause right after puts it back</td><td>Available</td></tr>
               <tr><th scope="row">Fix the last word</th><td>Pause retypes it in the next layout</td><td>Available</td></tr>
-              <tr><th scope="row">Fix selected text</th><td>Retype a selection in the other layout, cycle its case</td><td>Available</td></tr>
+              <tr><th scope="row">Fix selected text</th><td>Retype a selection in the other layout, cycle its case, or transliterate it (привет, privet) once you give that keys</td><td>Available</td></tr>
               <tr><th scope="row">Your own hotkeys</th><td>Every action can be bound on the Hotkeys tab, including taps of Right Ctrl or Shift; a right click clears one</td><td>Available</td></tr>
               <tr><th scope="row">Paste as plain text</th><td>Ctrl+Alt+V pastes only the text, without the fonts and colours it was copied with; Ctrl+V still pastes everything</td><td>Available</td></tr>
               <tr><th scope="row">More ways to paste</th><td>As Markdown, as JSON (from JSON, XML or a table), as a .txt, .html or .png file, or the text in a copied picture; each is off until you give it keys</td><td>Available</td></tr>
               <tr><th scope="row">The Windows switcher, replaced</th><td>Windows' switch keys or your own; the tray shows the language as two letters like Windows does, or as the country's flag, alone or on a key in your accent colour</td><td>Available</td></tr>
               <tr><th scope="row">A layout for each program</th><td>Return to a program and the keyboard switches to the layout you last used there; off until you turn it on</td><td>Available</td></tr>
+              <tr><th scope="row">Language at the text cursor</th><td>When the layout changes, its letters or flag show under the text cursor for a moment; off until you turn it on</td><td>Available</td></tr>
               <tr><th scope="row">Typo correction</th><td>Fixes a slip of a finger as a word ends (a neighbouring key, two keys swapped, a key missed or doubled) when the right word is clear; Pause right after puts your word back</td><td>Available</td></tr>
               <tr><th scope="row">Capitals</th><td>Shift held too long (ПРивет) or Caps Lock left on (пРИВЕТ) is fixed as the word ends, and Caps Lock is turned off</td><td>Available</td></tr>
               <tr><th scope="row">Sentence capitals</th><td>The first word after a full stop, ! or ? gets its capital letter; off until you turn it on</td><td>Available</td></tr>
@@ -312,7 +315,7 @@
           </details>
           <details>
             <summary>Does it send or store what I type?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
-            <div class="answer"><p>No. It keeps only the last word or two in memory so it can retype them, and the words whose fix you took back until it exits. It writes nothing you type to disk and sends nothing anywhere. The <a href="https://github.com/h0useRus/KeyboardGobloon">source code</a> is open to check.</p></div>
+            <div class="answer"><p>No. It keeps only the last word or two in memory so it can retype them, and until it exits the words whose fix you took back and the last text you transliterated. It writes nothing you type to disk and sends nothing anywhere. The <a href="https://github.com/h0useRus/KeyboardGobloon">source code</a> is open to check.</p></div>
           </details>
           <details>
             <summary>Which languages does it support?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
@@ -340,7 +343,7 @@
           </details>
           <details>
             <summary>Is it ready for daily use?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
-            <div class="answer"><p>It is a young app. Fixing words, typos and pasting work every day, but it can still guess a word wrong now and then; Pause puts it back. Please report what goes wrong on GitHub.</p></div>
+            <div class="answer"><p>Yes. It can still guess a word wrong now and then; Pause puts it back. Please report what goes wrong on GitHub.</p></div>
           </details>
         </div>
       </div>

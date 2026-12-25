@@ -37,7 +37,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
-use super::{flags, hook, icon, layouts, programs};
+use super::{flags, hook, icon, layouts, mark, programs};
 use kbg_settings::TrayIcon;
 
 use crate::{TrayEvent, TrayMenu};
@@ -47,6 +47,8 @@ const WM_TRAY: u32 = WM_APP + 1;
 const WM_CHECK: u32 = WM_APP + 2;
 /// Caps Lock or Num Lock was released: look at the lock states shortly (the overlay).
 const WM_LOCK: u32 = WM_APP + 3;
+/// The text cursor was looked for (the language mark); wparam = the search's number.
+const WM_CARET: u32 = WM_APP + 4;
 const ID_ENABLED: usize = 1;
 const ID_SETTINGS: usize = 2;
 const ID_EXIT: usize = 3;
@@ -276,6 +278,14 @@ fn refresh(window: HWND) {
     let size = unsafe { GetSystemMetrics(SM_CXSMICON) }.max(16);
     TRAY.with_borrow_mut(|tray| {
         let Some(tray) = tray else { return };
+        if let Some(layout) = layout {
+            mark::layout_seen(layout, window, WM_CARET, || mark::Language {
+                letters: layouts::language_letters(layout),
+                country: (tray.menu.icon.is_flag()).then(|| layouts::country(layout)),
+                key: tray.menu.icon.has_key(),
+                accent: tray.menu.accent,
+            });
+        }
         // No window in front (the desktop): keep showing the last language.
         let layout = layout.or(tray.layout);
         tray.layout = layout;
@@ -416,6 +426,7 @@ unsafe extern "system" fn window_proc(
             // SAFETY: a one-shot timer on our own window.
             let _ = unsafe { SetTimer(Some(window), TIMER_LOCK, LOCK_DELAY_MS, None) };
         }
+        WM_CARET => mark::show(wparam.0),
         WM_TIMER if wparam.0 == TIMER_LOCK => {
             // SAFETY: our own timer.
             let _ = unsafe { KillTimer(Some(window), TIMER_LOCK) };

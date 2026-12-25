@@ -18,6 +18,7 @@ mod pack;
 mod replace;
 mod text;
 mod timings;
+mod translit;
 mod typo;
 
 pub use detect::Detector;
@@ -27,3 +28,4 @@ pub use keys::{Key, LayoutId, Stroke};
 pub use pack::{Bytes, Manifest, Pack, PackError};
 pub use text::{convert_text, cycle_case};
 pub use timings::Timings;
+pub use translit::Transliterator;

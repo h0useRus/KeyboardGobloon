@@ -25,6 +25,17 @@ use windows::core::{BOOL, HSTRING};
 
 use crate::{ScreenRect, Usage};
 
+/// Windows' own fonts with the symbols the panel's fonts lack (Segoe UI, Segoe UI Symbol); one
+/// that cannot be read is left out.
+pub fn symbol_fonts() -> Vec<Vec<u8>> {
+    let windows = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
+    let fonts = std::path::Path::new(&windows).join("Fonts");
+    ["segoeui.ttf", "seguisym.ttf"]
+        .iter()
+        .filter_map(|name| std::fs::read(fonts.join(name)).ok())
+        .collect()
+}
+
 /// The system's "Animation effects" setting (Settings > Accessibility > Visual effects): off
 /// means windows appear without sliding or fading.
 pub fn animations() -> bool {

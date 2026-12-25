@@ -162,6 +162,7 @@ fn open_settings() {
 fn run_engine(rx: Receiver<Input>) {
     let layouts = SystemLayouts;
     let mut engine = Engine::new();
+    let mut transliterator = kbg_core::Transliterator::default();
     let mut loaded = 0;
     let mut load_packs = |engine: &mut Engine| {
         let wanted = DETECTOR.load(Ordering::Acquire);
@@ -239,6 +240,9 @@ fn run_engine(rx: Receiver<Input>) {
                     let changed = kbg_core::cycle_case(text);
                     (changed != text).then_some(changed)
                 }),
+                Command::Transliterate => {
+                    kbg_platform::transform_selection(|text| transliterator.turn(text));
+                }
             }
         }
         kbg_platform::notify_input();
@@ -264,6 +268,7 @@ fn main() {
     let menu = tray_menu(&texts, &settings);
     set_lock_overlay(&settings);
     kbg_platform::set_program_layouts(settings.layout_per_program);
+    kbg_platform::set_language_mark(settings.language_mark);
     let (tx, rx) = sync_channel(INPUT_QUEUE);
     let Some(hook) = kbg_platform::start_input(tx) else {
         log::error!("no keyboard input: exiting");
@@ -287,6 +292,7 @@ fn main() {
             kbg_platform::set_tray_menu(tray_menu(&texts, &new));
             set_lock_overlay(&new);
             kbg_platform::set_program_layouts(new.layout_per_program);
+            kbg_platform::set_language_mark(new.language_mark);
             log::info!("settings reloaded");
             *settings.borrow_mut() = new;
         }

@@ -36,7 +36,7 @@ stores what you type.
   the app; Spanish, French, German and Polish are one click on the Home tab. Pause works between any
   layouts installed in Windows.
 - **Selected text:** Shift+Pause retypes the selection in the other layout, Alt+Pause cycles its case
-  (lower, UPPER, Title).
+  (lower, UPPER, Title). Give it keys and another action transliterates it (`привет` ↔ `privet`).
 - **Typos:** a word that is not in the dictionary is fixed as it ends when one slip of a finger
   explains it (a neighbouring key, two keys swapped, a key missed or doubled) and the right word is clear;
   Pause right after puts your word back. For languages with a language pack. Password boxes are left
@@ -63,6 +63,8 @@ stores what you type.
   alone or on a key in your accent colour (the General tab).
 - **A layout for each program**, off until you turn it on (the General tab): return to a program and the
   keyboard switches to the layout you last used there.
+- **The language at the text cursor**, off until you turn it on (the General tab): when the layout changes,
+  its letters or flag show there for a moment.
 - **Caps Lock and Num Lock on screen:** a padlock icon shows for a moment whether you just
   turned them on (closed) or off (open) (bottom right, or any corner you pick).
 - **One click on the tray icon** opens a small panel with everything on tabs: turn it on or off, your

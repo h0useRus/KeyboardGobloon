@@ -42,6 +42,8 @@ pub enum Command {
     ConvertSelection,
     /// Give the selected text the next case ([`crate::cycle_case`]).
     ChangeCase,
+    /// Give the selected text in the other alphabet ([`crate::Transliterator`]).
+    Transliterate,
     /// Paste the clipboard as something else ([`PasteAs`]).
     Paste(PasteAs),
 }
@@ -252,6 +254,7 @@ impl Engine {
                 .collect(),
             Action::ConvertSelection => vec![Command::ConvertSelection],
             Action::ChangeCase => vec![Command::ChangeCase],
+            Action::Transliterate => vec![Command::Transliterate],
             Action::Paste(how) => vec![Command::Paste(how)],
             Action::ConvertLast | Action::FixTypo | Action::ToggleEnabled => Vec::new(),
         }
