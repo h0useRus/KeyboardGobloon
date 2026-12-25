@@ -75,8 +75,11 @@ pub struct Engine {
     /// Characters of the word on screen (one per stroke until a conversion says otherwise).
     shown: usize,
     trailing: usize,
-    /// Too long to keep: ignored until the next word.
+    /// Too long to keep, or edited so that its keys are not known any more: ignored until the
+    /// next word, only `shown` is counted.
     overflow: bool,
+    /// The window's layout at the word's last key: the user may switch before the space.
+    typed_in: Option<LayoutId>,
     /// The layout the word is shown in since we converted it; the system may not have
     /// switched the window yet when the hotkey comes again.
     shown_in: Option<LayoutId>,
@@ -115,6 +118,7 @@ impl Engine {
             shown: 0,
             trailing: 0,
             overflow: false,
+            typed_in: None,
             shown_in: None,
             auto_from: None,
             detector: None,
@@ -140,7 +144,7 @@ impl Engine {
 
     pub fn handle(&mut self, input: Input, layouts: &dyn Layouts) -> Vec<Command> {
         match input {
-            Input::Text(stroke) => self.text(stroke),
+            Input::Text(stroke) => self.text(stroke, layouts),
             Input::Space => {
                 if !self.word.is_empty() {
                     self.trailing += 1;
@@ -148,11 +152,12 @@ impl Engine {
                         return self.word_ended(layouts);
                     }
                 } else {
-                    // The end of a word too long to keep.
+                    // The end of a word not kept.
                     self.overflow = false;
+                    self.shown = 0;
                 }
             }
-            Input::Backspace => self.backspace(),
+            Input::Backspace => self.backspace(layouts),
             Input::Break => self.clear(),
             Input::Action(action) => return self.action(action, layouts),
         }
@@ -177,8 +182,7 @@ impl Engine {
             return match self.typo.take() {
                 Some(typed) => self.put_back(typed),
                 None => self
-                    .shown_in
-                    .or_else(|| layouts.current())
+                    .word_layout(layouts)
                     .map(|layout| self.fix_typo(layout, layouts))
                     .unwrap_or_default(),
             };
@@ -199,39 +203,53 @@ impl Engine {
         }
     }
 
-    fn text(&mut self, stroke: Stroke) {
+    /// The layout the word is shown in.
+    fn word_layout(&self, layouts: &dyn Layouts) -> Option<LayoutId> {
+        self.shown_in
+            .or(self.typed_in)
+            .or_else(|| layouts.current())
+    }
+
+    /// The word's keys are not known any more, `left` characters of it are on screen: ignored
+    /// until the next word, or until they are deleted.
+    fn lose_word(&mut self, left: usize) {
+        self.clear();
+        self.overflow = left > 0;
+        self.shown = left;
+    }
+
+    fn text(&mut self, stroke: Stroke, layouts: &dyn Layouts) {
         if self.trailing > 0 {
             self.next_word();
         }
-        if self.overflow {
+        // Typed on into a word a fix changed: its keys no longer match what it shows, and
+        // putting the old word back would lose the new letters.
+        if self.overflow || self.typo.is_some() || self.word.len() == MAX_WORD {
+            self.lose_word(self.shown + 1);
             return;
         }
-        if self.typo.is_some() {
-            // Typed on into a word a fix changed: its keys no longer match what it shows, and
-            // putting the old word back would lose the new letters. Ignored until the next word.
-            self.clear();
-            self.overflow = true;
-            return;
-        }
-        if self.word.len() == MAX_WORD {
-            self.clear();
-            self.overflow = true;
-            return;
-        }
+        self.typed_in = layouts.current();
         self.word.push(stroke);
         self.shown += 1;
     }
 
-    fn backspace(&mut self) {
+    fn backspace(&mut self, layouts: &dyn Layouts) {
         if self.trailing > 0 {
             self.trailing -= 1;
             if self.trailing == 0 {
                 // Back into the word: it is judged again at its next space.
                 self.short_in = None;
             }
-        } else if self.overflow || self.typo.is_some() || self.shown != self.word.len() {
-            // Inside a word we don't know, or one whose characters no longer match its keys.
-            self.clear();
+        } else if self.overflow
+            || self.typo.is_some()
+            || self.shown != self.word.len()
+            || self
+                .word_layout(layouts)
+                .is_some_and(|l| layouts.render(l, &self.word).is_none())
+        {
+            // Inside a word we don't know, or one whose characters don't match its keys (also a
+            // dead key: two keys, one character). What is typed next is not a word of its own.
+            self.lose_word(self.shown.saturating_sub(1));
         } else if self.word.pop().is_some() {
             self.shown -= 1;
             if self.word.is_empty() {
@@ -251,6 +269,7 @@ impl Engine {
         self.shown = 0;
         self.trailing = 0;
         self.overflow = false;
+        self.typed_in = None;
         self.shown_in = None;
         self.auto_from = None;
         self.short_in = None;
@@ -288,6 +307,11 @@ impl Engine {
         let (Some(detector), Some(current)) = (&self.detector, layouts.current()) else {
             return Vec::new();
         };
+        // The layout was switched after the word, for the next one: the word is not in `current`,
+        // and moving it would switch the layout back.
+        if self.typed_in != Some(current) {
+            return Vec::new();
+        }
         let target = self
             .auto_switch
             .then(|| detector.detect(&self.word, current, layouts))
@@ -367,15 +391,14 @@ impl Engine {
         // A dead key (´ then e types é) shows fewer characters than keys: how many to erase is not
         // known, so the word stays.
         if self.shown_in.is_none()
-            && let Some(current) = layouts.current()
+            && let Some(current) = self.word_layout(layouts)
             && layouts.render(current, &self.word).is_none()
         {
             return Vec::new();
         }
         // Undoing an automatic switch goes back to where the word came from.
         let target = self.auto_from.take().or_else(|| {
-            self.shown_in
-                .or_else(|| layouts.current())
+            self.word_layout(layouts)
                 .and_then(|c| next_layout(layouts, c))
         });
         match target {
@@ -502,7 +525,13 @@ mod tests {
         let mut e = Engine::new();
         typed(&mut e, &fake, "caf'e");
         let convert = Input::Action(Action::ConvertLast);
-        assert!(e.handle(convert, &DeadKey(fake)).is_empty());
+        let fake = DeadKey(fake);
+        assert!(e.handle(convert, &fake).is_empty());
+        // Edited, its keys and characters no longer match: `cat` on screen, not `caft`.
+        e.handle(Input::Backspace, &fake);
+        e.handle(Input::Backspace, &fake);
+        typed(&mut e, &fake.0, "t");
+        assert!(e.handle(convert, &fake).is_empty());
     }
 
     #[test]
@@ -856,6 +885,46 @@ mod detector_tests {
         // Typos are fixed without auto-switching too.
         e.set_modes(false, true);
         assert!(typed(&mut e, &fake, "ghbdtn ").is_empty());
+        assert_eq!(typed(&mut e, &fake, "hrllo ").len(), 1);
+    }
+
+    #[test]
+    fn a_layout_switched_before_the_space_is_left_alone() {
+        // `hello` typed in EN, then Alt+Shift for the next word, then the space.
+        let fake = Fake::new(EN);
+        let mut e = engine();
+        typed(&mut e, &fake, "hello");
+        fake.current.set(RU);
+        assert!(typed(&mut e, &fake, " ").is_empty());
+        // The hotkey still starts from the layout the word is shown in.
+        assert_eq!(
+            e.handle(Input::Action(Action::ConvertLast), &fake),
+            [
+                Command::Replace {
+                    erase: 6,
+                    text: "руддщ ".into()
+                },
+                Command::SwitchLayout(RU)
+            ]
+        );
+    }
+
+    #[test]
+    fn the_rest_of_an_edited_fixed_word_is_not_a_word_of_its_own() {
+        let fake = Fake::new(EN);
+        let mut e = engine();
+        // `hello ` after the fix, back to `h`, then `hrllo`: `hhrllo` on screen.
+        assert_eq!(typed(&mut e, &fake, "hrllo ").len(), 1);
+        for _ in 0..5 {
+            e.handle(Input::Backspace, &fake);
+        }
+        assert!(typed(&mut e, &fake, "hrllo ").is_empty());
+        // Deleted to its start, the next one is a new word.
+        let mut e = engine();
+        assert_eq!(typed(&mut e, &fake, "hrllo ").len(), 1);
+        for _ in 0..6 {
+            e.handle(Input::Backspace, &fake);
+        }
         assert_eq!(typed(&mut e, &fake, "hrllo ").len(), 1);
     }
 }
