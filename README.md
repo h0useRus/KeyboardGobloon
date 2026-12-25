@@ -41,6 +41,8 @@ stores what you type.
   explains it (a neighbouring key, two keys swapped, a key missed or doubled) and the right word is clear;
   Pause right after puts your word back. For languages with a language pack. Password boxes are left
   alone.
+- **Capitals:** Shift held too long (`ПРивет`) and Caps Lock left on (`пРИВЕТ`) become `Привет` as the
+  word ends, and Caps Lock is turned off.
 - **Not everywhere:** words stay as typed in full-screen programs such as games, in remote desktops and
   virtual machines, and in the programs you add (the Apps tab). The hotkeys still work there.
 - **Paste as plain text:** Ctrl+Alt+V pastes only the text, without the font and colours it was copied
@@ -62,7 +64,7 @@ stores what you type.
 
 ## Coming next
 
-- A user dictionary, sticky-Shift (`ПРивет`) and Caps Lock (`пРИВЕТ`) fixes.
+- A dictionary of your own words, and your own replacements.
 - A local AI that turns a rough prompt into a better one for Claude, ChatGPT or Gemini.
 
 ## Getting started
