@@ -103,11 +103,11 @@ impl Layouts for Tables {
     }
 }
 
-fn target() -> PathBuf {
+pub(crate) fn target() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target")
 }
 
-fn load(code: &str) -> Arc<Pack> {
+pub(crate) fn load(code: &str) -> Arc<Pack> {
     let dir = target().join("packs").join(code);
     let pack = Pack::new(
         &fs::read_to_string(dir.join("pack.toml")).unwrap(),
