@@ -239,6 +239,10 @@ fn run_engine(rx: Receiver<Input>) {
                     let changed = kbg_core::cycle_case(text);
                     (changed != text).then_some(changed)
                 }),
+                Command::Transliterate => kbg_platform::transform_selection(|text| {
+                    let changed = kbg_core::transliterate(text);
+                    (changed != text).then_some(changed)
+                }),
             }
         }
         kbg_platform::notify_input();
