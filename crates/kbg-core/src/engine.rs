@@ -31,6 +31,8 @@ pub enum Command {
         text: String,
     },
     SwitchLayout(LayoutId),
+    /// It was left on by mistake.
+    CapsLockOff,
     /// Retype the selected text in the next layout ([`crate::convert_text`]).
     ConvertSelection,
     /// Give the selected text the next case ([`crate::cycle_case`]).
@@ -91,7 +93,11 @@ pub struct Engine {
     auto_switch: bool,
     /// Fix typos as words end.
     fix_typos: bool,
-    /// The word as typed, when a typo fix changed it: the hotkey puts it back.
+    /// Fix slips of Shift and Caps Lock as words end.
+    fix_case: bool,
+    /// The word's keys as typed, when such a fix changed them.
+    cased: Option<Vec<Stroke>>,
+    /// The word as typed, when a typo or case fix changed it: the hotkey puts it back.
     typo: Option<String>,
     /// The word stands inside a sentence: the one before it did not end one.
     mid_sentence: bool,
@@ -128,6 +134,8 @@ impl Engine {
             detector: None,
             auto_switch: true,
             fix_typos: true,
+            fix_case: true,
+            cased: None,
             typo: None,
             mid_sentence: false,
             next_mid_sentence: false,
@@ -142,10 +150,12 @@ impl Engine {
         self.detector = detector;
     }
 
-    /// What the detector does as words end: retype wrong-layout words, fix typos.
-    pub fn set_modes(&mut self, auto_switch: bool, fix_typos: bool) {
+    /// What the detector does as words end: retype wrong-layout words, fix typos, fix slips of
+    /// Shift and Caps Lock.
+    pub fn set_modes(&mut self, auto_switch: bool, fix_typos: bool, fix_case: bool) {
         self.auto_switch = auto_switch;
         self.fix_typos = fix_typos;
+        self.fix_case = fix_case;
     }
 
     pub fn handle(&mut self, input: Input, layouts: &dyn Layouts) -> Vec<Command> {
@@ -175,6 +185,7 @@ impl Engine {
     /// The commands of the word's end were not carried out: the word is on screen as it was typed,
     /// and the hotkeys still work on it.
     pub fn keep_typed(&mut self) {
+        self.restore_case();
         self.shown = self.word.len();
         self.shown_in = None;
         self.auto_from = None;
@@ -208,6 +219,13 @@ impl Engine {
             Action::ChangeCase => vec![Command::ChangeCase],
             Action::Paste(how) => vec![Command::Paste(how)],
             Action::ConvertLast | Action::FixTypo | Action::ToggleEnabled => Vec::new(),
+        }
+    }
+
+    /// The word's keys as they were typed, before a case fix.
+    fn restore_case(&mut self) {
+        if let Some(typed) = self.cased.take() {
+            self.word = typed;
         }
     }
 
@@ -285,6 +303,7 @@ impl Engine {
         self.shown_in = None;
         self.auto_from = None;
         self.short_in = None;
+        self.cased = None;
         self.typo = None;
         self.prefix.clear();
     }
@@ -317,7 +336,7 @@ impl Engine {
             .is_some_and(|c| c.is_alphanumeric() || ",;)".contains(c))
     }
 
-    /// The word just got its first space: retype it if the detector says it is in the wrong layout.
+    /// The word just got its first space: its capitals, layout and typos are fixed.
     fn word_ended(&mut self, layouts: &dyn Layouts) -> Vec<Command> {
         self.short_in = None;
         // A word we converted already, or one whose characters no longer match its keys.
@@ -332,6 +351,43 @@ impl Engine {
         if self.typed_in != Some(current) {
             return Vec::new();
         }
+        let slip = self
+            .fix_case
+            .then(|| detector.case_slip(&self.word, current, layouts, self.auto_switch))
+            .flatten();
+        let Some(slip) = slip else {
+            return self.judge_word(current, layouts);
+        };
+        // The rest sees the word with its capitals right.
+        let typed = layouts.render(current, &self.word);
+        self.cased = Some(std::mem::replace(&mut self.word, slip.word));
+        let mut commands = self.judge_word(current, layouts);
+        if commands.is_empty() {
+            let Some(text) = layouts.render(current, &self.word) else {
+                self.restore_case();
+                return commands;
+            };
+            commands.push(Command::Replace {
+                erase: self.shown + self.trailing,
+                text: text + &" ".repeat(self.trailing),
+            });
+        }
+        // Moved to another layout, the hotkey takes that back; else it puts the typed word back.
+        if self.shown_in.is_none() {
+            self.typo = typed;
+        }
+        if slip.caps {
+            commands.push(Command::CapsLockOff);
+        }
+        commands
+    }
+
+    /// The word that ended, typed in `current`: retyped if the detector says it is in the wrong
+    /// layout, else its typo is fixed.
+    fn judge_word(&mut self, current: LayoutId, layouts: &dyn Layouts) -> Vec<Command> {
+        let Some(detector) = &self.detector else {
+            return Vec::new();
+        };
         let verdict = if self.auto_switch {
             detector.judge(&self.word, current, layouts)
         } else {
@@ -394,8 +450,9 @@ impl Engine {
         }]
     }
 
-    /// Undoes a typo fix: the word as it was typed.
+    /// Undoes a typo or case fix: the word as it was typed.
     fn put_back(&mut self, typed: String) -> Vec<Command> {
+        self.restore_case();
         let erase = self.shown + self.trailing;
         self.shown = typed.chars().count();
         vec![Command::Replace {
@@ -861,7 +918,7 @@ mod detector_tests {
     fn the_typo_hotkey_fixes_and_puts_back() {
         let fake = Fake::new(EN);
         let mut e = engine();
-        e.set_modes(true, false);
+        e.set_modes(true, false, true);
         assert!(typed(&mut e, &fake, "hrllo ").is_empty());
         let fix = Input::Action(Action::FixTypo);
         assert_eq!(
@@ -904,10 +961,10 @@ mod detector_tests {
     fn typos_stay_when_switched_off() {
         let fake = Fake::new(EN);
         let mut e = engine();
-        e.set_modes(true, false);
+        e.set_modes(true, false, true);
         assert!(typed(&mut e, &fake, "hrllo ").is_empty());
         // Typos are fixed without auto-switching too.
-        e.set_modes(false, true);
+        e.set_modes(false, true, true);
         assert!(typed(&mut e, &fake, "ghbdtn ").is_empty());
         assert_eq!(typed(&mut e, &fake, "hrllo ").len(), 1);
     }
@@ -950,5 +1007,71 @@ mod detector_tests {
             e.handle(Input::Backspace, &fake);
         }
         assert_eq!(typed(&mut e, &fake, "hrllo ").len(), 1);
+    }
+
+    /// `keys` typed with Caps Lock on.
+    fn typed_with_caps(e: &mut Engine, fake: &Fake, layout: LayoutId, keys: &str) -> Vec<Command> {
+        for mut s in crate::fake::strokes(layout, keys) {
+            s.caps = true;
+            e.handle(Input::Text(s), fake);
+        }
+        e.handle(Input::Space, fake)
+    }
+
+    fn text(erase: usize, text: &str) -> Command {
+        Command::Replace {
+            erase,
+            text: text.into(),
+        }
+    }
+
+    #[test]
+    fn shift_held_too_long_is_fixed_and_put_back() {
+        let fake = Fake::new(EN);
+        let mut e = engine();
+        assert_eq!(typed(&mut e, &fake, "HEllo "), [text(6, "Hello ")]);
+        let convert = Input::Action(Action::ConvertLast);
+        assert_eq!(e.handle(convert, &fake), [text(6, "HEllo ")]);
+        // Once more: the word as typed, in the other layout.
+        assert_eq!(
+            e.handle(convert, &fake),
+            [text(6, "РУддщ "), Command::SwitchLayout(RU)]
+        );
+    }
+
+    #[test]
+    fn caps_lock_left_on_is_fixed_and_turned_off() {
+        let fake = Fake::new(EN);
+        let mut e = engine();
+        assert_eq!(
+            typed_with_caps(&mut e, &fake, EN, "Hello"),
+            [text(6, "Hello "), Command::CapsLockOff]
+        );
+        // In the wrong layout too.
+        e.handle(Input::Break, &fake);
+        assert_eq!(
+            typed_with_caps(&mut e, &fake, RU, "Привет"),
+            [
+                text(7, "Привет "),
+                Command::SwitchLayout(RU),
+                Command::CapsLockOff
+            ]
+        );
+    }
+
+    #[test]
+    fn a_case_fix_not_carried_out_leaves_the_word_as_typed() {
+        let fake = Fake::new(EN);
+        let mut e = engine();
+        assert!(!typed(&mut e, &fake, "HEllo ").is_empty());
+        e.keep_typed();
+        assert_eq!(
+            e.handle(Input::Action(Action::ConvertLast), &fake)[0],
+            text(6, "РУддщ ")
+        );
+        // Turned off.
+        let mut e = engine();
+        e.set_modes(true, true, false);
+        assert!(typed(&mut e, &fake, "HEllo ").is_empty());
     }
 }

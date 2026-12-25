@@ -141,7 +141,9 @@ fn top(examples: &HashMap<String, usize>, n: usize) -> String {
 fn cause(word: &str, fixed: &str, before: Option<&str>) -> &'static str {
     let starts = before.is_none_or(|b| b.ends_with(['.', '!', '?', ':', '"', '-', '*']));
     let first = word.chars().find(|c| c.is_alphanumeric());
-    if word.contains(['`', '_', '/']) || word.chars().any(|c| c.is_ascii_digit()) {
+    if word.to_lowercase() == fixed.to_lowercase() {
+        "two capitals"
+    } else if word.contains(['`', '_', '/']) || word.chars().any(|c| c.is_ascii_digit()) {
         "code"
     } else if word.replace('-', "") == fixed {
         "hyphen"

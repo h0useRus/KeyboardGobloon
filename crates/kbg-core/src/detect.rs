@@ -75,6 +75,11 @@ impl Detector {
             .map(|(_, p)| &**p)
     }
 
+    /// The layouts with a pack.
+    pub(crate) fn layouts(&self) -> impl Iterator<Item = LayoutId> {
+        self.packs.iter().map(|(l, _)| *l)
+    }
+
     /// The packs of the other layouts' languages.
     pub(crate) fn packs_but(&self, layout: LayoutId) -> impl Iterator<Item = &Pack> {
         self.packs

@@ -32,12 +32,13 @@ const SETTINGS_EXE: &str = "KeyboardGobloonSettings.exe";
 const INPUT_QUEUE: usize = 256;
 
 /// Bumped when the engine thread must load the language packs again (start, settings saved);
-/// 0 = neither auto-switching nor typo fixing.
+/// 0 = nothing is fixed as words end.
 static DETECTOR: AtomicU32 = AtomicU32::new(0);
-/// What the engine does as words end: [`AUTO_SWITCH`] and [`FIX_TYPOS`].
+/// What the engine does as words end: [`AUTO_SWITCH`], [`FIX_TYPOS`] and [`FIX_CASE`].
 static MODES: AtomicU8 = AtomicU8::new(0);
 const AUTO_SWITCH: u8 = 1;
 const FIX_TYPOS: u8 = 2;
+const FIX_CASE: u8 = 4;
 
 /// Where words are not fixed by themselves; read only when one is about to be.
 static EXCLUSIONS: RwLock<Option<Exclusions>> = RwLock::new(None);
@@ -59,7 +60,8 @@ fn excluded() -> bool {
 fn want_detector(settings: &Settings) {
     static NEXT: AtomicU32 = AtomicU32::new(1);
     let modes = (if settings.auto_switch { AUTO_SWITCH } else { 0 })
-        | (if settings.fix_typos { FIX_TYPOS } else { 0 });
+        | (if settings.fix_typos { FIX_TYPOS } else { 0 })
+        | (if settings.fix_case { FIX_CASE } else { 0 });
     MODES.store(modes, Ordering::Relaxed);
     // Packs also for the typo hotkey alone.
     let on = modes != 0 || settings.hotkeys.fix_typo.is_some();
@@ -183,7 +185,11 @@ fn run_engine(rx: Receiver<Input>) {
         }
         load_packs(&mut engine);
         let modes = MODES.load(Ordering::Relaxed);
-        engine.set_modes(modes & AUTO_SWITCH != 0, modes & FIX_TYPOS != 0);
+        engine.set_modes(
+            modes & AUTO_SWITCH != 0,
+            modes & FIX_TYPOS != 0,
+            modes & FIX_CASE != 0,
+        );
         let commands = engine.handle(input, &layouts);
         // A fix nobody asked for (a hotkey is asked for) never touches an excluded program or a
         // password. Nor is it typed when the user went on during the check: it would erase the
@@ -200,6 +206,7 @@ fn run_engine(rx: Receiver<Input>) {
             match command {
                 Command::Replace { erase, text } => kbg_platform::replace(erase, &text),
                 Command::SwitchLayout(layout) => kbg_platform::switch_layout(layout),
+                Command::CapsLockOff => kbg_platform::caps_lock_off(),
                 Command::ConvertSelection => {
                     let mut target = None;
                     kbg_platform::transform_selection(|text| {

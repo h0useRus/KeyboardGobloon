@@ -53,7 +53,7 @@ fn text_keys() -> impl Iterator<Item = u16> {
         .chain([0x56])
 }
 
-fn one_char(text: String) -> Option<char> {
+pub(crate) fn one_char(text: String) -> Option<char> {
     let mut chars = text.chars();
     let c = chars.next()?;
     chars.next().is_none().then_some(c)
@@ -64,7 +64,7 @@ fn lower(c: char) -> char {
 }
 
 /// Characters of code, paths, addresses and tags: such words are not fixed unasked.
-const CODE: &str = "`_/\\@#=<>{}[]|$&+~^%";
+pub(crate) const CODE: &str = "`_/\\@#=<>{}[]|$&+~^%";
 
 /// German writes every noun with a capital, not only names.
 const CAPITAL_NOUNS: &str = "de";
