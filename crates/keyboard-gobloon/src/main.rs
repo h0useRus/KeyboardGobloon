@@ -14,7 +14,7 @@ use std::sync::{PoisonError, RwLock};
 use gob_i18n::I18n;
 use kbg_core::{Command, Engine, Input, Layouts};
 use kbg_platform::{SystemLayouts, TrayEvent, TrayMenu};
-use kbg_settings::{Exclusions, Hotkeys, PasteAs, Settings};
+use kbg_settings::{Exclusions, Hotkeys, PasteAs, Settings, Words};
 
 pub const APP_NAME: &str = "Keyboard Gobloon";
 /// Set by build.rs: CI's release version, else git describe, else the crate version.
@@ -31,14 +31,19 @@ const SETTINGS_EXE: &str = "KeyboardGobloonSettings.exe";
 /// Room for bursts of keys while the engine thread is busy typing a conversion.
 const INPUT_QUEUE: usize = 256;
 
-/// Bumped when the engine thread must load the language packs again (start, settings saved);
-/// 0 = nothing is fixed as words end.
+/// Bumped when the engine thread must load the language packs and the user's words again (start,
+/// settings saved).
 static DETECTOR: AtomicU32 = AtomicU32::new(0);
 /// What the engine does as words end: [`AUTO_SWITCH`], [`FIX_TYPOS`] and [`FIX_CASE`].
 static MODES: AtomicU8 = AtomicU8::new(0);
 const AUTO_SWITCH: u8 = 1;
 const FIX_TYPOS: u8 = 2;
 const FIX_CASE: u8 = 4;
+/// The language packs are needed; else none is loaded.
+const PACKS: u8 = 8;
+
+/// The user's own words and replacements.
+static WORDS: RwLock<Option<Words>> = RwLock::new(None);
 
 /// Where words are not fixed by themselves; read only when one is about to be.
 static EXCLUSIONS: RwLock<Option<Exclusions>> = RwLock::new(None);
@@ -62,15 +67,12 @@ fn want_detector(settings: &Settings) {
     let modes = (if settings.auto_switch { AUTO_SWITCH } else { 0 })
         | (if settings.fix_typos { FIX_TYPOS } else { 0 })
         | (if settings.fix_case { FIX_CASE } else { 0 });
-    MODES.store(modes, Ordering::Relaxed);
     // Packs also for the typo hotkey alone.
-    let on = modes != 0 || settings.hotkeys.fix_typo.is_some();
-    let wanted = if on {
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    } else {
-        0
-    };
-    DETECTOR.store(wanted, Ordering::Relaxed);
+    let packs = modes != 0 || settings.hotkeys.fix_typo.is_some();
+    MODES.store(modes | if packs { PACKS } else { 0 }, Ordering::Relaxed);
+    *WORDS.write().unwrap_or_else(PoisonError::into_inner) = Some(settings.words.clone());
+    // Last, and seen with everything above.
+    DETECTOR.store(NEXT.fetch_add(1, Ordering::Relaxed), Ordering::Release);
 }
 
 /// Folder of settings and the log (a portable copy keeps them next to the exe).
@@ -160,14 +162,21 @@ fn run_engine(rx: Receiver<Input>) {
     let mut engine = Engine::new();
     let mut loaded = 0;
     let mut load_packs = |engine: &mut Engine| {
-        let wanted = DETECTOR.load(Ordering::Relaxed);
+        let wanted = DETECTOR.load(Ordering::Acquire);
         if wanted != loaded {
             loaded = wanted;
             // Unmaps the old packs first: unpacking a new version replaces their files.
             engine.set_detector(None);
-            let detector = (wanted != 0)
+            let words = WORDS.read().unwrap_or_else(PoisonError::into_inner).clone();
+            let words = words.unwrap_or_default();
+            engine.set_replacements(&words.replace);
+            let detector = (MODES.load(Ordering::Relaxed) & PACKS != 0)
                 .then(|| packs::detector(&layouts.installed()))
-                .flatten();
+                .flatten()
+                .map(|mut detector| {
+                    detector.set_own_words(words.own.iter().map(String::as_str));
+                    detector
+                });
             engine.set_detector(detector);
         }
     };
