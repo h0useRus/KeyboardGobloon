@@ -27,6 +27,14 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     ui.add_space(gob_ui::SPACE_XS);
     changed |= ui
         .add(gob_ui::switch(
+            &mut app.settings.layout_per_program,
+            app.i18n.tr("general-layout-per-program"),
+        ))
+        .on_hover_text(app.i18n.tr("general-layout-per-program-tip"))
+        .changed();
+    ui.add_space(gob_ui::SPACE_XS);
+    changed |= ui
+        .add(gob_ui::switch(
             &mut app.settings.lock_overlay,
             app.i18n.tr("general-lock-overlay"),
         ))

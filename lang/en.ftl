@@ -146,6 +146,8 @@ home-not-fixed = Only the hotkeys fix words in this language
 home-pack-get = Get pack
 home-pack-get-tip = Downloads this language's pack from the app's GitHub releases, to fix words typed in the wrong layout
 
+general-layout-per-program = Remember the layout of each program
+general-layout-per-program-tip = When you return to a program, the keyboard switches to the layout you last used there. A program opened for the first time keeps the current one. Forgotten when Keyboard Gobloon exits.
 general-lock-overlay = Show Caps Lock and Num Lock on screen
 general-lock-overlay-tip = For a moment after you press Caps Lock or Num Lock, a padlock icon shows whether it is now on (closed) or off (open).
 general-lock-corner = Lock keys box
