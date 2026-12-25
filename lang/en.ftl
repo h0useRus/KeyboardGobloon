@@ -77,6 +77,7 @@ words-replace = Replacements
 words-replace-intro = Typed for you when the word ends. Pause right after puts back what you typed.
 words-from-hint = omw
 words-to-hint = on my way
+words-symbol = Insert this symbol
 words-replace-none = None yet
 words-add = Add
 words-remove = Remove

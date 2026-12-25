@@ -77,6 +77,7 @@ words-replace = Замены
 words-replace-intro = Подставляются, когда слово закончено. Pause сразу после этого возвращает набранное.
 words-from-hint = спс
 words-to-hint = спасибо
+words-symbol = Вставить этот символ
 words-replace-none = Пока нет
 words-add = Добавить
 words-remove = Убрать

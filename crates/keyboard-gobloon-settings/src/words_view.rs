@@ -16,6 +16,11 @@ pub struct Drafts {
 }
 
 const FROM_WIDTH: f32 = 110.0;
+/// Under the replacement's field, a click inserts one: no key types them, and Alt codes (Alt+0169)
+/// do not reach the panel's fields. Only what the panel's font has (no arrows).
+const SYMBOLS: [&str; 16] = [
+    "©", "®", "™", "–", "—", "…", "«", "»", "°", "±", "×", "≠", "≈", "№", "€", "£",
+];
 
 pub fn show(app: &mut App, ui: &mut egui::Ui) {
     if app.demo && app.settings.words == Words::default() {
@@ -94,9 +99,44 @@ fn own_words(app: &mut App, ui: &mut egui::Ui) -> bool {
     changed
 }
 
+/// The symbols, inserted where the cursor is in the replacement's field `id`, or at its end.
+fn symbols(app: &mut App, ui: &mut egui::Ui, id: egui::Id) {
+    let tip = app.i18n.tr("words-symbol");
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        for symbol in SYMBOLS {
+            let button = egui::Button::new(symbol).frame_when_inactive(false);
+            if ui.add(button).on_hover_text(&tip).clicked() {
+                insert(ui.ctx(), id, &mut app.drafts.to, symbol);
+            }
+        }
+    });
+}
+
+/// Puts `symbol` in the field `id` over its selection and leaves the cursor after it.
+fn insert(ctx: &egui::Context, id: egui::Id, text: &mut String, symbol: &str) {
+    let mut state = egui::TextEdit::load_state(ctx, id).unwrap_or_default();
+    let end = text.chars().count();
+    let (from, to) = state.cursor.char_range().map_or((end, end), |r| {
+        let (a, b) = (r.primary.index.0.min(end), r.secondary.index.0.min(end));
+        (a.min(b), a.max(b))
+    });
+    *text = (text.chars().take(from))
+        .chain(symbol.chars())
+        .chain(text.chars().skip(to))
+        .collect();
+    let after = egui::text::CCursor::new(from + symbol.chars().count());
+    state
+        .cursor
+        .set_char_range(Some(egui::text::CCursorRange::one(after)));
+    state.store(ctx, id);
+    ctx.memory_mut(|m| m.request_focus(id));
+}
+
 fn replacements(app: &mut App, ui: &mut egui::Ui) -> bool {
     title(app, ui, "words-replace", "words-replace-intro");
     let mut changed = false;
+    let mut field_id = None;
     ui.horizontal(|ui| {
         let ready =
             Words::word(&app.drafts.from).is_some() && Words::replacement(&app.drafts.to).is_some();
@@ -111,6 +151,7 @@ fn replacements(app: &mut App, ui: &mut egui::Ui) -> bool {
             let hint = app.i18n.tr("words-to-hint");
             let width = ui.available_width();
             let to = ui.add(field(&mut app.drafts.to, hint, width));
+            field_id = Some(to.id);
             if (add.clicked() || entered(ui, &to)) && ready {
                 changed = app
                     .settings
@@ -122,6 +163,9 @@ fn replacements(app: &mut App, ui: &mut egui::Ui) -> bool {
             }
         });
     });
+    if let Some(id) = field_id {
+        symbols(app, ui, id);
+    }
     ui.add_space(gob_ui::SPACE_XS);
     let list = &mut app.settings.words.replace;
     if list.is_empty() {
@@ -156,4 +200,31 @@ fn replacements(app: &mut App, ui: &mut egui::Ui) -> bool {
         changed = true;
     }
     changed
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn symbols_go_where_the_cursor_is() {
+        let (ctx, id) = (egui::Context::default(), egui::Id::unique("to"));
+        let mut text = String::new();
+        insert(&ctx, id, &mut text, "©");
+        insert(&ctx, id, &mut text, "→");
+        assert_eq!(text, "©→");
+        // The text got shorter than the cursor's place.
+        text = "а".into();
+        insert(&ctx, id, &mut text, "™");
+        assert_eq!(text, "а™");
+        // Over a selection.
+        let mut state = egui::TextEdit::load_state(&ctx, id).unwrap();
+        let at = egui::text::CCursor::new;
+        state
+            .cursor
+            .set_char_range(Some(egui::text::CCursorRange::two(at(0), at(1))));
+        state.store(&ctx, id);
+        insert(&ctx, id, &mut text, "№");
+        assert_eq!(text, "№™");
+    }
 }
