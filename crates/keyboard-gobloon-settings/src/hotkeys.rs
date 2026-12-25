@@ -26,6 +26,7 @@ fn action_key(action: Action) -> &'static str {
         Action::ConvertLast => "action-convert-last",
         Action::ConvertSelection => "action-convert-selection",
         Action::ChangeCase => "action-change-case",
+        Action::Transliterate => "action-transliterate",
         Action::FixTypo => "action-fix-typo",
         Action::ToggleEnabled => "action-toggle-enabled",
         Action::Paste(PasteAs::Plain) => "action-paste-plain",

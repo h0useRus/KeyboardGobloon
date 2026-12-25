@@ -40,6 +40,7 @@ action-switch-layout = Switch the layout
 action-convert-last = Fix the last word
 action-convert-selection = Fix the selected text
 action-change-case = Change the case of the selection
+action-transliterate = Transliterate the selection (привет ↔ privet)
 action-fix-typo = Fix the typo in the last word
 action-paste-plain = Paste as plain text
 action-paste-markdown = Paste as Markdown
