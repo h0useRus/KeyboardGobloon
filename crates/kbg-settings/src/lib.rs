@@ -338,6 +338,8 @@ pub struct Settings {
     pub auto_switch: bool,
     /// Fix typos as words end (needs the language's pack).
     pub fix_typos: bool,
+    /// Fix slips of Shift and Caps Lock as words end (needs the language's pack).
+    pub fix_case: bool,
     /// Show Caps Lock and Num Lock changes on the screen for a moment.
     pub lock_overlay: bool,
     pub lock_overlay_corner: Corner,
@@ -366,6 +368,7 @@ impl Default for Settings {
             accent: None,
             auto_switch: true,
             fix_typos: true,
+            fix_case: true,
             lock_overlay: true,
             lock_overlay_corner: Corner::default(),
             tray_icon: TrayIcon::default(),
@@ -440,6 +443,9 @@ impl Settings {
         if let Some(Ok(v)) = field("fix_typos").map(toml::Value::try_into) {
             settings.fix_typos = v;
         }
+        if let Some(Ok(v)) = field("fix_case").map(toml::Value::try_into) {
+            settings.fix_case = v;
+        }
         if let Some(Ok(v)) = field("lock_overlay").map(toml::Value::try_into) {
             settings.lock_overlay = v;
         }
@@ -505,6 +511,7 @@ mod tests {
             theme: Theme::Dark,
             accent: Some([200, 100, 50]),
             auto_switch: false,
+            fix_case: false,
             lock_overlay: false,
             lock_overlay_corner: Corner::TopCenter,
             tray_icon: TrayIcon::FlagKey,
@@ -569,6 +576,8 @@ mod tests {
         );
         assert_eq!(s.theme, Theme::System);
         assert!(s.auto_switch);
+        assert!(s.fix_case);
+        assert!(!Settings::parse("theme = 1\nfix_case = false\n").fix_case);
         assert_eq!(s.accent, None);
         assert!(s.lock_overlay);
         let channel =
