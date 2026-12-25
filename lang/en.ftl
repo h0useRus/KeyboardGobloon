@@ -8,6 +8,7 @@ tray-exit = Exit
 # Settings tabs (behind the gear)
 tab-general = General
 tab-hotkeys = Hotkeys
+tab-apps = Apps
 tab-about = About
 
 # General tab
@@ -47,6 +48,19 @@ keys-press = Press the keys…
 keys-record = Click and press the new keys
 keys-clear = Right-click to clear
 keys-moved = { $keys } was used by “{ $action }”: it moved here.
+
+# Apps tab
+apps-intro = Here words stay as you typed them: no layout fixes and no typo fixes. The hotkeys still work.
+apps-full-screen = Full-screen programs
+apps-full-screen-tip = Games, videos and anything else that covers the whole screen, taskbar included. A maximized window does not count.
+apps-remote = Remote desktops and virtual machines
+apps-remote-tip = Remote Desktop, Hyper-V, VMware, VirtualBox, TeamViewer, AnyDesk and others: the computer on the other side has a layout of its own.
+apps-list = Your programs
+apps-none = None yet
+apps-add = Add a program
+apps-add-tip = Lists the programs that are open now
+apps-add-none = No other programs are open
+apps-remove = Remove: fix words here again
 
 # About tab
 about-text = Fixes text typed in the wrong keyboard layout.

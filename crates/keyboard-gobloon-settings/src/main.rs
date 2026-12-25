@@ -8,6 +8,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod about_view;
+mod apps_view;
 mod home_view;
 mod hotkeys;
 mod languages;
@@ -133,6 +134,7 @@ pub enum View {
     Home,
     Hotkeys,
     General,
+    Apps,
     About,
 }
 
@@ -187,7 +189,7 @@ pub struct App {
 }
 
 /// The first view: `--settings` (the tray menu) opens the settings. Debug builds open the
-/// view named in `KEYBOARD_GOBLOON_VIEW` (home | hotkeys | general | about), to check
+/// view named in `KEYBOARD_GOBLOON_VIEW` (home | hotkeys | general | apps | about), to check
 /// a view by screenshot without clicking.
 fn start_view() -> View {
     if std::env::args().any(|a| a == "--settings") {
@@ -199,6 +201,7 @@ fn start_view() -> View {
     match wanted.as_deref() {
         Some("hotkeys") => View::Hotkeys,
         Some("general") => View::General,
+        Some("apps") => View::Apps,
         Some("about") => View::About,
         _ => View::Home,
     }

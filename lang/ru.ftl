@@ -8,7 +8,8 @@ tray-exit = Выход
 # Settings tabs (behind the gear)
 tab-general = Общие
 tab-hotkeys = Клавиши
-tab-about = О программе
+tab-apps = Программы
+tab-about = Инфо
 
 # General tab
 general-autostart = Запускать вместе с Windows
@@ -47,6 +48,19 @@ keys-press = Нажмите клавиши…
 keys-record = Нажмите и затем новые клавиши
 keys-clear = Правый щелчок очищает
 keys-moved = { $keys } было у действия «{ $action }»: теперь оно здесь.
+
+# Apps tab
+apps-intro = Здесь слова остаются такими, как вы их набрали: ни раскладка, ни опечатки не исправляются. Горячие клавиши работают.
+apps-full-screen = Полноэкранные программы
+apps-full-screen-tip = Игры, видео и всё, что занимает весь экран вместе с панелью задач. Развёрнутое окно не считается.
+apps-remote = Удалённые рабочие столы и виртуальные машины
+apps-remote-tip = Удалённый рабочий стол, Hyper-V, VMware, VirtualBox, TeamViewer, AnyDesk и другие: у компьютера на той стороне своя раскладка.
+apps-list = Ваши программы
+apps-none = Пока нет
+apps-add = Добавить программу
+apps-add-tip = Показывает программы, открытые сейчас
+apps-add-none = Других открытых программ нет
+apps-remove = Убрать: снова исправлять слова здесь
 
 # About tab
 about-text = Исправляет текст, набранный не в той раскладке.
