@@ -48,6 +48,18 @@ pub fn front_app() -> FrontApp {
     FrontApp { exe, full_screen }
 }
 
+/// The program of `window` by its file name: `Some(None)` for Windows' own, this process and what
+/// cannot be named; `None` for a Store app whose own window is not there yet.
+pub(super) fn program_of(window: HWND) -> Option<Option<String>> {
+    if pid_of(window) == std::process::id() {
+        return Some(None);
+    }
+    match exe_of(window) {
+        Some(exe) if exe.eq_ignore_ascii_case(STORE_FRAME) => None,
+        exe => Some(exe.filter(|e| !is_any(e, &SHELL))),
+    }
+}
+
 /// The programs with a window on the taskbar, the last used first, without this process.
 pub fn open_apps() -> Vec<String> {
     let mut windows: Vec<HWND> = Vec::new();

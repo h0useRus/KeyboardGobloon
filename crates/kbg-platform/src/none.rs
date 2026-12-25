@@ -59,6 +59,8 @@ pub fn replace(_erase: usize, _text: &str) {}
 
 pub fn mask_modifiers() {}
 
+pub fn caps_lock_off() {}
+
 pub struct PasswordFields;
 
 impl PasswordFields {
@@ -223,6 +225,8 @@ pub fn app_usage() -> Option<Usage> {
 }
 
 pub fn set_lock_overlay(_on: bool, _corner: kbg_settings::Corner) {}
+
+pub fn set_program_layouts(_on: bool) {}
 
 pub fn preview_lock_overlay() -> bool {
     false

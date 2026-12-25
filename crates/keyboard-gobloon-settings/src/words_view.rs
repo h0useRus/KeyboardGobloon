@@ -1,0 +1,159 @@
+//! The Words tab: the user's own words, which are never fixed, and replacements typed for them as
+//! a word ends. Both are added in fields above their list and removed on it.
+
+use eframe::egui::{self, RichText};
+use gob_ui::icon as glyph;
+use kbg_settings::Words;
+
+use crate::App;
+
+/// What the fields hold until it is added.
+#[derive(Default)]
+pub struct Drafts {
+    word: String,
+    from: String,
+    to: String,
+}
+
+const FROM_WIDTH: f32 = 110.0;
+
+pub fn show(app: &mut App, ui: &mut egui::Ui) {
+    if app.demo && app.settings.words == Words::default() {
+        app.settings.words = Words {
+            own: ["Gobloon", "Гоблун", "kubectl"].map(String::from).to_vec(),
+            replace: [("(c)", "©"), ("omw", "on my way")]
+                .map(|(a, b)| (a.into(), b.into()))
+                .to_vec(),
+        };
+    }
+    let changed = own_words(app, ui);
+    ui.add_space(gob_ui::SPACE_M);
+    if replacements(app, ui) | changed {
+        app.save();
+    }
+}
+
+fn title(app: &App, ui: &mut egui::Ui, title: &str, intro: &str) {
+    ui.label(RichText::new(app.i18n.tr(title)).strong());
+    ui.label(RichText::new(app.i18n.tr(intro)).small().weak());
+    ui.add_space(gob_ui::SPACE_XS);
+}
+
+fn field<'a>(text: &'a mut String, hint: String, width: f32) -> egui::TextEdit<'a> {
+    egui::TextEdit::singleline(text)
+        .hint_text(hint)
+        .desired_width(width)
+        .margin(egui::vec2(gob_ui::SPACE_S, gob_ui::SPACE_XS))
+}
+
+/// Enter in a field adds what it holds.
+fn entered(ui: &egui::Ui, response: &egui::Response) -> bool {
+    response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))
+}
+
+fn own_words(app: &mut App, ui: &mut egui::Ui) -> bool {
+    title(app, ui, "words-own", "words-own-intro");
+    let mut changed = false;
+    ui.horizontal(|ui| {
+        let ready = Words::word(&app.drafts.word).is_some();
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let add = gob_ui::icon_button(ui, ready, glyph::PLUS, &app.i18n.tr("words-add"));
+            let hint = app.i18n.tr("words-own-hint");
+            let width = ui.available_width();
+            let edit = ui.add(field(&mut app.drafts.word, hint, width));
+            if (add.clicked() || entered(ui, &edit)) && ready {
+                changed = app.settings.words.add(&app.drafts.word);
+                app.drafts.word.clear();
+                edit.request_focus();
+            }
+        });
+    });
+    ui.add_space(gob_ui::SPACE_XS);
+    let own = &mut app.settings.words.own;
+    if own.is_empty() {
+        ui.label(RichText::new(app.i18n.tr("words-own-none")).weak());
+        return changed;
+    }
+    let tip = app.i18n.tr("words-remove");
+    let mut remove = None;
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = egui::Vec2::splat(gob_ui::SPACE_XS);
+        for (i, word) in own.iter().enumerate() {
+            let chip = egui::Button::new(format!("{word}  {}", glyph::X))
+                .corner_radius(gob_ui::RADIUS)
+                .truncate();
+            if ui.add(chip).on_hover_text(&tip).clicked() {
+                remove = Some(i);
+            }
+        }
+    });
+    if let Some(i) = remove {
+        own.remove(i);
+        changed = true;
+    }
+    changed
+}
+
+fn replacements(app: &mut App, ui: &mut egui::Ui) -> bool {
+    title(app, ui, "words-replace", "words-replace-intro");
+    let mut changed = false;
+    ui.horizontal(|ui| {
+        let ready =
+            Words::word(&app.drafts.from).is_some() && Words::replacement(&app.drafts.to).is_some();
+        let from = ui.add(field(
+            &mut app.drafts.from,
+            app.i18n.tr("words-from-hint"),
+            FROM_WIDTH,
+        ));
+        ui.label(RichText::new(glyph::ARROW_RIGHT).weak());
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let add = gob_ui::icon_button(ui, ready, glyph::PLUS, &app.i18n.tr("words-add"));
+            let hint = app.i18n.tr("words-to-hint");
+            let width = ui.available_width();
+            let to = ui.add(field(&mut app.drafts.to, hint, width));
+            if (add.clicked() || entered(ui, &to)) && ready {
+                changed = app
+                    .settings
+                    .words
+                    .add_replacement(&app.drafts.from, &app.drafts.to);
+                app.drafts.from.clear();
+                app.drafts.to.clear();
+                from.request_focus();
+            }
+        });
+    });
+    ui.add_space(gob_ui::SPACE_XS);
+    let list = &mut app.settings.words.replace;
+    if list.is_empty() {
+        ui.label(RichText::new(app.i18n.tr("words-replace-none")).weak());
+        return changed;
+    }
+    let tip = app.i18n.tr("words-remove");
+    let mut remove = None;
+    for (i, (from, to)) in list.iter().enumerate() {
+        ui.horizontal(|ui| {
+            ui.allocate_ui_with_layout(
+                egui::vec2(FROM_WIDTH, ui.available_height()),
+                egui::Layout::left_to_right(egui::Align::Center),
+                |ui| {
+                    ui.set_min_width(ui.available_width());
+                    ui.add(egui::Label::new(RichText::new(from).strong()).truncate());
+                },
+            );
+            ui.label(RichText::new(glyph::ARROW_RIGHT).weak());
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if gob_ui::icon_button(ui, true, glyph::TRASH, &tip).clicked() {
+                    remove = Some(i);
+                }
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    ui.add(egui::Label::new(to).truncate());
+                });
+            });
+        });
+    }
+    if let Some(i) = remove {
+        list.remove(i);
+        changed = true;
+    }
+    changed
+}

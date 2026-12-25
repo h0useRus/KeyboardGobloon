@@ -25,9 +25,17 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   `Detector::typo`: a word of 4+ letters not in its pack (nor in another installed pack) is compared with the words one
   slip away by physical key (neighbouring key, two keys swapped, one missed or extra; candidates of 4+ letters); fixed
   when the best is Zipf >= 3.5 and 15 (x10) above the next. The engine fixes at the first space when no layout switch
-  happened (`set_modes(auto_switch, fix_typos)`); unasked fixes (`typo_unasked`) leave code characters, hyphens and
+  happened (`set_modes(Modes)`); unasked fixes (`typo_unasked`) leave code characters, hyphens and
   capitals inside a sentence (not German) alone, the FixTypo action does not; ConvertLast or the FixTypo action right after puts the word back;
-  eval.rs `eval_typos` measures it (2026-12-18: about 80 % of slips fixed, under 1 % fixed wrong, right words changed
+  case.rs = `Detector::case_slip`: Shift held too long (`ПРивет`, a known word) or Caps Lock left on with Shift
+  first (`пРИВЕТ`, any word; also `CapsLockOff`), fixed on the keys before the word is judged, so with the layout too;
+  `sentence_capital` (setting `capitals`, off by default): the first word after one that ends a sentence (a known word
+  and `.!?`, no abbreviation), measured by corpus.rs `sentence_capitals`. A fix taken back with the hotkey is not made
+  again until exit (`Engine::taken_back`, in memory only, never on disk; not for replacements and sentence capitals);
+  replace.rs = the user's replacements (whole word as typed, `Omw` for `omw`, punctuation after it; one with a symbol
+  like `(c)` in any layout), first at a word's end and without packs; `Detector::set_own_words` = the user's words:
+  never fixed, moved from the wrong layout;
+  eval.rs `eval_typos` measures typos (2026-12-18: about 80 % of slips fixed, under 1 % fixed wrong, right words changed
   0.02-0.2 %: names, slang, foreign words). Unit-tested with a
   fake US/RU `Layouts` and small packs made by kbg-pack-builder (dev-dependency)
 - crates/kbg-platform  everything OS-specific behind one interface (lib.rs re-exports `windows/` or `none.rs`):
@@ -41,6 +49,8 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   front.rs = `front_app` (exe name, a Store app's own instead of ApplicationFrameHost; full screen = covers its monitor
   without a title bar, never Windows' shell), asked before the password check (~0.1 ms), and `open_apps` for the panel's
   Apps tab. Example `front_app` prints both.
+  programs.rs = the layout last used in each program (setting `layout_per_program`, off by default): on the tray's
+  thread, at the foreground event and the tray's one-shot layout timer; by exe name, in memory only, not Windows' shell;
   inject.rs = SendInput (Backspaces + KEYEVENTF_UNICODE, dwExtraInfo "KBG0"); layouts.rs = HKLs, ToUnicodeEx with
   flag 4 (keeps dead-key state), WM_INPUTLANGCHANGEREQUEST to the foreground window, `layout_serves` (HKL vs a
   pack's KLIDs by main language); mapped.rs = read-only file mappings for packs (not private memory);
@@ -64,7 +74,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   `tray_icon` (`TrayIcon`: letters | letters-key (default) | flag | flag-key; alpha.14's `tray_flag = true` = flag),
   `lock_overlay` + `lock_overlay_corner` (`Corner`, default bottom-right), `[exclusions]` (exclusions.rs: `full_screen`,
   `remote` = a built-in list of remote desktop / VM programs, both on by default, `apps` = the user's exe names): no
-  automatic fixes there, hotkeys work
+  automatic fixes there, hotkeys work; `[words]` (words.rs: `own`, `replace` = pairs, one line each)
 - crates/kbg-pack-builder  CLI + lib, not shipped: a source folder (`source.toml`: code, KLIDs, license, alphabet, word
   lists of `word [count]`) -> `<code>.lng` (a zip) with pack.toml, words.fst (word -> Zipf x 10, 0 = no count) and
   trigrams.bin (letter-trigram costs, format in trigrams.rs), plus packs.json (size, SHA-256, URL). Deterministic zips
@@ -79,7 +89,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   timer), `kbg-engine` thread runs the
   engine; packs.rs finds `packs\<code>.lng` in the data folder and next to the exe (newer version wins), unpacks only
   the languages of installed layouts into `<data>\packs\<code>\` (when missing or another version) and maps them into a
-  `Detector` on the engine thread (one pack is enough), again after every settings save (`auto_switch`, `fix_typos` off
+  `Detector` on the engine thread (one pack is enough), again after every settings save (`auto_switch`, `fix_typos`, `fix_case`, `capitals` off
   and no typo hotkey = none);
   selection actions go through selection.rs (Ctrl+C, type the result, restore the clipboard text);
   paste as plain text (default Ctrl+Alt+V, Office's Paste Special key) = selection.rs `paste_plain`: saves every
@@ -90,17 +100,17 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   `paste`: text or files as CF_HDROP; ocr.rs = Windows.Media.Ocr in the profile's languages);
   logfile.rs; build.rs embeds version + Windows resources
 - crates/keyboard-gobloon-settings  the panel -> KeyboardGobloonSettings.exe, Monitor Gobloon's panel design (eframe
-  glow: wgpu took ~400 MB; egui + gob-ui): frameless 480 x 650 px flyout above the tray icon (one height for every view so
+  glow: wgpu took ~400 MB; egui + gob-ui): frameless 560 x 650 px flyout above the tray icon (one height for every view so
   switching never resizes it; taller content grows it, never shrinks while open) (`--at x,y`), transparent and cloaked until it fits its content, then slides in (gob-ui `Reveal`);
   closes on focus loss (posts panel-closed first), Esc, or a second tray click (the app closes it by title). Header
   (logo + name, heart = PayPal), footer (the app's memory/CPU read every second, notes for
   6 s, version). One screen, no separate settings (user's decision, unlike Monitor's): tabs.rs =
-  Home, Hotkeys, Apps, General, About, always named, all five must fit the width in every language.
+  Home, Hotkeys, Words, Apps, General, About, always named, all six must fit the width in every language.
   home_view.rs: cards as Monitor's screen cards (accent mark, strong title, small weak line, a button on the
-  right): Keyboard Gobloon (Turn on/off via the app, auto-switch, typos), then one card per installed
+  right): Keyboard Gobloon (Turn on/off via the app, auto-switch, typos, Shift/Caps slips, sentence capitals), then one card per installed
   layout with its language pack (languages.rs: Get pack loads packs.json from the `packs` release only on that click,
   downloads checked by size + SHA-256 into <data>\packs\<code>.lng, ureq over native-tls; then Update / delete).
-  Other tabs: Hotkeys (hotkeys.rs, Monitor's rows: click the keys to record
+  Other tabs: Words (words_view.rs: own words as chips, replacements), Hotkeys (hotkeys.rs, Monitor's rows: click the keys to record
   via held_keys polling, Esc cancels, Backspace or a right click clears; the app's hotkeys rest meanwhile), General (general_view.rs: switches, then
   theme icon toggles, accent colour (picker, take Windows' once = `system_accent`, reset), tray icon (tray_icons.rs: four buttons with previews from `tray_preview`), lock box corner, language), Apps (apps_view.rs: the exclusions; Add a program lists the open ones), About (about_view.rs, Monitor's: channel combo
   Releases only / Alpha builds too, update state, Check for updates / Update now). update.rs = Monitor's updater
@@ -112,7 +122,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   JSON / XML (quick-xml) / CSV-TSV tables -> JSON, files in %TEMP%\KeyboardGobloon-paste, DIB/PNG -> png, OCR. Saves on every change and posts
   `KeyboardGobloon.reload` to the app's hidden window (class `KeyboardGobloon.tray`). `KEYBOARD_GOBLOON_DEMO=1` = a
   normal window with a made-up app state, nothing saved; debug builds open the view in `KEYBOARD_GOBLOON_VIEW` =
-  home | hotkeys | general | apps | about (screenshots: PrintWindow, never clicks)
+  home | hotkeys | words | general | apps | about (screenshots: PrintWindow, never clicks)
 
 ## Rules
 - **No AI attribution, ever** (the user's top rule): no "Co-Authored-By: Claude", no "Generated with Claude Code",

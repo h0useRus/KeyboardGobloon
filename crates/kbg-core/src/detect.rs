@@ -5,6 +5,7 @@
 //! es, fr, de, pl in pairs, top 50 000 words weighted by use: false switches at most 0.021%, wrong
 //! layout caught 95.6-99.6% wherever the layouts type different letters).
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use crate::engine::Layouts;
@@ -48,6 +49,8 @@ pub enum Verdict {
 
 pub struct Detector {
     packs: Vec<(LayoutId, Arc<Pack>)>,
+    /// The user's own words, in small letters: they stay as typed.
+    own: HashSet<String>,
 }
 
 /// How a rendering fits a pack.
@@ -64,7 +67,27 @@ struct Score {
 impl Detector {
     /// `packs`: the installed layouts that have a language pack.
     pub fn new(packs: Vec<(LayoutId, Arc<Pack>)>) -> Self {
-        Self { packs }
+        Self {
+            packs,
+            own: HashSet::new(),
+        }
+    }
+
+    /// The user's own words: never fixed, and known when typed in the wrong layout.
+    pub fn set_own_words<'a>(&mut self, words: impl IntoIterator<Item = &'a str>) {
+        self.own = words.into_iter().map(str::to_lowercase).collect();
+    }
+
+    /// Whether `text` is one of the user's own words, with or without punctuation around it.
+    pub(crate) fn is_own(&self, text: &str) -> bool {
+        if self.own.is_empty() {
+            return false;
+        }
+        let text = text.to_lowercase();
+        self.own.contains(&text)
+            || self
+                .own
+                .contains(text.trim_matches(|c: char| !c.is_alphanumeric()))
     }
 
     /// The pack of `layout`'s language.
@@ -73,6 +96,11 @@ impl Detector {
             .iter()
             .find(|(l, _)| *l == layout)
             .map(|(_, p)| &**p)
+    }
+
+    /// The layouts with a pack.
+    pub(crate) fn layouts(&self) -> impl Iterator<Item = LayoutId> {
+        self.packs.iter().map(|(l, _)| *l)
     }
 
     /// The packs of the other layouts' languages.
@@ -98,12 +126,39 @@ impl Detector {
 
     /// Whether `word`, typed in `current`, belongs to another layout.
     pub fn judge(&self, word: &[Stroke], current: LayoutId, layouts: &dyn Layouts) -> Verdict {
+        if let Some(verdict) = self.judge_own(word, current, layouts) {
+            return verdict;
+        }
         // Judged first: `эту` typed in English is `'ne`, with two letters only.
         match self.judge_long(word, current, layouts) {
             Some(verdict) => verdict,
             None if self.short(word, current, layouts) => Verdict::Wait,
             None => Verdict::Stay,
         }
+    }
+
+    /// The user's own words stay; typed in the wrong layout they are moved, unless they are a word
+    /// there too.
+    fn judge_own(
+        &self,
+        word: &[Stroke],
+        current: LayoutId,
+        layouts: &dyn Layouts,
+    ) -> Option<Verdict> {
+        if self.own.is_empty() {
+            return None;
+        }
+        let typed = layouts.render(current, word)?;
+        if self.is_own(&typed) {
+            return Some(Verdict::Stay);
+        }
+        if word.len() < MIN_LETTERS || score(self.pack(current)?, &typed).hit {
+            return None;
+        }
+        self.layouts()
+            .filter(|&l| l != current)
+            .find(|&l| layouts.render(l, word).is_some_and(|t| self.is_own(&t)))
+            .map(Verdict::Switch)
     }
 
     fn judge_long(
@@ -202,7 +257,7 @@ impl Detector {
             return false;
         };
         // `2` stays `2`, also where AZERTY types `é` with that key.
-        if here == there || here.chars().any(|c| c.is_ascii_digit()) {
+        if here == there || self.is_own(&here) || here.chars().any(|c| c.is_ascii_digit()) {
             return false;
         }
         let other = score(to_pack, &there);

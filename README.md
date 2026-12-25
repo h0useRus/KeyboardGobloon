@@ -41,6 +41,14 @@ stores what you type.
   explains it (a neighbouring key, two keys swapped, a key missed or doubled) and the right word is clear;
   Pause right after puts your word back. For languages with a language pack. Password boxes are left
   alone.
+- **Capitals:** Shift held too long (`ПРивет`) and Caps Lock left on (`пРИВЕТ`) become `Привет` as the
+  word ends, and Caps Lock is turned off.
+- **Your words:** names, slang and terms you add on the Words tab are never "fixed". Your own
+  replacements (`omw` → `on my way`, `(c)` → `©`) are typed for you as the word ends.
+- **It learns:** take a fix back with Pause and that word is left alone until the app exits. It is kept in
+  memory only, never on disk.
+- **Sentence capitals**, off until you turn them on: the first word after a full stop, ! or ? gets its
+  capital letter.
 - **Not everywhere:** words stay as typed in full-screen programs such as games, in remote desktops and
   virtual machines, and in the programs you add (the Apps tab). The hotkeys still work there.
 - **Paste as plain text:** Ctrl+Alt+V pastes only the text, without the font and colours it was copied
@@ -53,6 +61,8 @@ stores what you type.
   default, or any combination or a tap of Right Ctrl), are bound on the panel's Hotkeys tab.
 - **The language in the tray** as two letters, like the Windows switcher, or as the country's flag,
   alone or on a key in your accent colour (the General tab).
+- **A layout for each program**, off until you turn it on (the General tab): return to a program and the
+  keyboard switches to the layout you last used there.
 - **Caps Lock and Num Lock on screen:** a padlock icon shows for a moment whether you just
   turned them on (closed) or off (open) (bottom right, or any corner you pick).
 - **One click on the tray icon** opens a small panel with everything on tabs: turn it on or off, your
@@ -62,7 +72,6 @@ stores what you type.
 
 ## Coming next
 
-- A user dictionary, sticky-Shift (`ПРивет`) and Caps Lock (`пРИВЕТ`) fixes.
 - A local AI that turns a rough prompt into a better one for Claude, ChatGPT or Gemini.
 
 ## Getting started

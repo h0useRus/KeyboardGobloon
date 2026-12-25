@@ -5,9 +5,10 @@ use gob_ui::icon as glyph;
 
 use crate::{App, View};
 
-const TABS: [(View, &str, &str); 5] = [
+const TABS: [(View, &str, &str); 6] = [
     (View::Home, glyph::HOUSE, "tab-home"),
     (View::Hotkeys, glyph::KEYBOARD, "tab-hotkeys"),
+    (View::Words, glyph::BOOK_OPEN, "tab-words"),
     (View::Apps, glyph::APP_WINDOW, "tab-apps"),
     (View::General, glyph::SLIDERS_HORIZONTAL, "tab-general"),
     (View::About, glyph::INFO, "tab-about"),
@@ -32,6 +33,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                         }
                     }
                 }
+                View::Words => crate::words_view::show(app, ui),
                 View::Apps => crate::apps_view::show(app, ui),
                 View::General => crate::general_view::show(app, ui),
                 View::About => crate::about_view::show(app, ui),
@@ -43,7 +45,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
 
 fn row(app: &mut App, ui: &mut egui::Ui) {
     ui.horizontal(|ui| {
-        // Five named tabs fit the panel's width in the longer languages too.
+        // Six named tabs fit the panel's width in the longer languages too.
         ui.spacing_mut().item_spacing.x = gob_ui::SPACE_XS;
         ui.spacing_mut().button_padding.x = gob_ui::SPACE_S;
         // The open tab's name in plain white (dark in the light theme): the accent is only its

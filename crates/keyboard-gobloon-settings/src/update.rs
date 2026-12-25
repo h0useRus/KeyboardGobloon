@@ -522,17 +522,16 @@ fn sha256_hex(bytes: &[u8]) -> String {
         .collect()
 }
 
-/// Starts the update; the panel closes right after. The app is asked to exit first. Installed:
-/// the new installer runs silently, waits for both to exit and starts the app again. Portable:
-/// the files are swapped (running exes are renamed aside) and the new app starts once the old
+/// Starts the update; the panel closes right after. Installed: the new installer runs silently,
+/// asks the app to exit, waits for both and starts the app again. Portable: the files are swapped
+/// (running exes are renamed aside), the app is asked to exit and the new one starts once the old
 /// one is gone.
 pub fn apply(prepared: &Prepared) -> Result<(), String> {
     match prepared {
         Prepared::Installer(setup) => {
-            // The installer waits for the app to exit: it is asked only once the installer runs,
-            // so a setup that cannot start leaves the app running.
+            // The installer closes the app itself, once it really installs: a copy for all users
+            // asks for administrator rights first, and refusing them leaves the app running.
             kbg_platform::run_installer(setup)?;
-            kbg_platform::quit_app();
             // Also a panel left open during the check on start: the installer gives up on it, and
             // the app would stay closed.
             kbg_platform::close_window(crate::APP_NAME);

@@ -12,9 +12,9 @@ use std::sync::mpsc::{Receiver, sync_channel};
 use std::sync::{PoisonError, RwLock};
 
 use gob_i18n::I18n;
-use kbg_core::{Command, Engine, Input, Layouts};
+use kbg_core::{Command, Engine, Input, Layouts, Modes};
 use kbg_platform::{SystemLayouts, TrayEvent, TrayMenu};
-use kbg_settings::{Exclusions, Hotkeys, PasteAs, Settings};
+use kbg_settings::{Exclusions, Hotkeys, PasteAs, Settings, Words};
 
 pub const APP_NAME: &str = "Keyboard Gobloon";
 /// Set by build.rs: CI's release version, else git describe, else the crate version.
@@ -31,13 +31,20 @@ const SETTINGS_EXE: &str = "KeyboardGobloonSettings.exe";
 /// Room for bursts of keys while the engine thread is busy typing a conversion.
 const INPUT_QUEUE: usize = 256;
 
-/// Bumped when the engine thread must load the language packs again (start, settings saved);
-/// 0 = neither auto-switching nor typo fixing.
+/// Bumped when the engine thread must load the language packs and the user's words again (start,
+/// settings saved).
 static DETECTOR: AtomicU32 = AtomicU32::new(0);
-/// What the engine does as words end: [`AUTO_SWITCH`] and [`FIX_TYPOS`].
+/// What the engine does as words end: [`AUTO_SWITCH`] and the bits after it.
 static MODES: AtomicU8 = AtomicU8::new(0);
 const AUTO_SWITCH: u8 = 1;
 const FIX_TYPOS: u8 = 2;
+const FIX_CASE: u8 = 4;
+/// The language packs are needed; else none is loaded.
+const PACKS: u8 = 8;
+const CAPITALS: u8 = 16;
+
+/// The user's own words and replacements.
+static WORDS: RwLock<Option<Words>> = RwLock::new(None);
 
 /// Where words are not fixed by themselves; read only when one is about to be.
 static EXCLUSIONS: RwLock<Option<Exclusions>> = RwLock::new(None);
@@ -59,16 +66,15 @@ fn excluded() -> bool {
 fn want_detector(settings: &Settings) {
     static NEXT: AtomicU32 = AtomicU32::new(1);
     let modes = (if settings.auto_switch { AUTO_SWITCH } else { 0 })
-        | (if settings.fix_typos { FIX_TYPOS } else { 0 });
-    MODES.store(modes, Ordering::Relaxed);
+        | (if settings.fix_typos { FIX_TYPOS } else { 0 })
+        | (if settings.fix_case { FIX_CASE } else { 0 })
+        | (if settings.capitals { CAPITALS } else { 0 });
     // Packs also for the typo hotkey alone.
-    let on = modes != 0 || settings.hotkeys.fix_typo.is_some();
-    let wanted = if on {
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    } else {
-        0
-    };
-    DETECTOR.store(wanted, Ordering::Relaxed);
+    let packs = modes != 0 || settings.hotkeys.fix_typo.is_some();
+    MODES.store(modes | if packs { PACKS } else { 0 }, Ordering::Relaxed);
+    *WORDS.write().unwrap_or_else(PoisonError::into_inner) = Some(settings.words.clone());
+    // Last, and seen with everything above.
+    DETECTOR.store(NEXT.fetch_add(1, Ordering::Relaxed), Ordering::Release);
 }
 
 /// Folder of settings and the log (a portable copy keeps them next to the exe).
@@ -158,14 +164,21 @@ fn run_engine(rx: Receiver<Input>) {
     let mut engine = Engine::new();
     let mut loaded = 0;
     let mut load_packs = |engine: &mut Engine| {
-        let wanted = DETECTOR.load(Ordering::Relaxed);
+        let wanted = DETECTOR.load(Ordering::Acquire);
         if wanted != loaded {
             loaded = wanted;
             // Unmaps the old packs first: unpacking a new version replaces their files.
             engine.set_detector(None);
-            let detector = (wanted != 0)
+            let words = WORDS.read().unwrap_or_else(PoisonError::into_inner).clone();
+            let words = words.unwrap_or_default();
+            engine.set_replacements(&words.replace);
+            let detector = (MODES.load(Ordering::Relaxed) & PACKS != 0)
                 .then(|| packs::detector(&layouts.installed()))
-                .flatten();
+                .flatten()
+                .map(|mut detector| {
+                    detector.set_own_words(words.own.iter().map(String::as_str));
+                    detector
+                });
             engine.set_detector(detector);
         }
     };
@@ -183,7 +196,12 @@ fn run_engine(rx: Receiver<Input>) {
         }
         load_packs(&mut engine);
         let modes = MODES.load(Ordering::Relaxed);
-        engine.set_modes(modes & AUTO_SWITCH != 0, modes & FIX_TYPOS != 0);
+        engine.set_modes(Modes {
+            auto_switch: modes & AUTO_SWITCH != 0,
+            fix_typos: modes & FIX_TYPOS != 0,
+            fix_case: modes & FIX_CASE != 0,
+            capitals: modes & CAPITALS != 0,
+        });
         let commands = engine.handle(input, &layouts);
         // A fix nobody asked for (a hotkey is asked for) never touches an excluded program or a
         // password. Nor is it typed when the user went on during the check: it would erase the
@@ -200,6 +218,7 @@ fn run_engine(rx: Receiver<Input>) {
             match command {
                 Command::Replace { erase, text } => kbg_platform::replace(erase, &text),
                 Command::SwitchLayout(layout) => kbg_platform::switch_layout(layout),
+                Command::CapsLockOff => kbg_platform::caps_lock_off(),
                 Command::ConvertSelection => {
                     let mut target = None;
                     kbg_platform::transform_selection(|text| {
@@ -244,6 +263,7 @@ fn main() {
     let texts = i18n(&settings);
     let menu = tray_menu(&texts, &settings);
     set_lock_overlay(&settings);
+    kbg_platform::set_program_layouts(settings.layout_per_program);
     let (tx, rx) = sync_channel(INPUT_QUEUE);
     let Some(hook) = kbg_platform::start_input(tx) else {
         log::error!("no keyboard input: exiting");
@@ -266,6 +286,7 @@ fn main() {
             let texts = i18n(&new);
             kbg_platform::set_tray_menu(tray_menu(&texts, &new));
             set_lock_overlay(&new);
+            kbg_platform::set_program_layouts(new.layout_per_program);
             log::info!("settings reloaded");
             *settings.borrow_mut() = new;
         }

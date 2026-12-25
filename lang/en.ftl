@@ -8,6 +8,7 @@ tray-exit = Exit
 # Panel: tabs
 tab-home = Home
 tab-hotkeys = Hotkeys
+tab-words = Words
 tab-apps = Apps
 tab-general = General
 tab-about = About
@@ -18,6 +19,10 @@ general-auto-switch = Fix words typed in the wrong layout
 general-auto-switch-tip = When a word ends, Keyboard Gobloon retypes it in the right layout and switches to it. Pause right after undoes it. Works for languages with a language pack (English, Russian).
 general-fix-typos = Fix typos as you type
 general-fix-typos-tip = When a word ends and is not in the dictionary, Keyboard Gobloon fixes a slip of a finger (a neighbouring key, two keys swapped, a key missed or doubled) when the right word is clear. Pause right after puts the word back. Works for languages with a language pack.
+general-fix-case = Fix slips of Shift and Caps Lock
+general-fix-case-tip = Shift held too long (THis) and Caps Lock left on (tHIS) become This as the word ends, and Caps Lock is turned off. Pause right after puts the word back. Works for languages with a language pack.
+general-capitals = Start sentences with a capital letter
+general-capitals-tip = The first word after a full stop, ! or ? gets its capital letter as it ends. The first word after Enter or a click stays as typed. Pause right after puts it back. Works for languages with a language pack.
 general-language = Language
 general-theme = Theme
 general-accent = Accent colour
@@ -63,6 +68,18 @@ apps-add = Add a program
 apps-add-tip = Lists the programs that are open now
 apps-add-none = No other programs are open
 apps-remove = Remove: fix words here again
+
+words-own = Your words
+words-own-intro = Never fixed: names, slang, terms. Typed in the wrong layout, they are recognised like any other word.
+words-own-hint = A word
+words-own-none = None yet
+words-replace = Replacements
+words-replace-intro = Typed for you when the word ends. Pause right after puts back what you typed.
+words-from-hint = omw
+words-to-hint = on my way
+words-replace-none = None yet
+words-add = Add
+words-remove = Remove
 
 # About tab
 about-text = Fixes text typed in the wrong keyboard layout.
@@ -129,6 +146,8 @@ home-not-fixed = Only the hotkeys fix words in this language
 home-pack-get = Get pack
 home-pack-get-tip = Downloads this language's pack from the app's GitHub releases, to fix words typed in the wrong layout
 
+general-layout-per-program = Remember the layout of each program
+general-layout-per-program-tip = When you return to a program, the keyboard switches to the layout you last used there. A program opened for the first time keeps the current one. Forgotten when Keyboard Gobloon exits.
 general-lock-overlay = Show Caps Lock and Num Lock on screen
 general-lock-overlay-tip = For a moment after you press Caps Lock or Num Lock, a padlock icon shows whether it is now on (closed) or off (open).
 general-lock-corner = Lock keys box

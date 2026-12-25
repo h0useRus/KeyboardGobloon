@@ -37,7 +37,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
-use super::{flags, hook, icon, layouts};
+use super::{flags, hook, icon, layouts, programs};
 use kbg_settings::TrayIcon;
 
 use crate::{TrayEvent, TrayMenu};
@@ -313,8 +313,11 @@ fn refresh(window: HWND) {
         }
         let data = icon_data(window, new_icon, &tooltip);
         let message = if tray.added { NIM_MODIFY } else { NIM_ADD };
-        // SAFETY: the struct is fully initialized and outlives the call.
-        if unsafe { Shell_NotifyIconW(message, &data) }.as_bool() {
+        // SAFETY: the struct is fully initialized and outlives the calls.
+        let send = |message| unsafe { Shell_NotifyIconW(message, &data) }.as_bool();
+        // The taskbar also says it was created when the screen's scale changes: the icon is still
+        // there then and cannot be added, only changed.
+        if send(message) || (!tray.added && send(NIM_MODIFY)) {
             tray.added = true;
         } else if !tray.added {
             log::warn!("tray icon could not be added");
@@ -382,6 +385,7 @@ unsafe extern "system" fn foreground_changed(
     _thread: u32,
     _time: u32,
 ) {
+    programs::window_changed();
     notify_input();
 }
 
@@ -421,6 +425,9 @@ unsafe extern "system" fn window_proc(
             // SAFETY: our own timer.
             let _ = unsafe { KillTimer(Some(window), TIMER_LAYOUT) };
             refresh(window);
+            if programs::note_layout() {
+                notify_input();
+            }
         }
         WM_SETTINGCHANGE | WM_DISPLAYCHANGE => {
             // The icon size may have changed.

@@ -4,6 +4,7 @@
 
 mod exclusions;
 mod hotkey;
+mod words;
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -12,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 pub use exclusions::Exclusions;
 pub use hotkey::{Hotkey, is_modifier, key_code, key_name};
+pub use words::Words;
 
 pub const FILE: &str = "settings.gob";
 /// A copy of a settings file that could not be read, made before it is replaced.
@@ -338,6 +340,12 @@ pub struct Settings {
     pub auto_switch: bool,
     /// Fix typos as words end (needs the language's pack).
     pub fix_typos: bool,
+    /// Fix slips of Shift and Caps Lock as words end (needs the language's pack).
+    pub fix_case: bool,
+    /// Start sentences with a capital letter (needs the language's pack).
+    pub capitals: bool,
+    /// Each program gets back the layout last used in it.
+    pub layout_per_program: bool,
     /// Show Caps Lock and Num Lock changes on the screen for a moment.
     pub lock_overlay: bool,
     pub lock_overlay_corner: Corner,
@@ -351,6 +359,7 @@ pub struct Settings {
     pub debug_log: bool,
     /// Where words are not fixed by themselves.
     pub exclusions: Exclusions,
+    pub words: Words,
     pub hotkeys: Hotkeys,
 }
 
@@ -366,6 +375,9 @@ impl Default for Settings {
             accent: None,
             auto_switch: true,
             fix_typos: true,
+            fix_case: true,
+            capitals: false,
+            layout_per_program: false,
             lock_overlay: true,
             lock_overlay_corner: Corner::default(),
             tray_icon: TrayIcon::default(),
@@ -373,6 +385,7 @@ impl Default for Settings {
             update_channel: UpdateChannel::default(),
             debug_log: false,
             exclusions: Exclusions::default(),
+            words: Words::default(),
             hotkeys: Hotkeys::default(),
         }
     }
@@ -440,6 +453,15 @@ impl Settings {
         if let Some(Ok(v)) = field("fix_typos").map(toml::Value::try_into) {
             settings.fix_typos = v;
         }
+        if let Some(Ok(v)) = field("fix_case").map(toml::Value::try_into) {
+            settings.fix_case = v;
+        }
+        if let Some(Ok(v)) = field("capitals").map(toml::Value::try_into) {
+            settings.capitals = v;
+        }
+        if let Some(Ok(v)) = field("layout_per_program").map(toml::Value::try_into) {
+            settings.layout_per_program = v;
+        }
         if let Some(Ok(v)) = field("lock_overlay").map(toml::Value::try_into) {
             settings.lock_overlay = v;
         }
@@ -460,6 +482,9 @@ impl Settings {
         }
         if let Some(toml::Value::Table(exclusions)) = field("exclusions") {
             settings.exclusions = Exclusions::from_table(&exclusions);
+        }
+        if let Some(toml::Value::Table(words)) = field("words") {
+            settings.words = Words::from_table(&words);
         }
         if let Some(toml::Value::Table(hotkeys)) = field("hotkeys") {
             for (name, value) in hotkeys {
@@ -505,6 +530,9 @@ mod tests {
             theme: Theme::Dark,
             accent: Some([200, 100, 50]),
             auto_switch: false,
+            fix_case: false,
+            capitals: true,
+            layout_per_program: true,
             lock_overlay: false,
             lock_overlay_corner: Corner::TopCenter,
             tray_icon: TrayIcon::FlagKey,
@@ -569,6 +597,12 @@ mod tests {
         );
         assert_eq!(s.theme, Theme::System);
         assert!(s.auto_switch);
+        assert!(s.fix_case);
+        assert!(!s.capitals);
+        assert!(!s.layout_per_program);
+        assert!(Settings::parse("theme = 1\nlayout_per_program = true\n").layout_per_program);
+        assert!(Settings::parse("theme = 1\ncapitals = true\n").capitals);
+        assert!(!Settings::parse("theme = 1\nfix_case = false\n").fix_case);
         assert_eq!(s.accent, None);
         assert!(s.lock_overlay);
         let channel =

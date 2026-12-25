@@ -21,6 +21,8 @@ use std::os::windows::ffi::OsStrExt;
 use windows::Win32::System::DataExchange::RegisterClipboardFormatW;
 use windows::core::{PCWSTR, w};
 
+use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetForegroundWindow};
+
 use super::inject;
 use crate::{ClipboardImage, Pasted};
 
@@ -37,6 +39,16 @@ const MAX_SAVED: usize = 32 << 20;
 const HANDLE_FORMATS: [u32; 8] = [2, 3, 9, 14, 0x80, 0x82, 0x83, 0x8E];
 /// OLE's own formats point into the program that copied: copied bytes would mean nothing.
 const OLE_FORMATS: [&str; 2] = ["DataObject", "Ole Private Data"];
+/// Window classes of terminals: Windows' console, Windows Terminal, mintty (Git Bash), PuTTY, ConEmu.
+const TERMINALS: [&str; 5] = [
+    "ConsoleWindowClass",
+    "CASCADIA_HOSTING_WINDOW_CLASS",
+    "mintty",
+    "PuTTY",
+    "VirtualConsoleClass",
+];
+/// In what VS Code adds to a copy made without a selection (the whole line).
+const EMPTY_SELECTION: &str = "\"isFromEmptySelection\":true";
 
 /// The clipboard, open for as long as this lives. Other programs may hold it a moment: tries a
 /// few times.
@@ -348,17 +360,49 @@ impl Drop for Clipboard {
     }
 }
 
+/// Whether the window in front is a terminal.
+fn terminal_in_front() -> bool {
+    let mut class = [0u16; 128];
+    // SAFETY: the buffer is as long as the slice says; no window gives no name.
+    let len = unsafe { GetClassNameW(GetForegroundWindow(), &mut class) }.max(0) as usize;
+    let class = String::from_utf16_lossy(class.get(..len).unwrap_or(&[]));
+    TERMINALS.contains(&class.as_str())
+}
+
+/// Whether VS Code's data for a copy (UTF-16 text somewhere in it) says nothing was selected.
+fn from_empty_selection(data: &[u8]) -> bool {
+    let mark: Vec<u8> = EMPTY_SELECTION
+        .encode_utf16()
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    data.windows(mark.len()).any(|part| part == mark)
+}
+
+impl Clipboard {
+    /// The copied text is the line of the caret, which editors copy when nothing is selected (VS
+    /// Code and Visual Studio say so): typed over nothing, it would be there twice.
+    fn is_whole_line(&self) -> bool {
+        let bytes = |name| registered(name).and_then(|f| self.bytes(f));
+        bytes(w!("Chromium Web Custom MIME Data Format")).is_some_and(|b| from_empty_selection(&b))
+            || registered(w!("VisualStudioEditorOperationsLineCutCopyClipboardTag"))
+                // SAFETY: a plain query.
+                .is_some_and(|f| unsafe { IsClipboardFormatAvailable(f) }.is_ok())
+    }
+}
+
 /// Copies the selection, gives it to `change` and types the result over it (pastes it when it has
 /// several lines). Nothing happens
 /// when nothing is selected, or `change` returns `None`. The clipboard's text is restored; other
 /// clipboard contents (a picture) are replaced by the copied selection.
 pub fn transform(change: impl FnOnce(&str) -> Option<String>) {
+    // A paste still putting the clipboard back would look like the copied selection.
+    let _lock = PasteLock::take();
     inject::release_modifiers();
     let saved = Clipboard::open().map(|c| c.text());
     let Some(saved) = saved else { return };
     // SAFETY: a plain counter.
     let before = unsafe { GetClipboardSequenceNumber() };
-    inject::copy();
+    inject::copy(terminal_in_front());
     let start = Instant::now();
     // SAFETY: as above.
     while unsafe { GetClipboardSequenceNumber() } == before {
@@ -369,7 +413,10 @@ pub fn transform(change: impl FnOnce(&str) -> Option<String>) {
         std::thread::sleep(Duration::from_millis(10));
     }
     // No text (files, a picture): nothing to type, but the clipboard still gets its text back.
-    let selected = Clipboard::open().and_then(|c| c.text());
+    // Nor for a line copied without a selection.
+    let selected = Clipboard::open()
+        .filter(|c| !c.is_whole_line())
+        .and_then(|c| c.text());
     if let Some(changed) = selected.as_deref().and_then(change) {
         if changed.contains('\n') {
             // Pasted: typed line breaks are Enter keys, which send a message in a chat.
@@ -395,5 +442,26 @@ pub fn transform(change: impl FnOnce(&str) -> Option<String>) {
             Some(text) => clipboard.set_text(text),
             None => log::info!("clipboard held no text before: the copied selection stays on it"),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_line_copied_without_a_selection_is_known() {
+        let data = |json: &str| -> Vec<u8> {
+            let text = format!("vscode-editor-data{json}");
+            let units = text.encode_utf16().flat_map(u16::to_le_bytes);
+            [1u8, 0, 0].into_iter().chain(units).collect()
+        };
+        assert!(from_empty_selection(&data(
+            r#"{"version":1,"isFromEmptySelection":true,"mode":"rust"}"#
+        )));
+        assert!(!from_empty_selection(&data(
+            r#"{"version":1,"isFromEmptySelection":false,"mode":"rust"}"#
+        )));
+        assert!(!from_empty_selection(&[]));
     }
 }

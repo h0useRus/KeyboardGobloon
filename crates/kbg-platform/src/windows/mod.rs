@@ -10,6 +10,7 @@ mod ocr;
 mod overlay;
 mod panel;
 mod password;
+mod programs;
 mod selection;
 mod system;
 mod tray;
@@ -22,7 +23,7 @@ use windows::Win32::System::SystemInformation::GetLocalTime;
 
 pub use front::{front_app, open_apps};
 pub use hook::{InputHook, enabled, set_enabled, set_hotkeys, start as start_input};
-pub use inject::{mask_modifiers, replace};
+pub use inject::{caps_lock_off, mask_modifiers, replace};
 pub use instance::claim as claim_instance;
 pub use layouts::language_name;
 pub use layouts::{SystemLayouts, language_letters, layout_serves, switch as switch_layout};
@@ -31,6 +32,7 @@ pub use ocr::recognize_text;
 pub use overlay::{configure as set_lock_overlay, sample as sample_lock_overlay};
 pub use panel::{animations, app_usage, cloak, close_window, cursor, own_usage, work_area_at};
 pub use password::PasswordFields;
+pub use programs::configure as set_program_layouts;
 pub use selection::{
     clipboard_html, clipboard_image, clipboard_text, paste, paste_plain,
     transform as transform_selection,
