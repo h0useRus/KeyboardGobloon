@@ -1,0 +1,1 @@
+The result is for Gemini. Start with the task in one direct sentence. For a request with several parts, follow it with a short bulleted list of context and requirements, then one line on the format of the answer. No headings, no XML tags.

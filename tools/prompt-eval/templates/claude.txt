@@ -1,0 +1,1 @@
+The result is for Claude. For a request with several parts, state the task first, then use only the XML tags that are needed: <context>, <task>, <constraints>, <output_format>. Tag names stay in English.

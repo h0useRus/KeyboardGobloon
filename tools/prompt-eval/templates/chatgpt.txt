@@ -1,0 +1,1 @@
+The result is for ChatGPT. For a request with several parts, use short Markdown sections (## headings), only the ones that are needed: Task, Context, Constraints, Output format, translated into the language of the prompt.

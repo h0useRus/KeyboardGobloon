@@ -1,0 +1,59 @@
+# Shown to the model before the real prompt, those in the prompt's language; none of them is in prompts.toml.
+[[en]]
+rough = "how many ml in a cup"
+claude = "How many millilitres are in one cup?"
+chatgpt = "How many millilitres are in one cup?"
+gemini = "How many millilitres are in one cup?"
+[[en]]
+rough = "write hotel review, stayed 4 nights in may, breakfast great, noisy at night, keep it short"
+claude = """
+<task>
+Write a short review of [hotel name].
+</task>
+<context>
+- I stayed there for 4 nights in May.
+- Good: the breakfast was great.
+- Bad: it was noisy at night.
+</context>"""
+chatgpt = """
+## Task
+Write a short review of [hotel name].
+
+## Context
+- I stayed there for 4 nights in May.
+- Good: the breakfast was great.
+- Bad: it was noisy at night."""
+gemini = """
+Write a short review of [hotel name].
+- I stayed there for 4 nights in May.
+- Good: the breakfast was great.
+- Bad: it was noisy at night."""
+[[ru]]
+rough = "сколько мл в стакане"
+claude = "Сколько миллилитров в одном стакане?"
+chatgpt = "Сколько миллилитров в одном стакане?"
+gemini = "Сколько миллилитров в одном стакане?"
+[[ru]]
+rough = "напиши отзыв на отель, были 4 ночи в мае, завтрак супер, шумно ночью, коротко"
+claude = """
+<task>
+Напиши короткий отзыв на отель [название отеля].
+</task>
+<context>
+- Мы прожили там 4 ночи в мае.
+- Понравилось: отличный завтрак.
+- Не понравилось: ночью шумно.
+</context>"""
+chatgpt = """
+## Задача
+Напиши короткий отзыв на отель [название отеля].
+
+## Контекст
+- Мы прожили там 4 ночи в мае.
+- Понравилось: отличный завтрак.
+- Не понравилось: ночью шумно."""
+gemini = """
+Напиши короткий отзыв на отель [название отеля].
+- Мы прожили там 4 ночи в мае.
+- Понравилось: отличный завтрак.
+- Не понравилось: ночью шумно."""
