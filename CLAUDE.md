@@ -70,7 +70,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   real packs: unzip the .lng files to target/packs/<code>/, write target/pack-data/eval-<code>.txt (wordfreq top 50 000, `word freq`),
   `cargo test --release -p kbg-core eval -- --ignored --nocapture` (eval.rs: US/RU/ES/AZERTY/QWERTZ key tables)
 - crates/keyboard-gobloon  background exe -> KeyboardGobloon.exe: main thread = tray loop (tray.rs: language icon, letters or
-  the country's flag, alone or on the green key (`tray_icon`; letters alone are white or dark by the taskbar's theme), drawn by icon.rs, one-shot timer after key-ups/clicks/foreground changes, no idle
+  the country's flag, alone or on the key (`tray_icon`; the key is green or the picked `accent`; letters alone are white or dark by the taskbar's theme), drawn by icon.rs, one-shot timer after key-ups/clicks/foreground changes, no idle
   timer), `kbg-engine` thread runs the
   engine; packs.rs finds `packs\<code>.lng` in the data folder and next to the exe (newer version wins), unpacks only
   the languages of installed layouts into `<data>\packs\<code>\` (when missing or another version) and maps them into a
@@ -85,18 +85,19 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   `paste`: text or files as CF_HDROP; ocr.rs = Windows.Media.Ocr in the profile's languages);
   logfile.rs; build.rs embeds version + Windows resources
 - crates/keyboard-gobloon-settings  the panel -> KeyboardGobloonSettings.exe, Monitor Gobloon's panel design (eframe
-  glow: wgpu took ~400 MB; egui + gob-ui): frameless 400 x 650 px flyout above the tray icon (one height for every view so
-  switching never resizes it; taller content grows it, never shrinks while open) (`--at x,y`; `--settings` from
-  the menu opens on General), transparent and cloaked until it fits its content, then slides in (gob-ui `Reveal`);
+  glow: wgpu took ~400 MB; egui + gob-ui): frameless 480 x 650 px flyout above the tray icon (one height for every view so
+  switching never resizes it; taller content grows it, never shrinks while open) (`--at x,y`), transparent and cloaked until it fits its content, then slides in (gob-ui `Reveal`);
   closes on focus loss (posts panel-closed first), Esc, or a second tray click (the app closes it by title). Header
-  (logo + name / back + Settings, heart = PayPal, gear), footer (the app's memory/CPU read every second, notes for
-  6 s, version). home_view.rs: cards as Monitor's screen cards (accent mark, strong title, small weak line, a button on the
-  right): Keyboard Gobloon (Turn on/off via the app, auto-switch, hotkeys at a glance), then one card per installed
+  (logo + name, heart = PayPal), footer (the app's memory/CPU read every second, notes for
+  6 s, version). One screen, no separate settings (user's decision, unlike Monitor's): tabs.rs =
+  Home, Hotkeys, Apps, General, About, always named, all five must fit the width in every language.
+  home_view.rs: cards as Monitor's screen cards (accent mark, strong title, small weak line, a button on the
+  right): Keyboard Gobloon (Turn on/off via the app, auto-switch, typos), then one card per installed
   layout with its language pack (languages.rs: Get pack loads packs.json from the `packs` release only on that click,
   downloads checked by size + SHA-256 into <data>\packs\<code>.lng, ureq over native-tls; then Update / delete).
-  settings_view.rs tabs as Monitor's (always named): Hotkeys (hotkeys.rs, Monitor's rows: click the keys to record
-  via held_keys polling, Esc cancels, Backspace or a right click clears; the app's hotkeys rest meanwhile), General (switches, then
-  theme icon toggles, accent colour, tray icon (tray_icons.rs: four buttons with previews from `tray_preview`), lock box corner, language), Apps (apps_view.rs: the exclusions; Add a program lists the open ones), About (about_view.rs, Monitor's: channel combo
+  Other tabs: Hotkeys (hotkeys.rs, Monitor's rows: click the keys to record
+  via held_keys polling, Esc cancels, Backspace or a right click clears; the app's hotkeys rest meanwhile), General (general_view.rs: switches, then
+  theme icon toggles, accent colour (picker, take Windows' once = `system_accent`, reset), tray icon (tray_icons.rs: four buttons with previews from `tray_preview`), lock box corner, language), Apps (apps_view.rs: the exclusions; Add a program lists the open ones), About (about_view.rs, Monitor's: channel combo
   Releases only / Alpha builds too, update state, Check for updates / Update now). update.rs = Monitor's updater
   (GitHub API, release pages when it refuses, SHA-256 digests, installer or portable swap by files.gob; settings.gob
   never touched): the panel does it so the app has no HTTP client; on start the app runs `KeyboardGobloonSettings.exe
@@ -134,7 +135,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   `python tools/icon.py` renders it with headless Chrome into the .ico (all sizes) and the 256 px PNG, and
   assets/icon/lock/*.svg (the lock keys box icons: caps/num on/off, neutral, no goblin) into 128 px PNGs; their
   variants are in assets/icon/drafts/lock (preview.html). Drafts of
-  rejected variants in assets/icon/drafts. The tray never shows the logo: a plain green keycap with the language as two
+  rejected variants in assets/icon/drafts. The tray never shows the logo: a plain keycap (green, or the picked accent) with the language as two
   letters or the country flag (drafts/tray-*.svg; the user approved that design).
 - Repo files as Monitor Gobloon's: .github/CONTRIBUTING.md (crates table, translations, packs), ISSUE_TEMPLATE (bug,
   idea), pull_request_template.md, docs/CODE_SIGNING.md (SignPath policy + privacy: updates and Get pack on Home

@@ -11,7 +11,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: Settings → About shows it, e.g. `0.2.0` or `0.2.0-alpha.12`.
+      description: The About tab shows it, e.g. `0.2.0` or `0.2.0-alpha.12`.
       placeholder: 0.2.0
     validations:
       required: true

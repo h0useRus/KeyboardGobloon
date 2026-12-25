@@ -38,7 +38,7 @@ stores what you type.
   Pause right after puts your word back. For languages with a language pack. Password boxes are left
   alone.
 - **Not everywhere:** words stay as typed in full-screen programs such as games, in remote desktops and
-  virtual machines, and in the programs you add (settings → Apps). The hotkeys still work there.
+  virtual machines, and in the programs you add (the Apps tab). The hotkeys still work there.
 - **Paste as plain text:** Ctrl+Alt+V pastes only the text, without the font and colours it was copied
   with (no dark background from a dark app); Ctrl+V still pastes everything.
 - **More ways to paste**, each off until you give it keys on the Hotkeys tab: as Markdown (from a web
@@ -46,13 +46,13 @@ stores what you type.
   Explorer, a chat or an e-mail), and the text in a copied picture (Windows' own text recognition).
   All of it on your computer: nothing is sent anywhere.
 - **Every hotkey is yours:** all actions, including switching the layout (Windows' own keys by
-  default, or any combination or a tap of Right Ctrl), are bound in the panel's settings → Hotkeys.
+  default, or any combination or a tap of Right Ctrl), are bound on the panel's Hotkeys tab.
 - **The language in the tray** as two letters, like the Windows switcher, or as the country's flag,
-  alone or on a green key (settings → General).
+  alone or on a key in your accent colour (the General tab).
 - **Caps Lock and Num Lock on screen:** a padlock icon shows for a moment whether you just
   turned them on (closed) or off (open) (bottom right, or any corner you pick).
-- **One click on the tray icon** opens a small panel: turn it on or off, see your layouts and their
-  language packs, your hotkeys, and the settings behind the gear.
+- **One click on the tray icon** opens a small panel with everything on tabs: turn it on or off, your
+  layouts and their language packs, hotkeys, excluded programs, looks and updates.
 - **Updates itself** from GitHub releases on start (or from About → Check for updates), final
   releases only or alpha builds too; installed and portable copies alike.
 
