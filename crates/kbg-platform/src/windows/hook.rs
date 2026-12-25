@@ -93,6 +93,8 @@ fn hotkey_action(matches: impl Fn(&Hotkey) -> bool) -> Option<Action> {
 struct State {
     tx: SyncSender<Input>,
     mods: u8,
+    /// The layout has an AltGr and it went down: Windows sent the fake left Ctrl ahead of it.
+    altgr: bool,
     caps: bool,
     /// Caps Lock is held: its auto-repeat does not toggle it again.
     caps_down: bool,
@@ -224,6 +226,7 @@ impl State {
         }
         self.last_key = info.time;
         if vk == VK_LCONTROL && info.scanCode == ALTGR_FAKE_CTRL {
+            self.altgr = down;
             return false;
         }
         if !down {
@@ -267,8 +270,15 @@ impl State {
             // Auto-repeat of a hotkey: kept from the programs, run once.
             return true;
         }
+        let key = Key {
+            scan: (info.scanCode & 0xFF) as u16,
+            extended: info.flags.0 & LLKHF_EXTENDED.0 != 0,
+        };
+        // AltGr types a character with it (`ć`, `€`, `@`): not the hotkey with Alt.
+        let types = self.altgr && self.mods & ALT_R != 0 && key.is_text();
         let pressed = self.hotkey(vk);
-        if let Some(action) = hotkey_action(|h| *h == pressed && !h.is_tap())
+        if !types
+            && let Some(action) = hotkey_action(|h| *h == pressed && !h.is_tap())
             && (enabled() || action == Action::ToggleEnabled)
         {
             self.swallowed = Some(vk);
@@ -296,21 +306,15 @@ impl State {
             Input::Backspace
         } else if vk == VK_SPACE {
             Input::Space
+        } else if key.is_text() {
+            Input::Text(Stroke {
+                key,
+                shift: self.mods & (SHIFT_L | SHIFT_R) != 0,
+                caps: self.caps,
+                altgr: self.mods & ALT_R != 0,
+            })
         } else {
-            let key = Key {
-                scan: (info.scanCode & 0xFF) as u16,
-                extended: info.flags.0 & LLKHF_EXTENDED.0 != 0,
-            };
-            if key.is_text() {
-                Input::Text(Stroke {
-                    key,
-                    shift: self.mods & (SHIFT_L | SHIFT_R) != 0,
-                    caps: self.caps,
-                    altgr: self.mods & ALT_R != 0,
-                })
-            } else {
-                Input::Break
-            }
+            Input::Break
         };
         self.send(input);
         false
@@ -457,6 +461,7 @@ pub fn start(tx: SyncSender<Input>) -> Option<InputHook> {
             STATE.set(Some(State {
                 tx,
                 mods: 0,
+                altgr: false,
                 caps,
                 caps_down: false,
                 swallowed: None,
@@ -533,5 +538,55 @@ impl Drop for InputHook {
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn altgr_types_its_letter_next_to_a_hotkey_with_alt() {
+        const C: u32 = 0x43;
+        const C_SCAN: u32 = 0x2E;
+        set_hotkeys(&Hotkeys {
+            change_case: Some(Hotkey::key(C as u16).alt()),
+            ..Hotkeys::NONE
+        });
+        let (tx, rx) = mpsc::sync_channel(16);
+        let mut state = State {
+            tx,
+            mods: 0,
+            altgr: false,
+            caps: false,
+            caps_down: false,
+            swallowed: None,
+            tap: None,
+            foreground: 0,
+            last_seen: 0,
+            last_key: 0,
+            timings: Timings::default(),
+        };
+        let mut key = |vk: u32, scan: u32, down: bool| {
+            let info = KBDLLHOOKSTRUCT {
+                vkCode: vk,
+                scanCode: scan,
+                ..Default::default()
+            };
+            state.key(&info, down)
+        };
+        let (ctrl, alt) = (u32::from(VK_LCONTROL.0), u32::from(VK_RMENU.0));
+        // AltGr+C, `ć` in Polish: the fake left Ctrl, then right Alt.
+        key(ctrl, ALTGR_FAKE_CTRL, true);
+        key(alt, 0x38, true);
+        assert!(!key(C, C_SCAN, true), "the letter reaches the program");
+        key(C, C_SCAN, false);
+        key(ctrl, ALTGR_FAKE_CTRL, false);
+        key(alt, 0x38, false);
+        // Right Alt on a layout without AltGr is an Alt like the left one.
+        key(alt, 0x38, true);
+        assert!(key(C, C_SCAN, true), "the hotkey's key is kept");
+        let actions = rx.try_iter().filter(|i| matches!(i, Input::Action(_)));
+        assert_eq!(actions.count(), 1);
     }
 }
