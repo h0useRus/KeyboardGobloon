@@ -228,6 +228,22 @@ pub fn set_lock_overlay(_on: bool, _corner: kbg_settings::Corner) {}
 
 pub fn set_program_layouts(_on: bool) {}
 
+pub fn set_language_mark(_on: bool) {}
+
+#[doc(hidden)]
+pub fn text_cursor() -> Option<crate::ScreenRect> {
+    None
+}
+
+#[doc(hidden)]
+pub fn sample_language_mark(
+    _letters: &str,
+    _country: Option<&str>,
+    _key: bool,
+    _place: crate::ScreenRect,
+) {
+}
+
 pub fn preview_lock_overlay() -> bool {
     false
 }

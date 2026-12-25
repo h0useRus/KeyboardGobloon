@@ -1,35 +1,22 @@
 //! The Caps Lock / Num Lock overlay: for a moment after the key, a tile near a corner of the
 //! screen with the key's icon (padlock closed = on, open = off), in Joystick Gobloon's overlay
-//! style (dark, 80 % opaque, rounded). A layered window of the tray thread: never takes clicks or the focus, drawn
-//! once per change into a bitmap (no UI library), then faded out. Nothing is kept while hidden.
+//! style (dark, 80 % opaque, rounded), on a [`Tile`] of the tray thread. Drawn once per change into a
+//! bitmap (no UI library).
 
 use std::cell::RefCell;
 
 use kbg_settings::Corner;
-use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, SIZE, WPARAM};
-use windows::Win32::Graphics::Gdi::{AC_SRC_ALPHA, AC_SRC_OVER, BLENDFUNCTION};
 use windows::Win32::Graphics::Gdi::{
-    BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, CreateDIBSection, DIB_RGB_COLORS,
-    DeleteDC, DeleteObject, GetDC, GetMonitorInfoW, HDC, HGDIOBJ, MONITOR_DEFAULTTONEAREST,
-    MONITORINFO, MonitorFromWindow, ReleaseDC, SelectObject,
+    GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
 };
-use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CAPITAL, VK_NUMLOCK};
-use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, GetForegroundWindow, HWND_TOPMOST, KillTimer, RegisterClassW,
-    SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetTimer, SetWindowPos,
-    ShowWindow, ULW_ALPHA, UpdateLayeredWindow, WM_TIMER, WNDCLASSW, WS_EX_LAYERED,
-    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
-};
-use windows::core::w;
+use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 
-/// How long the box stays before it fades, and the fade.
+use super::tile::{Picture, Tile};
+
+/// How long the box stays before it fades.
 const HOLD_MS: u32 = 1500;
-const FADE_MS: u32 = 200;
-const FADE_STEP_MS: u32 = 16;
-const TIMER_HOLD: usize = 1;
-const TIMER_FADE: usize = 2;
 
 /// Sizes in pixels at 96 DPI: a 64 px icon on a tile.
 const ICON: f32 = 64.0;
@@ -52,9 +39,7 @@ struct Overlay {
     /// The lock states last seen: only a change shows the box.
     caps: bool,
     num: bool,
-    window: Option<HWND>,
-    /// The fade's current opacity, 0..255.
-    alpha: u8,
+    tile: Tile,
 }
 
 thread_local! {
@@ -85,8 +70,7 @@ pub fn configure(on: bool, corner: Corner) {
                 corner,
                 caps,
                 num,
-                window: None,
-                alpha: 0,
+                tile: Tile::default(),
             });
         }
     });
@@ -140,109 +124,6 @@ pub fn sample(caps: bool, on: bool, corner: Corner) {
     show(icon(caps, on), corner);
 }
 
-unsafe extern "system" fn window_proc(
-    window: HWND,
-    msg: u32,
-    wparam: WPARAM,
-    lparam: LPARAM,
-) -> LRESULT {
-    if msg == WM_TIMER {
-        match wparam.0 {
-            TIMER_HOLD => {
-                // SAFETY: our own timers on our own window.
-                unsafe {
-                    let _ = KillTimer(Some(window), TIMER_HOLD);
-                    let _ = SetTimer(Some(window), TIMER_FADE, FADE_STEP_MS, None);
-                }
-            }
-            TIMER_FADE => {
-                let step = (255 * FADE_STEP_MS / FADE_MS) as u8;
-                let alpha = OVERLAY.with_borrow_mut(|o| {
-                    o.as_mut().map_or(0, |o| {
-                        o.alpha = o.alpha.saturating_sub(step);
-                        o.alpha
-                    })
-                });
-                set_alpha(window, alpha);
-                if alpha == 0 {
-                    // SAFETY: our own timer and window.
-                    unsafe {
-                        let _ = KillTimer(Some(window), TIMER_FADE);
-                        let _ = ShowWindow(window, SW_HIDE);
-                    }
-                }
-            }
-            _ => {}
-        }
-        return LRESULT(0);
-    }
-    // SAFETY: default handling of every other message.
-    unsafe { DefWindowProcW(window, msg, wparam, lparam) }
-}
-
-fn set_alpha(window: HWND, alpha: u8) {
-    let blend = BLENDFUNCTION {
-        BlendOp: AC_SRC_OVER as u8,
-        BlendFlags: 0,
-        SourceConstantAlpha: alpha,
-        AlphaFormat: AC_SRC_ALPHA as u8,
-    };
-    // SAFETY: only the opacity changes, the window keeps its picture.
-    let _ = unsafe {
-        UpdateLayeredWindow(
-            window,
-            None,
-            None,
-            None,
-            None,
-            None,
-            COLORREF(0),
-            Some(&blend),
-            ULW_ALPHA,
-        )
-    };
-}
-
-/// The overlay's window, made on first use.
-fn window() -> Option<HWND> {
-    if let Some(w) = OVERLAY.with_borrow(|o| o.as_ref().and_then(|o| o.window)) {
-        return Some(w);
-    }
-    let class = w!("KeyboardGobloon.overlay");
-    // SAFETY: a window class and a popup window of this thread.
-    let window = unsafe {
-        let module = GetModuleHandleW(None).ok()?;
-        let wc = WNDCLASSW {
-            lpfnWndProc: Some(window_proc),
-            hInstance: module.into(),
-            lpszClassName: class,
-            ..Default::default()
-        };
-        RegisterClassW(&wc);
-        CreateWindowExW(
-            WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
-            class,
-            w!("Keyboard Gobloon overlay"),
-            WS_POPUP,
-            0,
-            0,
-            0,
-            0,
-            None,
-            None,
-            Some(module.into()),
-            None,
-        )
-        .ok()?
-    };
-    OVERLAY.with_borrow_mut(|o| {
-        if let Some(o) = o {
-            o.window = Some(window);
-        }
-    });
-    Some(window)
-}
-
 /// The work area and scale of the screen in front.
 fn screen() -> (windows::Win32::Foundation::RECT, f32) {
     // SAFETY: plain queries.
@@ -260,7 +141,6 @@ fn screen() -> (windows::Win32::Foundation::RECT, f32) {
 }
 
 fn show(icon: &[u8], corner: Corner) {
-    let Some(window) = window() else { return };
     let (work, scale) = screen();
     let Some(picture) = draw(icon, scale) else {
         return;
@@ -278,111 +158,11 @@ fn show(icon: &[u8], corner: Corner) {
         Corner::BottomCenter => (center, bottom),
         Corner::BottomRight => (right, bottom),
     };
-    if !present(window, &picture, x, y) {
-        return;
-    }
     OVERLAY.with_borrow_mut(|o| {
         if let Some(o) = o {
-            o.alpha = 255;
+            o.tile.show(&picture, x, y, HOLD_MS);
         }
     });
-    // SAFETY: our own window and timers; showing it never activates it.
-    unsafe {
-        let _ = KillTimer(Some(window), TIMER_FADE);
-        let _ = SetTimer(Some(window), TIMER_HOLD, HOLD_MS, None);
-        let _ = ShowWindow(window, SW_SHOWNOACTIVATE);
-        // Above windows that went topmost after ours.
-        let _ = SetWindowPos(
-            window,
-            Some(HWND_TOPMOST),
-            0,
-            0,
-            0,
-            0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-        );
-    }
-}
-
-/// Premultiplied BGRA pixels, rows from the top.
-struct Picture {
-    width: i32,
-    height: i32,
-    bgra: Vec<u8>,
-}
-
-/// Puts `picture` on the layered window at (`x`, `y`), fully opaque.
-fn present(window: HWND, picture: &Picture, x: i32, y: i32) -> bool {
-    // SAFETY: a memory DC with a DIB section holding a copy of the picture; every GDI object is
-    // selected out and deleted before returning.
-    unsafe {
-        let screen = GetDC(None);
-        let dc = CreateCompatibleDC(Some(screen));
-        let Some((bitmap, bits)) = dib(dc, picture.width, picture.height) else {
-            let _ = DeleteDC(dc);
-            ReleaseDC(None, screen);
-            return false;
-        };
-        std::ptr::copy_nonoverlapping(picture.bgra.as_ptr(), bits, picture.bgra.len());
-        let old = SelectObject(dc, HGDIOBJ(bitmap.0));
-        let blend = BLENDFUNCTION {
-            BlendOp: AC_SRC_OVER as u8,
-            BlendFlags: 0,
-            SourceConstantAlpha: 255,
-            AlphaFormat: AC_SRC_ALPHA as u8,
-        };
-        let at = POINT { x, y };
-        let size = SIZE {
-            cx: picture.width,
-            cy: picture.height,
-        };
-        let from = POINT::default();
-        let done = UpdateLayeredWindow(
-            window,
-            Some(screen),
-            Some(&at),
-            Some(&size),
-            Some(dc),
-            Some(&from),
-            COLORREF(0),
-            Some(&blend),
-            ULW_ALPHA,
-        )
-        .is_ok();
-        SelectObject(dc, old);
-        let _ = DeleteObject(HGDIOBJ(bitmap.0));
-        let _ = DeleteDC(dc);
-        ReleaseDC(None, screen);
-        done
-    }
-}
-
-/// A 32-bit top-down DIB section selected nowhere yet, and its bits.
-///
-/// # Safety
-/// `dc` must be a valid memory DC; the caller deletes the bitmap.
-unsafe fn dib(
-    dc: HDC,
-    width: i32,
-    height: i32,
-) -> Option<(windows::Win32::Graphics::Gdi::HBITMAP, *mut u8)> {
-    let info = BITMAPINFO {
-        bmiHeader: BITMAPINFOHEADER {
-            biSize: size_of::<BITMAPINFOHEADER>() as u32,
-            biWidth: width,
-            biHeight: -height,
-            biPlanes: 1,
-            biBitCount: 32,
-            biCompression: BI_RGB.0,
-            ..Default::default()
-        },
-        ..Default::default()
-    };
-    let mut bits = std::ptr::null_mut();
-    // SAFETY: as the caller promises.
-    let bitmap =
-        unsafe { CreateDIBSection(Some(dc), &info, DIB_RGB_COLORS, &mut bits, None, 0) }.ok()?;
-    Some((bitmap, bits.cast()))
 }
 
 /// The icon PNG as straight RGBA, scaled to `size` pixels square by averaging (box filter).

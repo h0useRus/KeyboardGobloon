@@ -1,0 +1,129 @@
+//! Where the text cursor is on the screen. Programs tell it in three ways: the classic Windows
+//! caret, the accessible caret (browsers, Electron), and UI Automation (Windows Terminal, new
+//! Windows apps). It may take the program in front a while to answer: never asked on the tray's or
+//! the hook's thread.
+
+use windows::Win32::Foundation::{HWND, POINT, RECT};
+use windows::Win32::Graphics::Gdi::ClientToScreen;
+use windows::Win32::System::Com::{
+    CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize,
+};
+use windows::Win32::System::Variant::VARIANT;
+use windows::Win32::UI::Accessibility::{
+    AccessibleObjectFromWindow, CUIAutomation8, IAccessible, IUIAutomation2,
+    IUIAutomationTextPattern2, IUIAutomationTextRange, TextUnit_Character, UIA_TextPattern2Id,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GUITHREADINFO, GetForegroundWindow, GetGUIThreadInfo, GetWindowThreadProcessId, OBJID_CARET,
+};
+use windows::core::{BOOL, Interface};
+
+/// The longest wait for UI Automation's answer.
+const TIMEOUT_MS: u32 = 300;
+
+/// The text cursor of the window in front, in physical pixels; `None` when the program does not
+/// say. Call it on a thread of its own: it starts and ends COM there.
+pub fn find() -> Option<RECT> {
+    // SAFETY: plain queries; a window that closed meanwhile only fails them.
+    let info = unsafe {
+        let mut info = GUITHREADINFO {
+            cbSize: size_of::<GUITHREADINFO>() as u32,
+            ..Default::default()
+        };
+        let thread = GetWindowThreadProcessId(GetForegroundWindow(), None);
+        (thread != 0 && GetGUIThreadInfo(thread, &mut info).is_ok()).then_some(info)
+    }?;
+    classic(&info).or_else(|| {
+        // SAFETY: COM is started on this thread before its first use and ended after its last
+        // object went (both functions drop theirs).
+        unsafe {
+            let com = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
+            let found = accessible(info.hwndFocus).or_else(|| automation());
+            if com {
+                CoUninitialize();
+            }
+            found
+        }
+    })
+}
+
+fn some(rect: RECT) -> Option<RECT> {
+    (rect.bottom > rect.top).then_some(rect)
+}
+
+fn classic(info: &GUITHREADINFO) -> Option<RECT> {
+    let caret = some(info.rcCaret)?;
+    let mut at = POINT {
+        x: caret.left,
+        y: caret.top,
+    };
+    // SAFETY: writes one POINT.
+    unsafe { ClientToScreen(info.hwndCaret, &mut at) }
+        .as_bool()
+        .then_some(RECT {
+            left: at.x,
+            top: at.y,
+            right: at.x + caret.right - caret.left,
+            bottom: at.y + caret.bottom - caret.top,
+        })
+}
+
+/// # Safety
+/// COM must be started on this thread.
+unsafe fn accessible(window: HWND) -> Option<RECT> {
+    let mut object = std::ptr::null_mut();
+    let (mut x, mut y, mut w, mut h) = (0, 0, 0, 0);
+    // SAFETY: the call gives an owned IAccessible or fails; the numbers outlive the second call.
+    unsafe {
+        AccessibleObjectFromWindow(window, OBJID_CARET.0 as u32, &IAccessible::IID, &mut object)
+            .ok()?;
+        if object.is_null() {
+            return None;
+        }
+        // CHILDID_SELF
+        IAccessible::from_raw(object)
+            .accLocation(&mut x, &mut y, &mut w, &mut h, &VARIANT::from(0i32))
+            .ok()?;
+    }
+    // A program without a caret there answers with zeros.
+    some(RECT {
+        left: x,
+        top: y,
+        right: x + w,
+        bottom: y + h,
+    })
+    .filter(|r| (r.left, r.top) != (0, 0))
+}
+
+/// # Safety
+/// COM must be started on this thread.
+unsafe fn automation() -> Option<RECT> {
+    // SAFETY: calls on live COM objects of this thread.
+    unsafe {
+        let automation: IUIAutomation2 =
+            CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER).ok()?;
+        let _ = automation.SetConnectionTimeout(TIMEOUT_MS);
+        let _ = automation.SetTransactionTimeout(TIMEOUT_MS);
+        let pattern: IUIAutomationTextPattern2 = automation
+            .GetFocusedElement()
+            .ok()?
+            .GetCurrentPatternAs(UIA_TextPattern2Id)
+            .ok()?;
+        let mut active = BOOL::default();
+        let range = pattern.GetCaretRange(&mut active).ok()?;
+        let place = |range: &IUIAutomationTextRange| {
+            let mut rects = std::ptr::null_mut();
+            let array = range.GetBoundingRectangles().ok()?;
+            let count = automation.SafeArrayToRectNativeArray(array, &mut rects);
+            let _ = windows::Win32::System::Ole::SafeArrayDestroy(array);
+            let first = (count.ok()? > 0 && !rects.is_null()).then(|| *rects);
+            windows::Win32::System::Com::CoTaskMemFree(Some(rects.cast_const().cast()));
+            first.and_then(some)
+        };
+        // An empty range has no rectangle in some programs: the character at the cursor has.
+        place(&range).or_else(|| {
+            range.ExpandToEnclosingUnit(TextUnit_Character).ok()?;
+            place(&range)
+        })
+    }
+}
