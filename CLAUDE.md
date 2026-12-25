@@ -25,10 +25,13 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   `Detector::typo`: a word of 4+ letters not in its pack (nor in another installed pack) is compared with the words one
   slip away by physical key (neighbouring key, two keys swapped, one missed or extra; candidates of 4+ letters); fixed
   when the best is Zipf >= 3.5 and 15 (x10) above the next. The engine fixes at the first space when no layout switch
-  happened (`set_modes(auto_switch, fix_typos, fix_case)`); unasked fixes (`typo_unasked`) leave code characters, hyphens and
+  happened (`set_modes(Modes)`); unasked fixes (`typo_unasked`) leave code characters, hyphens and
   capitals inside a sentence (not German) alone, the FixTypo action does not; ConvertLast or the FixTypo action right after puts the word back;
   case.rs = `Detector::case_slip`: Shift held too long (`ПРивет`, a known word) or Caps Lock left on with Shift
   first (`пРИВЕТ`, any word; also `CapsLockOff`), fixed on the keys before the word is judged, so with the layout too;
+  `sentence_capital` (setting `capitals`, off by default): the first word after one that ends a sentence (a known word
+  and `.!?`, no abbreviation), measured by corpus.rs `sentence_capitals`. A fix taken back with the hotkey is not made
+  again until exit (`Engine::taken_back`, in memory only, never on disk; not for replacements and sentence capitals);
   replace.rs = the user's replacements (whole word as typed, `Omw` for `omw`, punctuation after it; one with a symbol
   like `(c)` in any layout), first at a word's end and without packs; `Detector::set_own_words` = the user's words:
   never fixed, moved from the wrong layout;
@@ -84,7 +87,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   timer), `kbg-engine` thread runs the
   engine; packs.rs finds `packs\<code>.lng` in the data folder and next to the exe (newer version wins), unpacks only
   the languages of installed layouts into `<data>\packs\<code>\` (when missing or another version) and maps them into a
-  `Detector` on the engine thread (one pack is enough), again after every settings save (`auto_switch`, `fix_typos`, `fix_case` off
+  `Detector` on the engine thread (one pack is enough), again after every settings save (`auto_switch`, `fix_typos`, `fix_case`, `capitals` off
   and no typo hotkey = none);
   selection actions go through selection.rs (Ctrl+C, type the result, restore the clipboard text);
   paste as plain text (default Ctrl+Alt+V, Office's Paste Special key) = selection.rs `paste_plain`: saves every
@@ -102,7 +105,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   6 s, version). One screen, no separate settings (user's decision, unlike Monitor's): tabs.rs =
   Home, Hotkeys, Words, Apps, General, About, always named, all six must fit the width in every language.
   home_view.rs: cards as Monitor's screen cards (accent mark, strong title, small weak line, a button on the
-  right): Keyboard Gobloon (Turn on/off via the app, auto-switch, typos, capitals), then one card per installed
+  right): Keyboard Gobloon (Turn on/off via the app, auto-switch, typos, Shift/Caps slips, sentence capitals), then one card per installed
   layout with its language pack (languages.rs: Get pack loads packs.json from the `packs` release only on that click,
   downloads checked by size + SHA-256 into <data>\packs\<code>.lng, ureq over native-tls; then Update / delete).
   Other tabs: Words (words_view.rs: own words as chips, replacements), Hotkeys (hotkeys.rs, Monitor's rows: click the keys to record

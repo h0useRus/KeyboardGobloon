@@ -71,7 +71,7 @@
         {
           "@type": "Question",
           "name": "Does it send or store what I type?",
-          "acceptedAnswer": { "@type": "Answer", "text": "No. It keeps only the last word or two in memory so it can retype them, writes nothing you type to disk and sends nothing anywhere." }
+          "acceptedAnswer": { "@type": "Answer", "text": "No. It keeps only the last word or two in memory so it can retype them, and the words whose fix you took back until it exits. It writes nothing you type to disk and sends nothing anywhere." }
         },
         {
           "@type": "Question",
@@ -204,6 +204,7 @@
           <li><i class="ph ph-magic-wand" aria-hidden="true"></i>Notices the wrong layout and switches by itself</li>
           <li><i class="ph ph-arrows-left-right" aria-hidden="true"></i>Pause retypes the last word in the next layout</li>
           <li><i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i>Pause again to go back</li>
+          <li><i class="ph ph-brain" aria-hidden="true"></i>Take a fix back once and it leaves that word alone</li>
           <li><i class="ph ph-pencil-simple-line" aria-hidden="true"></i>Fixes typos as a word ends</li>
           <li><i class="ph ph-text-t" aria-hidden="true"></i>Fixes ПРивет and пРИВЕТ, and turns Caps Lock off</li>
           <li><i class="ph ph-book-open" aria-hidden="true"></i>Your own words are never “fixed”</li>
@@ -284,6 +285,7 @@
               <tr><th scope="row">The Windows switcher, replaced</th><td>Windows' switch keys or your own; the tray shows the language as two letters like Windows does, or as the country's flag, alone or on a key in your accent colour</td><td>Available</td></tr>
               <tr><th scope="row">Typo correction</th><td>Fixes a slip of a finger as a word ends (a neighbouring key, two keys swapped, a key missed or doubled) when the right word is clear; Pause right after puts your word back</td><td>Available</td></tr>
               <tr><th scope="row">Capitals</th><td>Shift held too long (ПРивет) or Caps Lock left on (пРИВЕТ) is fixed as the word ends, and Caps Lock is turned off</td><td>Available</td></tr>
+              <tr><th scope="row">Sentence capitals</th><td>The first word after a full stop, ! or ? gets its capital letter; off until you turn it on</td><td>Available</td></tr>
               <tr><th scope="row">Language packs</th><td>English and Russian come with the app; Spanish, French, German and Polish are one click on the Home tab</td><td>Available</td></tr>
               <tr><th scope="row">Excluded programs</th><td>Nothing is fixed by itself in full-screen programs, remote desktops and virtual machines, or the programs you add; the hotkeys still work there</td><td>Available</td></tr>
               <tr><th scope="row">Your words</th><td>Names, slang and terms you add are never fixed, and your own replacements are typed for you as the word ends; Pause right after puts back what you typed</td><td>Available</td></tr>
@@ -308,7 +310,7 @@
           </details>
           <details>
             <summary>Does it send or store what I type?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
-            <div class="answer"><p>No. It keeps only the last word or two in memory so it can retype them, writes nothing you type to disk and sends nothing anywhere. The <a href="https://github.com/h0useRus/KeyboardGobloon">source code</a> is open to check.</p></div>
+            <div class="answer"><p>No. It keeps only the last word or two in memory so it can retype them, and the words whose fix you took back until it exits. It writes nothing you type to disk and sends nothing anywhere. The <a href="https://github.com/h0useRus/KeyboardGobloon">source code</a> is open to check.</p></div>
           </details>
           <details>
             <summary>Which languages does it support?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
