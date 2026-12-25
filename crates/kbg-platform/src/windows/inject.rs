@@ -2,8 +2,9 @@
 
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT,
-    KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, SendInput, VIRTUAL_KEY, VK_BACK, VK_C, VK_LCONTROL,
-    VK_LMENU, VK_LSHIFT, VK_LWIN, VK_RCONTROL, VK_RETURN, VK_RMENU, VK_RSHIFT, VK_RWIN, VK_V,
+    KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, SendInput, VIRTUAL_KEY, VK_BACK, VK_C, VK_CAPITAL,
+    VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_RCONTROL, VK_RETURN, VK_RMENU, VK_RSHIFT,
+    VK_RWIN, VK_V,
 };
 
 /// Marks our own events (`dwExtraInfo`), "KBG0"; the hook tells them from other programs' by it.
@@ -89,6 +90,15 @@ pub fn replace(erase: usize, text: &str) {
     }
     type_into(&mut inputs, text);
     send(&inputs);
+}
+
+/// Turns Caps Lock off, when the hook has it on.
+pub fn caps_lock_off() {
+    if super::hook::caps() {
+        let mut inputs = Vec::with_capacity(2);
+        press(&mut inputs, VK_CAPITAL);
+        send(&inputs);
+    }
 }
 
 /// Types `text` over the selection (typing replaces it).

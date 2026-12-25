@@ -59,6 +59,8 @@ pub fn replace(_erase: usize, _text: &str) {}
 
 pub fn mask_modifiers() {}
 
+pub fn caps_lock_off() {}
+
 pub struct PasswordFields;
 
 impl PasswordFields {

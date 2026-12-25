@@ -22,7 +22,7 @@ use windows::Win32::System::SystemInformation::GetLocalTime;
 
 pub use front::{front_app, open_apps};
 pub use hook::{InputHook, enabled, set_enabled, set_hotkeys, start as start_input};
-pub use inject::{mask_modifiers, replace};
+pub use inject::{caps_lock_off, mask_modifiers, replace};
 pub use instance::claim as claim_instance;
 pub use layouts::language_name;
 pub use layouts::{SystemLayouts, language_letters, layout_serves, switch as switch_layout};

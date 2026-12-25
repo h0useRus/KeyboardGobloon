@@ -147,6 +147,13 @@ fn held_modifiers() -> u8 {
     .fold(0, |mods, bit| mods | bit)
 }
 
+/// Caps Lock as the hook has it, for the engine's thread: `GetKeyState` there may be behind.
+static CAPS: AtomicBool = AtomicBool::new(false);
+
+pub(super) fn caps() -> bool {
+    CAPS.load(Ordering::Relaxed)
+}
+
 /// Caps Lock's state as the system has it.
 fn caps_on() -> bool {
     // SAFETY: reads the toggle state only.
@@ -174,6 +181,11 @@ impl State {
             self.foreground = foreground;
             self.send(Input::Break);
         }
+    }
+
+    fn set_caps(&mut self, on: bool) {
+        self.caps = on;
+        CAPS.store(on, Ordering::Relaxed);
     }
 
     /// The hotkeys' modifiers as held now (either side counts).
@@ -207,7 +219,7 @@ impl State {
                 self.mods &= held_modifiers();
             }
             if !self.caps_down {
-                self.caps = caps_on();
+                self.set_caps(caps_on());
             }
         }
         self.last_key = info.time;
@@ -266,7 +278,7 @@ impl State {
         // Followed while off too, so the state is right when turned on again.
         if vk == VK_CAPITAL {
             if !self.caps_down {
-                self.caps = !self.caps;
+                self.set_caps(!self.caps);
                 self.caps_down = true;
             }
             return false;
@@ -319,6 +331,14 @@ unsafe extern "system" fn keyboard(code: i32, wparam: WPARAM, lparam: LPARAM) ->
                 let ours = info.dwExtraInfo == super::inject::MARK;
                 if down && !ours && modifier(vk).is_none() && !ignored(vk) {
                     s.send(Input::Break);
+                }
+                // Our Caps Lock press: followed like the user's, and shown.
+                if ours && vk == VK_CAPITAL {
+                    if down {
+                        s.set_caps(!s.caps);
+                    } else {
+                        super::tray::notify_lock_key();
+                    }
                 }
                 return false;
             }
@@ -432,10 +452,12 @@ pub fn start(tx: SyncSender<Input>) -> Option<InputHook> {
     let thread = std::thread::Builder::new()
         .name("kbg-hook".into())
         .spawn(move || {
+            let caps = caps_on();
+            CAPS.store(caps, Ordering::Relaxed);
             STATE.set(Some(State {
                 tx,
                 mods: 0,
-                caps: caps_on(),
+                caps,
                 caps_down: false,
                 swallowed: None,
                 tap: None,
