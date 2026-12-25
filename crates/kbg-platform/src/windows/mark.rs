@@ -16,7 +16,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use super::tile::{Picture, Tile};
-use super::{caret, flags, front, hook, icon};
+use super::{caret, flags, front, hook, icon, programs};
 
 const HOLD_MS: u32 = 900;
 /// Pixels at 96 DPI: the mark, and its distance from the text cursor.
@@ -46,11 +46,11 @@ struct Mark {
 
 impl Mark {
     /// `window` in front types in `layout`: whether that is a switch in the same window. Another
-    /// window with another layout is none.
-    fn switched(&mut self, window: usize, layout: LayoutId) -> bool {
+    /// window with another layout is none, nor is a program that is `given` its layout back.
+    fn switched(&mut self, window: usize, layout: LayoutId, given: bool) -> bool {
         let same = self.window == window;
         self.window = window;
-        self.layout.replace(layout).is_some_and(|l| l != layout) && same
+        self.layout.replace(layout).is_some_and(|l| l != layout) && same && !given
     }
 }
 
@@ -84,7 +84,7 @@ pub(super) fn layout_seen(
         // SAFETY: no arguments, returns a handle value only.
         let window = unsafe { GetForegroundWindow() }.0 as usize;
         // Some console windows do not tell their layout.
-        if window == 0 || layout.0 == 0 || !mark.switched(window, layout) {
+        if window == 0 || layout.0 == 0 || !mark.switched(window, layout, programs::settling()) {
             return;
         }
         // Nothing over games and videos.
@@ -248,11 +248,12 @@ mod tests {
     fn only_a_switch_in_the_same_window_counts() {
         let (en, ru) = (LayoutId(0x0409_0409), LayoutId(0x0419_0419));
         let mut m = Mark::default();
-        assert!(!m.switched(1, en), "the first look");
-        assert!(!m.switched(1, en));
-        assert!(m.switched(1, ru));
-        assert!(!m.switched(2, en), "another window");
-        assert!(m.switched(2, ru));
+        assert!(!m.switched(1, en, false), "the first look");
+        assert!(!m.switched(1, en, false));
+        assert!(m.switched(1, ru, false));
+        assert!(!m.switched(2, en, true), "another window");
+        assert!(!m.switched(2, ru, true), "its layout came late");
+        assert!(m.switched(2, en, false));
     }
 
     #[test]

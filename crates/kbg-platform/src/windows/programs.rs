@@ -18,6 +18,8 @@ struct Programs {
     known: HashMap<String, LayoutId>,
     /// Asked of the window in front, not seen in it yet.
     asked: Option<LayoutId>,
+    /// The layout of the window in front is still being given back.
+    settling: bool,
 }
 
 impl Programs {
@@ -26,11 +28,13 @@ impl Programs {
         self.window = window;
         let program = program.map(|p| p.to_lowercase());
         self.asked = None;
+        self.settling = false;
         if program == self.front {
             // Another window of the same program.
             return None;
         }
         self.asked = program.as_ref().and_then(|p| self.known.get(p)).copied();
+        self.settling = self.asked.is_some();
         self.front = program;
         self.asked
     }
@@ -43,6 +47,7 @@ impl Programs {
         {
             return Some(asked);
         }
+        self.settling = false;
         if let Some(program) = &self.front {
             self.known.insert(program.clone(), layout);
         }
@@ -62,6 +67,12 @@ pub fn configure(on: bool) {
             *p = on.then(Programs::default);
         }
     });
+}
+
+/// The program in front is being given its layout back: a new layout there is not a switch by the
+/// user or a fix.
+pub(super) fn settling() -> bool {
+    PROGRAMS.with_borrow(|p| p.as_ref().is_some_and(|p| p.settling))
 }
 
 /// A layout that was removed from Windows since is not asked for.
@@ -152,10 +163,14 @@ mod tests {
         p.types(RU);
         p.came(2, app("b.exe"));
         p.types(EN);
+        assert!(!p.settling);
         assert_eq!(p.came(1, app("a.exe")), Some(RU));
+        assert!(p.settling);
         assert_eq!(p.types(EN), Some(RU));
+        assert!(p.settling, "asked again");
         // A window that cannot be switched (run as administrator): what it has counts.
         assert_eq!(p.types(EN), None);
+        assert!(!p.settling);
         p.came(2, app("b.exe"));
         assert_eq!(p.came(1, app("a.exe")), Some(EN));
     }

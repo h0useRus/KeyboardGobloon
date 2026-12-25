@@ -13,6 +13,10 @@ use windows::Win32::UI::Accessibility::{
     AccessibleObjectFromWindow, CUIAutomation8, IAccessible, IUIAutomation2,
     IUIAutomationTextPattern2, IUIAutomationTextRange, TextUnit_Character, UIA_TextPattern2Id,
 };
+use windows::Win32::UI::HiDpi::{
+    GetWindowDpiAwarenessContext, LogicalToPhysicalPointForPerMonitorDPI,
+    SetThreadDpiAwarenessContext,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
     GUITHREADINFO, GetForegroundWindow, GetGUIThreadInfo, GetWindowThreadProcessId, OBJID_CARET,
 };
@@ -26,46 +30,63 @@ const TIMEOUT_MS: u32 = 300;
 pub fn find() -> Option<RECT> {
     // SAFETY: plain queries; a window that closed meanwhile only fails them.
     let info = unsafe {
+        // Its numbers are in the pixels of a program that Windows scales: read as that program
+        // sees them ([`classic`] turns them into the screen's).
+        let front = GetForegroundWindow();
+        let own = SetThreadDpiAwarenessContext(GetWindowDpiAwarenessContext(front));
         let mut info = GUITHREADINFO {
             cbSize: size_of::<GUITHREADINFO>() as u32,
             ..Default::default()
         };
-        let thread = GetWindowThreadProcessId(GetForegroundWindow(), None);
-        (thread != 0 && GetGUIThreadInfo(thread, &mut info).is_ok()).then_some(info)
-    }?;
-    classic(&info).or_else(|| {
-        // SAFETY: COM is started on this thread before its first use and ended after its last
-        // object went (both functions drop theirs).
-        unsafe {
-            let com = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
-            let found = accessible(info.hwndFocus).or_else(|| automation());
-            if com {
-                CoUninitialize();
-            }
-            found
+        let thread = GetWindowThreadProcessId(front, None);
+        let known = thread != 0 && GetGUIThreadInfo(thread, &mut info).is_ok();
+        let caret = known.then(|| classic(&info)).flatten();
+        if !own.is_invalid() {
+            SetThreadDpiAwarenessContext(own);
         }
-    })
+        if caret.is_some() {
+            return caret;
+        }
+        known.then_some(info)
+    }?;
+    // SAFETY: COM is started on this thread before its first use and ended after its last object
+    // went (both functions drop theirs).
+    unsafe {
+        let com = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
+        let found = accessible(info.hwndFocus).or_else(|| automation());
+        if com {
+            CoUninitialize();
+        }
+        found
+    }
 }
 
 fn some(rect: RECT) -> Option<RECT> {
     (rect.bottom > rect.top).then_some(rect)
 }
 
+/// The classic caret, on a thread that sees the pixels as its window does.
 fn classic(info: &GUITHREADINFO) -> Option<RECT> {
     let caret = some(info.rcCaret)?;
-    let mut at = POINT {
-        x: caret.left,
-        y: caret.top,
+    let on_screen = |x, y| {
+        let mut at = POINT { x, y };
+        // SAFETY: each writes one POINT; the second changes nothing for a window that is not scaled.
+        unsafe {
+            if !ClientToScreen(info.hwndCaret, &mut at).as_bool() {
+                return None;
+            }
+            let _ = LogicalToPhysicalPointForPerMonitorDPI(Some(info.hwndCaret), &mut at);
+        }
+        Some(at)
     };
-    // SAFETY: writes one POINT.
-    unsafe { ClientToScreen(info.hwndCaret, &mut at) }
-        .as_bool()
-        .then_some(RECT {
-            left: at.x,
-            top: at.y,
-            right: at.x + caret.right - caret.left,
-            bottom: at.y + caret.bottom - caret.top,
-        })
+    let top = on_screen(caret.left, caret.top)?;
+    let bottom = on_screen(caret.right, caret.bottom)?;
+    some(RECT {
+        left: top.x,
+        top: top.y,
+        right: bottom.x,
+        bottom: bottom.y,
+    })
 }
 
 /// # Safety
