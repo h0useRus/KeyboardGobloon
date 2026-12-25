@@ -10,6 +10,7 @@ pub const RU: LayoutId = LayoutId(0x0419_0419);
 /// A digit and the letter rows in US and Russian (no Shift: capitals are the letters' uppercase).
 pub const KEYS: &[(u16, char, char)] = &[
     (0x03, '2', '2'),
+    (0x0C, '-', '-'),
     (0x29, '`', 'ё'),
     (0x10, 'q', 'й'),
     (0x11, 'w', 'ц'),

@@ -3,6 +3,8 @@
 //! carry out. Words typed in the wrong layout are found by the [`Detector`] with the language
 //! [`Pack`]s. No OS code here: layouts come in through the [`Layouts`] trait, pack data as bytes.
 
+#[cfg(test)]
+mod corpus;
 mod detect;
 mod engine;
 #[cfg(test)]

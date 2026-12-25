@@ -18,11 +18,15 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   the files); `Detector` scores the word's rendering in each packed layout (dictionary hit, letter-trigram bits per
   letter); the engine asks it at the word's first space, and ConvertLast right after undoes it. Words too short to judge
   (1-2 letters, `Detector::short`) wait for the next word and go along when it is moved and they are a more common
-  word there (`Detector::follows`: `Ш ьфлу` -> `I make`, `я` stays); eval.rs `eval_short` measures it. typo.rs =
+  word there (`Detector::follows`: `Ш ьфлу` -> `I make`, `я` stays); acronyms up to 4 capitals (`TLS`) and rare
+  3-letter words (`cfg`) wait the same way (`Verdict::Wait`); eval.rs `eval_short` measures it. corpus.rs = real sentences typed
+  through the whole engine in EN + RU (right, in the wrong layout, with slips; texts: `python tools/eval-text.py`, then
+  `cargo test --release -p kbg-core corpus -- --ignored --nocapture`). typo.rs =
   `Detector::typo`: a word of 4+ letters not in its pack (nor in another installed pack) is compared with the words one
   slip away by physical key (neighbouring key, two keys swapped, one missed or extra; candidates of 4+ letters); fixed
   when the best is Zipf >= 3.5 and 15 (x10) above the next. The engine fixes at the first space when no layout switch
-  happened (`set_modes(auto_switch, fix_typos)`); ConvertLast or the FixTypo action right after puts the word back;
+  happened (`set_modes(auto_switch, fix_typos)`); unasked fixes (`typo_unasked`) leave code characters, hyphens and
+  capitals inside a sentence (not German) alone, the FixTypo action does not; ConvertLast or the FixTypo action right after puts the word back;
   eval.rs `eval_typos` measures it (2026-12-18: about 80 % of slips fixed, under 1 % fixed wrong, right words changed
   0.02-0.2 %: names, slang, foreign words). Unit-tested with a
   fake US/RU `Layouts` and small packs made by kbg-pack-builder (dev-dependency)
@@ -65,7 +69,8 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   lists of `word [count]`) -> `<code>.lng` (a zip) with pack.toml, words.fst (word -> Zipf x 10, 0 = no count) and
   trigrams.bin (letter-trigram costs, format in trigrams.rs), plus packs.json (size, SHA-256, URL). Deterministic zips
 - packs/<code>  pack sources (en, ru, es, fr, de, pl): source.toml (KLIDs, alphabet) + license notices (en, ru: CC BY-SA 4.0,
-  SCOWL/OpenCorpora + wordfreq; es, fr, de, pl: GPL-3.0, expanded Hunspell dictionaries + wordfreq). words.txt is generated and gitignored: `python tools/pack-words.py` (pip install wordfreq pymorphy3
+  SCOWL/OpenCorpora + wordfreq; es, fr, de, pl: GPL-3.0, expanded Hunspell dictionaries + wordfreq). words.txt is generated and gitignored (en also takes the
+  computing words of packs/en/tech.txt; raise `version` in source.toml with any change): `python tools/pack-words.py` (pip install wordfreq pymorphy3
   pymorphy3-dicts-ru spylls), then `cargo run -p kbg-pack-builder -- --out target/packs packs/en packs/ru`. Detector check on
   real packs: unzip the .lng files to target/packs/<code>/, write target/pack-data/eval-<code>.txt (wordfreq top 50 000, `word freq`),
   `cargo test --release -p kbg-core eval -- --ignored --nocapture` (eval.rs: US/RU/ES/AZERTY/QWERTZ key tables)

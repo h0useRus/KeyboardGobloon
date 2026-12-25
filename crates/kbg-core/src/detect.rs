@@ -30,6 +30,22 @@ const FREQ_COMMON: u64 = 40;
 /// is `e` (5.3); `I` (7.1) typed in Russian is `Ш` (4.4); `я` (6.9) stays rather than become `z`.
 const SHORT_MARGIN: u64 = 5;
 
+/// A three-letter word that is rarer than this (Zipf x 10) in the other language does not switch
+/// alone: `cfg` typed in English is `сап`.
+const FREQ_SHORT: u64 = 35;
+/// Capitals up to this long may be an acronym: `TLS` typed in English is `ЕДЫ`.
+const MAX_ACRONYM: usize = 4;
+
+/// What the detector makes of a word that ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Verdict {
+    Stay,
+    /// Maybe the wrong layout: the next word decides ([`Detector::follows`]).
+    Wait,
+    /// It was meant to be typed in this layout.
+    Switch(LayoutId),
+}
+
 pub struct Detector {
     packs: Vec<(LayoutId, Arc<Pack>)>,
 }
@@ -74,6 +90,28 @@ impl Detector {
         current: LayoutId,
         layouts: &dyn Layouts,
     ) -> Option<LayoutId> {
+        match self.judge(word, current, layouts) {
+            Verdict::Switch(layout) => Some(layout),
+            Verdict::Stay | Verdict::Wait => None,
+        }
+    }
+
+    /// Whether `word`, typed in `current`, belongs to another layout.
+    pub fn judge(&self, word: &[Stroke], current: LayoutId, layouts: &dyn Layouts) -> Verdict {
+        // Judged first: `эту` typed in English is `'ne`, with two letters only.
+        match self.judge_long(word, current, layouts) {
+            Some(verdict) => verdict,
+            None if self.short(word, current, layouts) => Verdict::Wait,
+            None => Verdict::Stay,
+        }
+    }
+
+    fn judge_long(
+        &self,
+        word: &[Stroke],
+        current: LayoutId,
+        layouts: &dyn Layouts,
+    ) -> Option<Verdict> {
         // Without a pack for the current layout there is nothing to compare against.
         let (_, pack) = self.packs.iter().find(|(l, _)| *l == current)?;
         let typed = layouts.render(current, word)?;
@@ -101,7 +139,9 @@ impl Detector {
         }
         let (layout, other) = best?;
         let wins = if here.hit {
-            other.hit && other.freq >= here.freq + FREQ_MARGIN
+            // `беру` typed right is `,the` in English: a word does not become a shorter one with
+            // punctuation.
+            other.hit && other.freq >= here.freq + FREQ_MARGIN && other.letters >= here.letters
         } else if other.hit {
             other.cost < here.cost || other.freq >= FREQ_COMMON
         } else {
@@ -116,7 +156,20 @@ impl Detector {
                 && other.cost <= MAX_COST
                 && cost - other.cost >= MARGIN
         };
-        wins.then_some(layout)
+        if !wins {
+            return None;
+        }
+        if !here.hit && other.hit {
+            let rare = other.letters == MIN_LETTERS && other.freq < FREQ_SHORT;
+            if rare || acronym(&typed) {
+                return Some(Verdict::Wait);
+            }
+            // `htat` is a slip in `that` rather than the rare `рефе`.
+            if other.freq < FREQ_COMMON && self.typo(word, current, layouts).is_some() {
+                return None;
+            }
+        }
+        Some(Verdict::Switch(layout))
     }
 
     /// Too short for [`Detector::detect`] to judge on its own (`I` typed in Russian is `Ш`):
@@ -202,6 +255,12 @@ fn parts_cost(pack: &Pack, text: &str) -> f32 {
     }
 }
 
+/// A few capitals and nothing else: `TLS`, `(GTK)`.
+fn acronym(text: &str) -> bool {
+    let core = text.trim_matches(|c: char| !c.is_alphanumeric());
+    core.chars().count() <= MAX_ACRONYM && core.chars().all(char::is_uppercase)
+}
+
 /// `camelCase` or `snake_Case`-like identifiers: a capital after a small letter.
 fn camel_case(text: &str) -> bool {
     let mut lower = false;
@@ -253,6 +312,21 @@ pub(crate) mod tests {
         assert_eq!(detect(EN, "hello"), None);
         assert_eq!(detect(RU, "привет"), None);
         assert_eq!(detect(RU, "кот"), None);
+    }
+
+    #[test]
+    fn doubtful_words_wait_for_the_next() {
+        let judge = |current, typed: &str| {
+            detector().judge(&strokes(current, typed), current, &Fake::new(current))
+        };
+        assert_eq!(judge(EN, "rjn"), Verdict::Switch(RU));
+        // КОТ in capitals may be an acronym of the other language, КОТИК is too long for one.
+        assert_eq!(judge(EN, "RJN"), Verdict::Wait);
+        assert_eq!(judge(EN, "RJNBR"), Verdict::Switch(RU));
+        assert_eq!(judge(EN, "lf"), Verdict::Wait);
+        // люблю: only two letters of it are letters in English.
+        assert_eq!(judge(EN, "k.,k."), Verdict::Switch(RU));
+        assert_eq!(judge(EN, "cat"), Verdict::Stay);
     }
 
     #[test]
