@@ -28,7 +28,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   fake US/RU `Layouts` and small packs made by kbg-pack-builder (dev-dependency)
 - crates/kbg-platform  everything OS-specific behind one interface (lib.rs re-exports `windows/` or `none.rs`):
   hook.rs = WH_KEYBOARD_LL + WH_MOUSE_LL on thread `kbg-hook`, sorts keys into `Input` and `try_send`s them to a
-  bounded channel (nothing slow in the hook); injected events ignored; Pause (no modifiers) is swallowed = ConvertLast.
+  bounded channel (nothing slow in the hook); our own injected events are ignored, another program's key ends the word; Pause (no modifiers) is swallowed = ConvertLast.
   Watchdog: a 30 s thread timer compares GetLastInputInfo with the hooks' last event time and installs them again
   when silent (Windows drops slow LL hooks). Keyboard-proc timings (`kbg_core::Timings`) go to the log on tray Exit (with `debug_log`).
   password.rs = `PasswordFields`: ES_PASSWORD or UI Automation's IsPassword for the focused control (no answer in
@@ -55,7 +55,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   instance.rs = named mutex; update.rs = updates' Windows parts (installed copy = unins000.exe next to the exe,
   silent installer /UPDATE=1, quit_app = WM_CLOSE to the tray window + its pid, wait_for_process, the panel's mutex
   `KeyboardGobloon.panel` the installer waits for)
-- crates/kbg-settings  settings.gob model (TOML, broken values fall back to defaults), `Hotkey` (modifiers + VK, written
+- crates/kbg-settings  settings.gob model (TOML, broken values fall back to defaults; an unreadable file is copied to `settings.broken.gob` before a save), `Hotkey` (modifiers + VK, written
   `Shift+Pause`; a lone modifier like `RCtrl` is a tap), `Action` (every hotkey action), `data_dir`, `accent`,
   `tray_icon` (`TrayIcon`: letters | letters-key (default) | flag | flag-key; alpha.14's `tray_flag = true` = flag),
   `lock_overlay` + `lock_overlay_corner` (`Corner`, default bottom-right), `[exclusions]` (exclusions.rs: `full_screen`,

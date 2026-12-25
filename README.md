@@ -74,8 +74,6 @@ administrator rights.
 Builds are not code-signed yet, so Windows SmartScreen may warn on the first start:
 *More info → Run anyway*.
 
-> **Status:** early alpha.
-
 Keyboard Gobloon is free, with no ads and no tracking. If it saves you time, a
 [donation](https://www.paypal.com/paypalme/h0userus) helps keep it going.
 
