@@ -344,6 +344,8 @@ pub struct Settings {
     pub fix_case: bool,
     /// Start sentences with a capital letter (needs the language's pack).
     pub capitals: bool,
+    /// Each program gets back the layout last used in it.
+    pub layout_per_program: bool,
     /// Show Caps Lock and Num Lock changes on the screen for a moment.
     pub lock_overlay: bool,
     pub lock_overlay_corner: Corner,
@@ -375,6 +377,7 @@ impl Default for Settings {
             fix_typos: true,
             fix_case: true,
             capitals: false,
+            layout_per_program: false,
             lock_overlay: true,
             lock_overlay_corner: Corner::default(),
             tray_icon: TrayIcon::default(),
@@ -456,6 +459,9 @@ impl Settings {
         if let Some(Ok(v)) = field("capitals").map(toml::Value::try_into) {
             settings.capitals = v;
         }
+        if let Some(Ok(v)) = field("layout_per_program").map(toml::Value::try_into) {
+            settings.layout_per_program = v;
+        }
         if let Some(Ok(v)) = field("lock_overlay").map(toml::Value::try_into) {
             settings.lock_overlay = v;
         }
@@ -526,6 +532,7 @@ mod tests {
             auto_switch: false,
             fix_case: false,
             capitals: true,
+            layout_per_program: true,
             lock_overlay: false,
             lock_overlay_corner: Corner::TopCenter,
             tray_icon: TrayIcon::FlagKey,
@@ -592,6 +599,8 @@ mod tests {
         assert!(s.auto_switch);
         assert!(s.fix_case);
         assert!(!s.capitals);
+        assert!(!s.layout_per_program);
+        assert!(Settings::parse("theme = 1\nlayout_per_program = true\n").layout_per_program);
         assert!(Settings::parse("theme = 1\ncapitals = true\n").capitals);
         assert!(!Settings::parse("theme = 1\nfix_case = false\n").fix_case);
         assert_eq!(s.accent, None);
