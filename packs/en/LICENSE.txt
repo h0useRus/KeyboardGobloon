@@ -7,6 +7,7 @@ It is separate from Keyboard Gobloon's code (MIT).
 Sources:
 - Word forms: SCOWL (Spell Checker Oriented Word Lists) 2020.12.07, sizes up to 70, by Kevin
   Atkinson, http://wordlist.aspell.net/ - see LICENSE-SCOWL.txt for its copyright notice.
+- Computing words: written for Keyboard Gobloon (packs/en/tech.txt in its repository).
 - Word frequencies: wordfreq 3.1 by Robyn Speer, https://github.com/rspeer/wordfreq, data under
   CC BY-SA 4.0. wordfreq contains data from OPUS OpenSubtitles 2018 (http://opus.nlpl.eu/,
   originating from http://www.opensubtitles.org/), SUBTLEX word lists by Marc Brysbaert et al.

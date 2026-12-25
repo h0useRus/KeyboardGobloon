@@ -1,6 +1,6 @@
 use kbg_settings::{Action, PasteAs};
 
-use crate::detect::Detector;
+use crate::detect::{Detector, Verdict};
 use crate::keys::{LayoutId, Stroke};
 
 /// Longest word kept; longer ones are not converted (nobody mistypes a whole line as one word).
@@ -93,7 +93,11 @@ pub struct Engine {
     fix_typos: bool,
     /// The word as typed, when a typo fix changed it: the hotkey puts it back.
     typo: Option<String>,
-    /// The word ended too short for the detector to judge, in this layout: it waits in
+    /// The word stands inside a sentence: the one before it did not end one.
+    mid_sentence: bool,
+    /// The same for the next word, known once this one ended.
+    next_mid_sentence: bool,
+    /// The word ended too short or too doubtful for the detector to judge, in this layout: it waits in
     /// `before` when the next word starts.
     short_in: Option<LayoutId>,
     /// Short words right before this one (oldest first), all typed in `before_in`: when the
@@ -125,6 +129,8 @@ impl Engine {
             auto_switch: true,
             fix_typos: true,
             typo: None,
+            mid_sentence: false,
+            next_mid_sentence: false,
             short_in: None,
             before: Vec::new(),
             before_in: None,
@@ -149,7 +155,9 @@ impl Engine {
                 if !self.word.is_empty() {
                     self.trailing += 1;
                     if self.trailing == 1 {
-                        return self.word_ended(layouts);
+                        let commands = self.word_ended(layouts);
+                        self.next_mid_sentence = self.goes_on(layouts);
+                        return commands;
                     }
                 } else {
                     // The end of a word not kept.
@@ -183,7 +191,7 @@ impl Engine {
                 Some(typed) => self.put_back(typed),
                 None => self
                     .word_layout(layouts)
-                    .map(|layout| self.fix_typo(layout, layouts))
+                    .map(|layout| self.fix_typo(layout, layouts, false))
                     .unwrap_or_default(),
             };
         }
@@ -220,7 +228,9 @@ impl Engine {
 
     fn text(&mut self, stroke: Stroke, layouts: &dyn Layouts) {
         if self.trailing > 0 {
+            let mid_sentence = self.next_mid_sentence;
             self.next_word();
+            self.mid_sentence = mid_sentence;
         }
         // Typed on into a word a fix changed: its keys no longer match what it shows, and
         // putting the old word back would lose the new letters.
@@ -262,6 +272,8 @@ impl Engine {
         self.clear_word();
         self.before.clear();
         self.before_in = None;
+        self.mid_sentence = false;
+        self.next_mid_sentence = false;
     }
 
     fn clear_word(&mut self) {
@@ -297,6 +309,14 @@ impl Engine {
         self.clear_word();
     }
 
+    /// Whether the sentence goes on after the word that just ended.
+    fn goes_on(&self, layouts: &dyn Layouts) -> bool {
+        self.word_layout(layouts)
+            .and_then(|layout| layouts.render(layout, self.word.last_chunk::<1>()?))
+            .and_then(|last| last.chars().next())
+            .is_some_and(|c| c.is_alphanumeric() || ",;)".contains(c))
+    }
+
     /// The word just got its first space: retype it if the detector says it is in the wrong layout.
     fn word_ended(&mut self, layouts: &dyn Layouts) -> Vec<Command> {
         self.short_in = None;
@@ -312,16 +332,17 @@ impl Engine {
         if self.typed_in != Some(current) {
             return Vec::new();
         }
-        let target = self
-            .auto_switch
-            .then(|| detector.detect(&self.word, current, layouts))
-            .flatten();
-        let Some(target) = target else {
-            if self.auto_switch && detector.short(&self.word, current, layouts) {
+        let verdict = if self.auto_switch {
+            detector.judge(&self.word, current, layouts)
+        } else {
+            Verdict::Stay
+        };
+        let Verdict::Switch(target) = verdict else {
+            if verdict == Verdict::Wait {
                 self.short_in = Some(current);
             }
             if self.fix_typos {
-                return self.fix_typo(current, layouts);
+                return self.fix_typo(current, layouts, true);
             }
             return Vec::new();
         };
@@ -347,7 +368,8 @@ impl Engine {
     }
 
     /// Fixes a typo in the word as shown in `layout`; it can be put back with the hotkey.
-    fn fix_typo(&mut self, layout: LayoutId, layouts: &dyn Layouts) -> Vec<Command> {
+    /// `unasked`: as the word ended, not by the hotkey.
+    fn fix_typo(&mut self, layout: LayoutId, layouts: &dyn Layouts, unasked: bool) -> Vec<Command> {
         // Its characters must still match its keys.
         if self.shown != self.word.len() || !self.prefix.is_empty() {
             return Vec::new();
@@ -355,10 +377,12 @@ impl Engine {
         let Some(detector) = &self.detector else {
             return Vec::new();
         };
-        let (Some(typed), Some(fixed)) = (
-            layouts.render(layout, &self.word),
-            detector.typo(&self.word, layout, layouts),
-        ) else {
+        let fixed = if unasked {
+            detector.typo_unasked(&self.word, layout, layouts, self.mid_sentence)
+        } else {
+            detector.typo(&self.word, layout, layouts)
+        };
+        let (Some(typed), Some(fixed)) = (layouts.render(layout, &self.word), fixed) else {
             return Vec::new();
         };
         let erase = self.shown + self.trailing;

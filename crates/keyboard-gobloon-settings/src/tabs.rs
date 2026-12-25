@@ -46,6 +46,9 @@ fn row(app: &mut App, ui: &mut egui::Ui) {
         // Five named tabs fit the panel's width in the longer languages too.
         ui.spacing_mut().item_spacing.x = gob_ui::SPACE_XS;
         ui.spacing_mut().button_padding.x = gob_ui::SPACE_S;
+        // The open tab's name in plain white (dark in the light theme): the accent is only its
+        // background, a dark accent on itself is hard to read.
+        ui.visuals_mut().selection.stroke.color = ui.visuals().strong_text_color();
         for (view, g, key) in TABS {
             let selected = app.view == view;
             if gob_ui::tab(ui, selected, g, &app.i18n.tr(key)).clicked() && !selected {
