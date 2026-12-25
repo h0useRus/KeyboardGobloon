@@ -32,7 +32,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   `sentence_capital` (setting `capitals`, off by default): the first word after one that ends a sentence (a known word
   and `.!?`, no abbreviation), measured by corpus.rs `sentence_capitals`. A fix taken back with the hotkey is not made
   again until exit (`Engine::taken_back`, in memory only, never on disk; not for replacements and sentence capitals);
-  translit.rs = `transliterate` (selected text, Cyrillic to Latin and back; `Action::Transliterate`, no default keys);
+  translit.rs = `Transliterator` (selected text, Cyrillic to Latin and back; the last text is kept in memory and given back exactly; `Action::Transliterate`, no default keys);
   replace.rs = the user's replacements (whole word as typed, `Omw` for `omw`, punctuation after it; one with a symbol
   like `(c)` in any layout), first at a word's end and without packs; `Detector::set_own_words` = the user's words:
   never fixed, moved from the wrong layout;
