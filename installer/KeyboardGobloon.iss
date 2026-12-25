@@ -84,13 +84,18 @@ begin
   Result := ExpandConstant('{param:UPDATE|0}') = '1';
 end;
 
-{ An update: the app and the panel are closing; give them up to 15 seconds. }
+{ An update: asks the app to exit (its hidden window, kbg-platform tray.rs) and gives it and the
+  closing panel up to 15 seconds. Here administrator rights, when needed, are granted already. }
 function InitializeSetup(): Boolean;
 var
   Waited: Integer;
+  App: HWND;
 begin
   if IsUpdate() then
   begin
+    App := FindWindowByClassName('KeyboardGobloon.tray');
+    if App <> 0 then
+      PostMessage(App, 16 { WM_CLOSE }, 0, 0);
     Waited := 0;
     while CheckForMutexes('KeyboardGobloon.instance,KeyboardGobloon.panel') and (Waited < 15000) do
     begin

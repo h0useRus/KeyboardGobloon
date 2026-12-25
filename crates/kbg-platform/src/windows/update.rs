@@ -28,8 +28,8 @@ pub fn update_asset(installed: bool) -> &'static str {
     }
 }
 
-/// Runs the new installer silently; it waits for the app and the panel to exit and starts the
-/// app again (`/UPDATE=1`). It installs for the user, without administrator rights.
+/// Runs the new installer silently; it asks the app to exit, waits for it and the panel, and starts
+/// the app again (`/UPDATE=1`). A copy for all users asks for administrator rights before that.
 pub fn run_installer(setup: &Path) -> Result<(), String> {
     let params = "/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /UPDATE=1";
     let (file, params) = (HSTRING::from(setup.as_os_str()), HSTRING::from(params));
