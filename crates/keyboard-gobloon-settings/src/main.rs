@@ -17,6 +17,7 @@ mod paste;
 mod tabs;
 mod tray_icons;
 mod update;
+mod words_view;
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -62,7 +63,7 @@ pub const DEFAULT_ACCENT: [u8; 3] = [0x8c, 0xc8, 0x2c];
 const LIGHT_SHADE: f32 = 0.8;
 
 /// The panel's width in points.
-const WIDTH: f32 = 480.0;
+const WIDTH: f32 = 560.0;
 /// Its height in points, the same on every view (the tallest, About with an update line, fits): switching views
 /// never resizes it. Content taller than that (many layouts, a longer translation) makes it
 /// grow, never shrink back while open, and never past the screen.
@@ -154,6 +155,7 @@ struct Place {
 pub enum View {
     Home,
     Hotkeys,
+    Words,
     Apps,
     General,
     About,
@@ -190,6 +192,8 @@ pub struct App {
     pub app: AppState,
     /// Made-up state, no app and nothing saved (KEYBOARD_GOBLOON_DEMO=1, for screenshots).
     pub demo: bool,
+    /// What is being typed on the Words tab.
+    pub drafts: words_view::Drafts,
     /// The accent changed while the picker is being dragged: saved once the mouse is let go.
     pub accent_unsaved: bool,
     /// This frame's scroll area: its visible height and its content's height.
@@ -219,6 +223,7 @@ fn start_view() -> View {
     match wanted.as_deref() {
         Some("hotkeys") => View::Hotkeys,
         Some("general") => View::General,
+        Some("words") => View::Words,
         Some("apps") => View::Apps,
         Some("about") => View::About,
         _ => View::Home,
@@ -268,6 +273,7 @@ impl App {
             accent_unsaved: false,
             fit: None,
             note: None,
+            drafts: words_view::Drafts::default(),
             sample: None,
             polled: None,
             focused_once: false,

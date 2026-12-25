@@ -8,6 +8,7 @@ tray-exit = Выход
 # Panel: tabs
 tab-home = Главная
 tab-hotkeys = Клавиши
+tab-words = Слова
 tab-apps = Программы
 tab-general = Общие
 tab-about = Инфо
@@ -65,6 +66,18 @@ apps-add = Добавить программу
 apps-add-tip = Показывает программы, открытые сейчас
 apps-add-none = Других открытых программ нет
 apps-remove = Убрать: снова исправлять слова здесь
+
+words-own = Ваши слова
+words-own-intro = Никогда не исправляются: имена, сленг, термины. Набранные не в той раскладке, они узнаются, как и любое другое слово.
+words-own-hint = Слово
+words-own-none = Пока нет
+words-replace = Замены
+words-replace-intro = Подставляются, когда слово закончено. Pause сразу после этого возвращает набранное.
+words-from-hint = спс
+words-to-hint = спасибо
+words-replace-none = Пока нет
+words-add = Добавить
+words-remove = Убрать
 
 # About tab
 about-text = Исправляет текст, набранный не в той раскладке.

@@ -8,6 +8,7 @@ tray-exit = Exit
 # Panel: tabs
 tab-home = Home
 tab-hotkeys = Hotkeys
+tab-words = Words
 tab-apps = Apps
 tab-general = General
 tab-about = About
@@ -65,6 +66,18 @@ apps-add = Add a program
 apps-add-tip = Lists the programs that are open now
 apps-add-none = No other programs are open
 apps-remove = Remove: fix words here again
+
+words-own = Your words
+words-own-intro = Never fixed: names, slang, terms. Typed in the wrong layout, they are recognised like any other word.
+words-own-hint = A word
+words-own-none = None yet
+words-replace = Replacements
+words-replace-intro = Typed for you when the word ends. Pause right after puts back what you typed.
+words-from-hint = omw
+words-to-hint = on my way
+words-replace-none = None yet
+words-add = Add
+words-remove = Remove
 
 # About tab
 about-text = Fixes text typed in the wrong keyboard layout.
