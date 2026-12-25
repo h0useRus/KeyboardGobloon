@@ -37,6 +37,8 @@ stores what you type.
   explains it (a neighbouring key, two keys swapped, a key missed or doubled) and the right word is clear;
   Pause right after puts your word back. For languages with a language pack. Password boxes are left
   alone.
+- **Not everywhere:** words stay as typed in full-screen programs such as games, in remote desktops and
+  virtual machines, and in the programs you add (settings → Apps). The hotkeys still work there.
 - **Paste as plain text:** Ctrl+Alt+V pastes only the text, without the font and colours it was copied
   with (no dark background from a dark app); Ctrl+V still pastes everything.
 - **More ways to paste**, each off until you give it keys on the Hotkeys tab: as Markdown (from a web
