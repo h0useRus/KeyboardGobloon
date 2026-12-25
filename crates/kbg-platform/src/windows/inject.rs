@@ -2,9 +2,9 @@
 
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT,
-    KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, SendInput, VIRTUAL_KEY, VK_BACK, VK_C, VK_CAPITAL,
-    VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_RCONTROL, VK_RETURN, VK_RMENU, VK_RSHIFT,
-    VK_RWIN, VK_V,
+    KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, SendInput, VIRTUAL_KEY, VK_BACK,
+    VK_C, VK_CAPITAL, VK_INSERT, VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_RCONTROL, VK_RETURN,
+    VK_RMENU, VK_RSHIFT, VK_RWIN, VK_V,
 };
 
 /// Marks our own events (`dwExtraInfo`), "KBG0"; the hook tells them from other programs' by it.
@@ -164,11 +164,18 @@ pub fn paste() {
     send(&inputs);
 }
 
-/// Ctrl+C in the focused window.
-pub fn copy() {
+/// Ctrl+C in the focused window. In a `terminal` Ctrl+Insert, which copies there too: Ctrl+C
+/// without a selection stops the program that runs in it.
+pub fn copy(terminal: bool) {
     let mut inputs = Vec::with_capacity(4);
     inputs.push(event(VK_LCONTROL, 0, KEYBD_EVENT_FLAGS(0)));
-    press(&mut inputs, VK_C);
+    if terminal {
+        // Not extended, it would be the 0 of the number pad.
+        inputs.push(event(VK_INSERT, 0, KEYEVENTF_EXTENDEDKEY));
+        inputs.push(event(VK_INSERT, 0, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP));
+    } else {
+        press(&mut inputs, VK_C);
+    }
     inputs.push(event(VK_LCONTROL, 0, KEYEVENTF_KEYUP));
     send(&inputs);
 }
