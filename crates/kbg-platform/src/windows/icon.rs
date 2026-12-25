@@ -1,5 +1,5 @@
 //! The tray icon: the current language as two letters or its country's flag, alone or on the
-//! logo's green keycap without face or ears (assets/icon/drafts/tray-en.svg, tray-flag-*.svg),
+//! logo's keycap (green, or the accent colour the user picked) without face or ears (assets/icon/drafts/tray-en.svg, tray-flag-*.svg),
 //! drawn at the size the taskbar wants.
 //!
 //! Shapes are drawn with anti-aliased edges straight into the pixels; the letters come from
@@ -21,12 +21,61 @@ use super::flags::{self, Flag};
 type Rgb = (u8, u8, u8);
 
 const OUTLINE: Rgb = (0xff, 0xff, 0xff);
-const RIM: Rgb = (0x6f, 0x9a, 0x1c);
-const FACE: Rgb = (0x9a, 0xcd, 0x32);
+/// The Gobloon green key.
+const GREEN: KeyColors = KeyColors {
+    rim: (0x6f, 0x9a, 0x1c),
+    face: (0x9a, 0xcd, 0x32),
+    ink: INK,
+};
 const INK: Rgb = (0x1d, 0x2b, 0x05);
 /// Letters without the key, on a dark and on a light taskbar.
 const WHITE: Rgb = (0xff, 0xff, 0xff);
 const BLACK: Rgb = (0x1a, 0x1a, 0x1a);
+
+/// The keycap's colours.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct KeyColors {
+    rim: Rgb,
+    face: Rgb,
+    /// The letters on it.
+    ink: Rgb,
+}
+
+impl KeyColors {
+    /// The key in the picked accent colour, its rim as much darker as the green's; the letters
+    /// are white or a very dark shade of it, whichever reads better.
+    fn of(accent: Option<[u8; 3]>) -> Self {
+        let Some([r, g, b]) = accent else {
+            return GREEN;
+        };
+        let face = (r, g, b);
+        let shade = |k: f32| {
+            let c = |v: u8| (f32::from(v) * k).round() as u8;
+            (c(r), c(g), c(b))
+        };
+        let dark = shade(0.2);
+        let ink = if contrast(face, dark) >= contrast(face, WHITE) {
+            dark
+        } else {
+            WHITE
+        };
+        Self {
+            rim: shade(0.74),
+            face,
+            ink,
+        }
+    }
+}
+
+/// The contrast of two colours as WCAG counts it, 1..21.
+fn contrast(a: Rgb, b: Rgb) -> f32 {
+    let light = |(r, g, b): Rgb| {
+        let c = |v: u8| (f32::from(v) / 255.0).powf(2.2);
+        0.2126 * c(r) + 0.7152 * c(g) + 0.0722 * c(b) + 0.05
+    };
+    let (a, b) = (light(a), light(b));
+    a.max(b) / a.min(b)
+}
 
 /// The drawing in the 200-unit box of tray-en.svg (its viewBox moved to the origin).
 struct Shape {
@@ -58,7 +107,7 @@ const FACE_SHAPE: Shape = Shape {
     bottom: 168.0,
     radius: 30.0,
 };
-/// The flag on the key, a thin green margin all round.
+/// The flag on the key, a thin margin of it all round.
 const FLAG_SHAPE: Shape = Shape {
     left: 31.0,
     top: 44.0,
@@ -210,8 +259,10 @@ pub struct Look<'a> {
     pub letters: &'a str,
     /// Its flag instead of the letters, when there is one here.
     pub country: Option<&'a str>,
-    /// On the green key; else the letters or the flag alone, as large as the icon.
+    /// On the key; else the letters or the flag alone, as large as the icon.
     pub key: bool,
+    /// The key's colour; none = the Gobloon green.
+    pub accent: Option<[u8; 3]>,
     /// False: grey and faded.
     pub enabled: bool,
     /// On a light taskbar.
@@ -273,8 +324,9 @@ pub fn pixels(look: &Look, size: i32) -> Option<Vec<u8>> {
     } else {
         full_flag(size)
     };
+    let colors = KeyColors::of(look.accent);
     let ink = match (look.key, look.light) {
-        (true, _) => INK,
+        (true, _) => colors.ink,
         (false, true) => BLACK,
         (false, false) => WHITE,
     };
@@ -286,9 +338,9 @@ pub fn pixels(look: &Look, size: i32) -> Option<Vec<u8>> {
             let mut room = 1.0;
             if look.key {
                 over(&mut px, OUTLINE, OUTLINE_SHAPE.coverage(fx, fy, scale));
-                over(&mut px, RIM, RIM_SHAPE.coverage(fx, fy, scale));
+                over(&mut px, colors.rim, RIM_SHAPE.coverage(fx, fy, scale));
                 room = FACE_SHAPE.coverage(fx, fy, scale);
-                over(&mut px, FACE, room);
+                over(&mut px, colors.face, room);
             }
             if let Some(flag) = &flag {
                 let shape = flag_shape.coverage(fx, fy, scale);
@@ -344,10 +396,28 @@ mod tests {
             letters: "EN",
             country,
             key,
+            accent: None,
             enabled: true,
             light,
         };
         pixels(&look, size).unwrap()
+    }
+
+    #[test]
+    fn the_key_takes_the_accent_with_readable_letters() {
+        assert_eq!(KeyColors::of(None), GREEN);
+        assert_eq!(KeyColors::of(Some([0, 0, 0])).ink, WHITE);
+        assert_eq!(KeyColors::of(Some([0x10, 0x20, 0x80])).ink, WHITE);
+        assert_eq!(KeyColors::of(Some([255, 255, 255])).ink, (51, 51, 51));
+        for accent in [
+            [0x2f, 0x8c, 0xcc],
+            [0x87, 0x70, 0x40],
+            [255, 220, 0],
+            [128; 3],
+        ] {
+            let k = KeyColors::of(Some(accent));
+            assert!(contrast(k.face, k.ink) > 3.0, "{accent:?}: {k:?}");
+        }
     }
 
     #[test]

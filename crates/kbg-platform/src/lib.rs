@@ -21,6 +21,8 @@ pub struct TrayMenu {
     pub settings: String,
     pub exit: String,
     pub icon: kbg_settings::TrayIcon,
+    /// The colour of the icon's key; none = the Gobloon green.
+    pub accent: Option<[u8; 3]>,
 }
 
 /// What the tray asks of the app; handled on the tray's thread.

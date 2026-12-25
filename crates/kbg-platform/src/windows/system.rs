@@ -45,6 +45,27 @@ fn read_string(key: PCWSTR, value: PCWSTR) -> Option<String> {
     Some(String::from_utf16_lossy(&buf[..len.min(buf.len())]))
 }
 
+/// The accent colour set in Windows (Settings > Personalization > Colors), `[r, g, b]`.
+pub fn system_accent() -> Option<[u8; 3]> {
+    let mut color = 0u32;
+    let mut size = size_of::<u32>() as u32;
+    // SAFETY: the value is written into the local, with its size.
+    let result = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            w!("Software\\Microsoft\\Windows\\DWM"),
+            w!("AccentColor"),
+            RRF_RT_REG_DWORD,
+            None,
+            Some((&raw mut color).cast()),
+            Some(&mut size),
+        )
+    };
+    // 0xAABBGGRR
+    let [r, g, b, _] = color.to_le_bytes();
+    (result == ERROR_SUCCESS).then_some([r, g, b])
+}
+
 /// Whether Keyboard Gobloon starts with Windows.
 pub fn autostart() -> bool {
     read_string(RUN, RUN_VALUE).is_some()

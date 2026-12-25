@@ -224,8 +224,13 @@ pub fn set_menu(menu: TrayMenu) {
 
 /// The tray icon as it would look (`size` pixels square, premultiplied RGBA), for the panel:
 /// with the first installed layout, for a flag the first one that has a flag. `light`: on a
-/// light background.
-pub fn tray_preview(kind: TrayIcon, size: i32, light: bool) -> Option<Vec<u8>> {
+/// light background; `accent`: the key's colour, none = the green.
+pub fn tray_preview(
+    kind: TrayIcon,
+    accent: Option<[u8; 3]>,
+    size: i32,
+    light: bool,
+) -> Option<Vec<u8>> {
     let installed = layouts::SystemLayouts.installed();
     let layout = installed
         .iter()
@@ -237,6 +242,7 @@ pub fn tray_preview(kind: TrayIcon, size: i32, light: bool) -> Option<Vec<u8>> {
         letters: &letters,
         country: country.as_deref().filter(|_| kind.is_flag()),
         key: kind.has_key(),
+        accent,
         enabled: true,
         light,
     };
@@ -293,6 +299,7 @@ fn refresh(window: HWND) {
             letters: &shown.letters,
             country: shown.country.as_deref(),
             key: tray.menu.icon.has_key(),
+            accent: tray.menu.accent,
             enabled: shown.enabled,
             light: shown.light,
         };

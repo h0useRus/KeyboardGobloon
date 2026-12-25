@@ -36,7 +36,8 @@ pub use selection::{
     transform as transform_selection,
 };
 pub use system::{
-    allow_foreground, autostart, focus_window, held_keys, set_autostart, system_switch_keys,
+    allow_foreground, autostart, focus_window, held_keys, set_autostart, system_accent,
+    system_switch_keys,
 };
 pub use tray::{
     app_enabled, notify_app, notify_input, notify_panel_closed, notify_recording,
