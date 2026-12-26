@@ -1,5 +1,5 @@
-/* Keyboard Gobloon's own additions to the shared styles.css: the typing demo in the hero and the
-   keycaps. Same tokens as styles.css. */
+/* Keyboard Gobloon's own additions to the shared styles.css: the typing demo in the hero, the
+   keycaps, the Arabic and Persian cards and the text and prompt examples. Same tokens as styles.css. */
 
 /* The typing demo: a text field where the mistyped word turns into the meant one after Space. */
 .demo {
@@ -111,4 +111,79 @@
 }
 :root:not(.motion) .demo-word .right {
   opacity: 1;
+}
+
+/* Arabic and Persian: a mistyped word and the meant one. */
+.langs,
+.prompts {
+  display: grid;
+  gap: var(--s-200);
+}
+.langs p:not(.lang-demo) {
+  color: var(--text-muted);
+}
+.lang-demo {
+  display: flex;
+  align-items: center;
+  gap: var(--s-200);
+  margin: var(--s-200) 0;
+  font-size: 1.5rem;
+  line-height: 2.25rem;
+}
+.lang-demo .wrong {
+  color: #e5484d;
+  font-family: "Geist Mono", ui-monospace, monospace;
+}
+.lang-demo .right {
+  color: var(--accent);
+}
+
+/* One text and its versions: for each tone, or for each assistant. */
+.prompts figure {
+  min-width: 0;
+  margin: 0;
+}
+.prompts figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--s-75);
+  margin-bottom: var(--s-200);
+  font-weight: 600;
+}
+.prompts figcaption span {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.prompts pre {
+  margin: 0;
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 0.8125rem;
+  line-height: 1.375rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.prompts pre b {
+  color: var(--accent);
+  font-weight: 400;
+}
+.prompt-from pre {
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+.prompt-notes {
+  margin-top: var(--s-400);
+}
+@media (min-width: 768px) {
+  .langs {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (min-width: 960px) {
+  .prompts {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .prompt-from {
+    grid-column: 1 / -1;
+  }
 }

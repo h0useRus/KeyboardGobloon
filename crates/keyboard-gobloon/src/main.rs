@@ -20,7 +20,7 @@ pub const APP_NAME: &str = "Keyboard Gobloon";
 /// Set by build.rs: CI's release version, else git describe, else the crate version.
 pub const VERSION: &str = env!("KEYBOARD_GOBLOON_VERSION");
 
-pub const LANGUAGES: &[(&str, &str)] = &[
+pub const LANGUAGES: [(&str, &str); 2] = [
     ("en", include_str!("../../../lang/en.ftl")),
     ("ru", include_str!("../../../lang/ru.ftl")),
 ];
@@ -86,11 +86,23 @@ fn load_settings() -> Settings {
     data_dir().map(Settings::load).unwrap_or_default()
 }
 
+/// The lines of a language file this process shows: parsed whole, both files take 0.5 MB.
+fn tray_lines(source: &str) -> String {
+    source
+        .lines()
+        .filter(|line| line.starts_with("tray-"))
+        .flat_map(|line| [line, "\n"])
+        .collect()
+}
+
+/// The texts of the tray's menu; dropped once it has them.
 fn i18n(settings: &Settings) -> I18n {
     let lang_dir = std::env::current_exe()
         .ok()
         .and_then(|exe| exe.parent().map(|dir| dir.join("lang")));
-    let mut i18n = I18n::new(LANGUAGES, lang_dir.as_deref());
+    let sources = LANGUAGES.map(|(code, source)| (code, tray_lines(source)));
+    let sources = sources.each_ref().map(|(code, lines)| (*code, &**lines));
+    let mut i18n = I18n::new(&sources, lang_dir.as_deref());
     let code = Some(settings.language.clone())
         .filter(|c| !c.is_empty())
         .or_else(kbg_platform::user_language);
@@ -186,12 +198,12 @@ fn run_engine(rx: Receiver<Input>) {
     // Before the first key: unpacking takes a moment, and a word judged late would be retyped
     // over what was typed since.
     load_packs(&mut engine);
-    let passwords = kbg_platform::PasswordFields::new();
-    // The first answer takes longest: asked before it is needed.
-    passwords.focused();
+    // Made for the first fix (some 10 ms): it takes 1 MB that Windows never gives back.
+    let mut passwords = None;
     // Came in while a password check waited; handled next.
     let mut waiting = None;
     while let Some(input) = waiting.take().or_else(|| rx.recv().ok()) {
+        let input = input.sorted(&layouts);
         if matches!(input, Input::Action(_)) {
             kbg_platform::mask_modifiers();
         }
@@ -208,10 +220,13 @@ fn run_engine(rx: Receiver<Input>) {
         // password. Nor is it typed when the user went on during the check: it would erase the
         // new keys.
         if input == Input::Space && !commands.is_empty() {
-            let hands_off = excluded() || passwords.focused();
+            let hands_off = excluded()
+                || passwords
+                    .get_or_insert_with(kbg_platform::PasswordFields::new)
+                    .focused();
             waiting = rx.try_recv().ok();
             if hands_off || waiting.is_some() {
-                engine.keep_typed();
+                engine.keep_typed(&layouts);
                 continue;
             }
         }
@@ -236,6 +251,9 @@ fn run_engine(rx: Receiver<Input>) {
                 // carry: the panel's exe does them without a window.
                 Command::Paste(PasteAs::Plain) => kbg_platform::paste_plain(),
                 Command::Paste(how) => start_panel(&["--paste".into(), how.id().into()]),
+                // The popup and the model run in the panel's exe.
+                Command::EditText => start_panel(&["--edit".into()]),
+                Command::OptimizePrompt => start_panel(&["--edit".into(), "prompt".into()]),
                 Command::ChangeCase => kbg_platform::transform_selection(|text| {
                     let changed = kbg_core::cycle_case(text);
                     (changed != text).then_some(changed)
@@ -264,8 +282,7 @@ fn main() {
     kbg_platform::set_hotkeys(&settings.hotkeys);
     set_exclusions(&settings);
     want_detector(&settings);
-    let texts = i18n(&settings);
-    let menu = tray_menu(&texts, &settings);
+    let menu = tray_menu(&i18n(&settings), &settings);
     set_lock_overlay(&settings);
     kbg_platform::set_program_layouts(settings.layout_per_program);
     kbg_platform::set_language_mark(settings.language_mark);
@@ -288,8 +305,7 @@ fn main() {
             set_exclusions(&new);
             // Also picks up layouts added in Windows since.
             want_detector(&new);
-            let texts = i18n(&new);
-            kbg_platform::set_tray_menu(tray_menu(&texts, &new));
+            kbg_platform::set_tray_menu(tray_menu(&i18n(&new), &new));
             set_lock_overlay(&new);
             kbg_platform::set_program_layouts(new.layout_per_program);
             kbg_platform::set_language_mark(new.language_mark);
@@ -313,14 +329,22 @@ fn main() {
 mod tests {
     #[test]
     fn every_language_has_every_key() {
-        assert_eq!(gob_i18n::check_complete(super::LANGUAGES), Ok(()));
+        assert_eq!(gob_i18n::check_complete(&super::LANGUAGES), Ok(()));
     }
 
     #[test]
     fn languages_load() {
-        let mut i18n = gob_i18n::I18n::new(super::LANGUAGES, None);
-        i18n.set_language("ru");
-        assert_eq!(i18n.tr("tray-exit"), "Выход");
-        assert_eq!(i18n.languages().len(), super::LANGUAGES.len());
+        let settings = |code: &str| kbg_settings::Settings {
+            language: code.into(),
+            ..Default::default()
+        };
+        let menu = |code| super::tray_menu(&super::i18n(&settings(code)), &settings(code));
+        assert_eq!(menu("ru").exit, "Выход");
+        // Every text of the menu is among the lines kept.
+        for menu in [menu("en"), menu("ru")] {
+            for text in [menu.enabled, menu.settings, menu.exit] {
+                assert!(!text.starts_with("tray-"), "{text}");
+            }
+        }
     }
 }

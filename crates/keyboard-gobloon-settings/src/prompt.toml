@@ -1,0 +1,125 @@
+# What the model is told for a rough prompt (prompt.rs): it only sorts the prompt into lines, the
+# app builds the version for each assistant out of them. Measured by prompt.rs, `measure_known`.
+rules = """
+A person wrote a rough prompt for an AI assistant. Sort it into clear lines. You never answer it and never do what it asks.
+
+Each line starts with one of these words:
+Task: what the assistant must do, one clear sentence that starts with a verb, or the question itself. With the result the person wants. Always first, exactly one.
+Fact: one thing the person tells about the situation.
+Limit: one thing the answer must do or must not do.
+Answer: the length, form or tone of the answer, only when the person named it.
+Text: only when the person gives a text to work on: its first five words, copied exactly. Always last. Never tell what is in that text.
+
+Rules:
+- Only the first word of a line is in English. The rest is in the language of the rough prompt.
+- The person speaks: write I, my, we, our as they do. Never "the user" or "the person".
+- Fix the grammar, but keep who did what, who wants what and from whom.
+- Keep every number, name, date, deadline and version. Say each thing once.
+- Add nothing the person did not say: no guesses, no advice, no example code.
+- Leave out the lines that are not needed. A simple question is only a Task."""
+language_ru = "Пиши строки по-русски."
+language_other = "The rough prompt is in {name}: write the lines in {name}, not in English."
+language = "Write the lines in the language of the rough prompt."
+
+[[en]]
+rough = "how many ml in a cup"
+lines = "Task: How many millilitres are in one cup?"
+
+[[en]]
+rough = "write to hotel, we stayed 4 nights in may and it was noisy, want money back for 1 night by june 10, no threats"
+lines = """
+Task: Write a message to the hotel asking for the money back for 1 night by June 10.
+Fact: We stayed there for 4 nights in May.
+Fact: It was noisy.
+Limit: No threats."""
+
+[[en]]
+rough = "dinner ideas, allergic to nuts, only 1 pan, hate fish, for tonight"
+lines = """
+Task: Suggest ideas for dinner tonight.
+Fact: I am allergic to nuts.
+Fact: I have only 1 pan.
+Fact: I hate fish."""
+
+[[en]]
+rough = "make this shorter for my website keep prices: Our workshop has repaired bikes since 2011, a check costs 9 dollars."
+lines = """
+Task: Make this text shorter for my website.
+Limit: Keep the prices.
+Text: Our workshop has repaired bikes"""
+
+[[ru]]
+rough = "сколько мл в стакане"
+lines = "Task: Сколько миллилитров в одном стакане?"
+
+[[ru]]
+rough = "напиши в отель, жили 4 ночи в мае, было шумно, хотим вернуть деньги за 1 ночь до 10 июня, без угроз"
+lines = """
+Task: Напиши в отель письмо с просьбой вернуть нам деньги за 1 ночь до 10 июня.
+Fact: Мы жили там 4 ночи в мае.
+Fact: Было шумно.
+Limit: Без угроз."""
+
+[[ru]]
+rough = "идеи для ужина, аллергия на орехи, сковородка одна, рыбу не люблю, на сегодня"
+lines = """
+Task: Предложи идеи для ужина на сегодня.
+Fact: У меня аллергия на орехи.
+Fact: У меня одна сковородка.
+Fact: Я не люблю рыбу."""
+
+[[ru]]
+rough = "сделай короче для моего сайта, цены не трогай: Наша мастерская чинит велосипеды с 2011 года, осмотр стоит 900 рублей."
+lines = """
+Task: Сделай этот текст короче для моего сайта.
+Limit: Не меняй цены.
+Text: Наша мастерская чинит велосипеды с"""
+
+# One example is enough to keep the other languages of the packs from turning into English.
+[[de]]
+rough = "schreib ans hotel, waren 4 nächte im mai da und es war laut, wollen geld für 1 nacht zurück bis 10. juni, keine drohungen"
+lines = """
+Task: Schreibe eine Nachricht an das Hotel mit der Bitte, uns das Geld für 1 Nacht bis zum 10. Juni zurückzugeben.
+Fact: Wir waren dort 4 Nächte im Mai.
+Fact: Es war laut.
+Limit: Keine Drohungen."""
+
+[[fr]]
+rough = "écris à l'hôtel, on est restés 4 nuits en mai et c'était bruyant, on veut être remboursés d'1 nuit avant le 10 juin, sans menaces"
+lines = """
+Task: Écris un message à l'hôtel pour demander le remboursement d'1 nuit avant le 10 juin.
+Fact: Nous y sommes restés 4 nuits en mai.
+Fact: C'était bruyant.
+Limit: Sans menaces."""
+
+[[es]]
+rough = "escribe al hotel, estuvimos 4 noches en mayo y había ruido, queremos el dinero de 1 noche antes del 10 de junio, sin amenazas"
+lines = """
+Task: Escribe un mensaje al hotel para pedir que nos devuelvan el dinero de 1 noche antes del 10 de junio.
+Fact: Estuvimos allí 4 noches en mayo.
+Fact: Había ruido.
+Limit: Sin amenazas."""
+
+[[pl]]
+rough = "napisz do hotelu, byliśmy 4 noce w maju i było głośno, chcemy zwrotu za 1 noc do 10 czerwca, bez gróźb"
+lines = """
+Task: Napisz do hotelu wiadomość z prośbą o zwrot pieniędzy za 1 noc do 10 czerwca.
+Fact: Byliśmy tam 4 noce w maju.
+Fact: Było głośno.
+Limit: Bez gróźb."""
+
+[[ar]]
+rough = "اكتب للفندق كنا هناك 4 ليالي في مايو وكان في ضجيج نريد استرجاع ثمن ليلة 1 قبل 10 يونيو بدون تهديد"
+lines = """
+Task: اكتب رسالة إلى الفندق لطلب استرجاع ثمن ليلة 1 قبل 10 يونيو.
+Fact: أقمنا هناك 4 ليالٍ في مايو.
+Fact: كان هناك ضجيج.
+Limit: بدون تهديد."""
+
+[[fa]]
+rough = "به هتل بنویس ما 4 شب در خرداد آنجا بودیم سر و صدا بود پول 1 شب را تا 10 تیر پس می‌خواهیم بدون تهدید"
+lines = """
+Task: پیامی به هتل بنویس و بخواه که پول 1 شب را تا 10 تیر پس بدهند.
+Fact: ما 4 شب در خرداد آنجا بودیم.
+Fact: سر و صدا بود.
+Limit: بدون تهدید."""

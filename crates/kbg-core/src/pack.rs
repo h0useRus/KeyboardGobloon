@@ -50,6 +50,11 @@ impl Manifest {
         if manifest.format > FORMAT {
             return Err(PackError::Format(manifest.format));
         }
+        // It names the folder the pack is unpacked into: `..` must not lead out of it.
+        let code = manifest.code.as_bytes();
+        if !(2..=3).contains(&code.len()) || !code.iter().all(u8::is_ascii_lowercase) {
+            return Err(PackError::Manifest(format!("bad code {:?}", manifest.code)));
+        }
         Ok(manifest)
     }
 }
@@ -91,6 +96,11 @@ impl Pack {
     pub fn new(manifest: &str, words: Bytes, trigrams: Bytes) -> Result<Self, PackError> {
         let manifest = Manifest::parse(manifest)?;
         let words = fst::Map::new(words).map_err(|e| PackError::Words(e.to_string()))?;
+        // A lookup in a damaged file would panic.
+        words
+            .as_fst()
+            .verify()
+            .map_err(|e| PackError::Words(e.to_string()))?;
         let (alphabet, costs) = trigram_header(trigrams.as_ref()).ok_or(PackError::Trigrams)?;
         let n = alphabet.len() + 1;
         if trigrams.as_ref().len() != costs + n * n * n {
@@ -195,8 +205,18 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_code_never_leads_out_of_the_packs_folder() {
+        for code in ["..", "../x", "C:/", "EN", "e", ""] {
+            let manifest = format!(
+                "format = 1\ncode = \"{code}\"\nname = \"x\"\nversion = 1\nlayouts = []\nlicense = \"\"\nattribution = \"\"\n"
+            );
+            assert!(Manifest::parse(&manifest).is_err(), "{code}");
+        }
+    }
+
+    #[test]
     fn rejects_damaged_and_newer_packs() {
-        let manifest = "format = 2\ncode = \"x\"\nname = \"x\"\nversion = 1\nlayouts = []\nlicense = \"\"\nattribution = \"\"\n";
+        let manifest = "format = 2\ncode = \"xx\"\nname = \"x\"\nversion = 1\nlayouts = []\nlicense = \"\"\nattribution = \"\"\n";
         let empty = || Bytes::new(Vec::new());
         assert!(matches!(
             Pack::new(manifest, empty(), empty()),
@@ -205,6 +225,12 @@ pub(crate) mod tests {
         let manifest = manifest.replace("format = 2", "format = 1");
         assert!(matches!(
             Pack::new(&manifest, empty(), empty()),
+            Err(PackError::Words(_))
+        ));
+        let mut damaged = words::fst(&[("cat", 1), ("dog", 2)].into());
+        damaged[20] ^= 0xFF;
+        assert!(matches!(
+            Pack::new(&manifest, Bytes::new(damaged), empty()),
             Err(PackError::Words(_))
         ));
         let words = Bytes::new(

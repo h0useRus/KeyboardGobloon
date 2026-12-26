@@ -127,7 +127,8 @@ pub fn to_json(text: &str) -> String {
                 .then(|| from_xml(trimmed))
                 .flatten()
         })
-        .or_else(|| from_table(trimmed))
+        // Tabs at its ends are empty cells.
+        .or_else(|| from_table(text.trim_matches(['\r', '\n'])))
         .unwrap_or_else(|| Value::String(text.to_string()));
     serde_json::to_string_pretty(&value).unwrap_or_default()
 }
@@ -214,14 +215,11 @@ fn from_xml(xml: &str) -> Option<Value> {
 /// A table with a header row, its columns split by tabs, commas, semicolons or bars (the one
 /// that splits every row into the same two or more columns), as a list of objects.
 fn from_table(text: &str) -> Option<Value> {
-    let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
-    if lines.len() < 2 {
-        return None;
-    }
+    let text = text.replace("\r\n", "\n");
     let rows = ['\t', ',', ';', '|'].into_iter().find_map(|sep| {
-        let rows: Vec<Vec<String>> = lines.iter().map(|l| split_row(l, sep)).collect();
-        let width = rows[0].len();
-        (width >= 2 && rows.iter().all(|r| r.len() == width)).then_some(rows)
+        let rows = split_rows(&text, sep);
+        let width = rows.first()?.len();
+        (rows.len() >= 2 && width >= 2 && rows.iter().all(|r| r.len() == width)).then_some(rows)
     })?;
     let header = column_names(&rows[0]);
     let list = rows[1..]
@@ -259,12 +257,14 @@ fn column_names(header: &[String]) -> Vec<String> {
     names
 }
 
-/// One CSV row: fields in double quotes may hold the separator and `""` for a quote.
-fn split_row(line: &str, sep: char) -> Vec<String> {
-    let mut fields = Vec::new();
+/// The rows of CSV text that are not blank: fields in double quotes may hold the separator, line
+/// breaks and `""` for a quote.
+fn split_rows(text: &str, sep: char) -> Vec<Vec<String>> {
+    let mut rows = Vec::new();
+    let mut fields: Vec<String> = Vec::new();
     let mut field = String::new();
     let mut quoted = false;
-    let mut chars = line.chars().peekable();
+    let mut chars = text.chars().peekable();
     while let Some(c) = chars.next() {
         match c {
             '"' if quoted && chars.peek() == Some(&'"') => {
@@ -277,11 +277,17 @@ fn split_row(line: &str, sep: char) -> Vec<String> {
                 field.clear();
             }
             c if c == sep && !quoted => fields.push(std::mem::take(&mut field)),
+            '\n' if !quoted => {
+                fields.push(std::mem::take(&mut field));
+                rows.push(std::mem::take(&mut fields));
+            }
             c => field.push(c),
         }
     }
     fields.push(field);
-    fields
+    rows.push(fields);
+    rows.retain(|row| row.iter().any(|f| !f.trim().is_empty()));
+    rows
 }
 
 /// A cell: numbers and true/false as such, the rest as text.
@@ -292,7 +298,9 @@ fn cell(text: &str) -> Value {
     let digits = t.trim_start_matches('-').as_bytes();
     let code = t.starts_with('+')
         || matches!(digits, [b'0', b'0'..=b'9', ..])
-        || digits.iter().filter(|b| b.is_ascii_digit()).count() > 15;
+        || digits.iter().filter(|b| b.is_ascii_digit()).count() > 15
+        // `12E5` is a part number rather than 1200000.
+        || t.contains(['e', 'E']);
     if !code {
         if let Ok(n) = t.parse::<i64>() {
             return Value::from(n);
@@ -489,6 +497,18 @@ mod tests {
         assert_eq!(json[0]["phone"], "+61412345678");
         assert_eq!(json[0]["card"], "1234567890123456789");
         assert_eq!(json[0]["n"], -0.5);
+    }
+
+    #[test]
+    fn tables_from_spreadsheets() {
+        let table = |text: &str| serde_json::from_str::<Value>(&to_json(text)).unwrap();
+        // Empty cells at the end and at the start.
+        assert_eq!(table("a\tb\r\n1\t\r\n")[0]["b"], "");
+        assert_eq!(table("\tb\r\n1\t2\r\n")[0]["b"], 2);
+        // A cell of two lines.
+        let json = table("name\tnote\r\nAnna\t\"line 1\nline 2\"\r\n");
+        assert_eq!(json[0]["note"], "line 1\nline 2");
+        assert_eq!(table("code\tqty\n12E5\t3")[0]["code"], "12E5");
     }
 
     #[test]

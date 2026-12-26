@@ -8,6 +8,8 @@ one `word count` per line (count = uses per billion words, 0 = unknown), for kbg
 - es, fr, de, pl: the LibreOffice Hunspell dictionaries (as packaged by wooorm/dictionaries)
   expanded into every word form (stems x suffixes x prefixes, two suffix levels), frequencies from
   wordfreq; also wordfreq's common words the dictionary lacks (German compounds, mostly).
+- fa: the same with the Lilak dictionary, in Persian letters only (ی and ک, not Arabic's ي and ك).
+- ar: no free word list with every form; the words wordfreq knows from about 1 use per 10 million.
 
 The lists are generated (gitignored); the SCOWL and Hunspell notices are copied to
 packs/<code>/LICENSE-SCOWL.txt and LICENSE-HUNSPELL.txt.
@@ -40,6 +42,12 @@ HUNSPELL = (
 # wordfreq words missing from the dictionary are added from this Zipf value on (about 3 uses
 # per million words): common enough to be real words, not typos or foreign names.
 COMMON = 3.5
+
+
+# Arabic letters found in Persian text -> the ones Persian keyboards type.
+PERSIAN = str.maketrans("يىك", "ییک")
+# Arabic has no dictionary here: rarer words of wordfreq's list are too often typos.
+ARABIC_COMMON = 2.0
 
 
 def scowl_words() -> set[str]:
@@ -122,8 +130,20 @@ def hunspell_words(code: str) -> set[str]:
     return {w.lower() for w in words}
 
 
-def write(code: str, words: set[str]) -> None:
-    freq = wordfreq.get_frequency_dict(code)
+def persian_frequencies() -> dict[str, float]:
+    freq = {}
+    for word, f in wordfreq.get_frequency_dict("fa").items():
+        word = word.translate(PERSIAN)
+        freq[word] = freq.get(word, 0) + f
+    return freq
+
+
+def arabic_words() -> set[str]:
+    return {w for w, f in wordfreq.get_frequency_dict("ar").items() if f >= 10 ** (ARABIC_COMMON - 9)}
+
+
+def write(code: str, words: set[str], freq: dict[str, float] | None = None) -> None:
+    freq = freq or wordfreq.get_frequency_dict(code)
     words |= {w for w, f in freq.items() if f >= 10 ** (COMMON - 9)}
     path = PACKS / code / "words.txt"
     with path.open("w", encoding="utf-8", newline="\n") as out:
@@ -137,6 +157,8 @@ def main() -> None:
     write("ru", opencorpora_words())
     for code in ("es", "fr", "de", "pl"):
         write(code, hunspell_words(code))
+    write("fa", {w.translate(PERSIAN) for w in hunspell_words("fa")}, persian_frequencies())
+    write("ar", arabic_words())
 
 
 if __name__ == "__main__":

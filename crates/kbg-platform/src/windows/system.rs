@@ -3,15 +3,16 @@
 
 use std::path::Path;
 
-use windows::Win32::Foundation::{ERROR_SUCCESS, WIN32_ERROR};
+use windows::Win32::Foundation::{ERROR_SUCCESS, HWND, WIN32_ERROR};
+use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 use windows::Win32::System::Registry::{
     HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_BINARY, RRF_RT_REG_DWORD, RRF_RT_REG_SZ,
     RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
 use windows::Win32::UI::WindowsAndMessaging::{
-    ASFW_ANY, AllowSetForegroundWindow, FindWindowW, IsIconic, SW_RESTORE, SetForegroundWindow,
-    ShowWindow,
+    ASFW_ANY, AllowSetForegroundWindow, FindWindowW, GetForegroundWindow, IsIconic, SW_RESTORE,
+    SetForegroundWindow, ShowWindow,
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
@@ -88,6 +89,25 @@ pub fn system_accent() -> Option<[u8; 3]> {
     // 0xAABBGGRR
     let [r, g, b, _] = color.to_le_bytes();
     (result == ERROR_SUCCESS).then_some([r, g, b])
+}
+
+/// Bytes this user can still write to the drive of `dir`, an existing folder.
+pub fn free_space(dir: &Path) -> Option<u64> {
+    let mut free = 0u64;
+    // SAFETY: the path ends with a zero, the number is written into the local.
+    unsafe { GetDiskFreeSpaceExW(&HSTRING::from(dir), Some(&mut free), None, None) }.ok()?;
+    Some(free)
+}
+
+/// Whether Microsoft's Visual C++ runtime is installed: the language model's engine does not start
+/// without it, and Windows would show an error box of its own.
+pub fn cpp_runtime() -> bool {
+    std::env::var_os("SystemRoot").is_some_and(|root| {
+        let system = Path::new(&root).join("System32");
+        ["msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"]
+            .iter()
+            .all(|dll| system.join(dll).is_file())
+    })
 }
 
 /// Whether Keyboard Gobloon starts with Windows.
@@ -185,6 +205,19 @@ pub fn focus_window(title: &str) -> bool {
         let _ = SetForegroundWindow(window);
         true
     }
+}
+
+/// The window in front, to come back to with [`activate`].
+pub fn front_window() -> isize {
+    // SAFETY: a plain query.
+    unsafe { GetForegroundWindow() }.0 as isize
+}
+
+/// Gives the focus back to `window` (from [`front_window`]). Works while our own window is in
+/// front.
+pub fn activate(window: isize) {
+    // SAFETY: a window that closed meanwhile only fails the call.
+    let _ = unsafe { SetForegroundWindow(HWND(window as *mut _)) };
 }
 
 /// Lets a program we start next take the foreground (the user just clicked our tray).

@@ -170,9 +170,7 @@ impl Detector {
         // Without a pack for the current layout there is nothing to compare against.
         let (_, pack) = self.packs.iter().find(|(l, _)| *l == current)?;
         let typed = layouts.render(current, word)?;
-        if camel_case(&typed) {
-            return None;
-        }
+        let camel = camel_case(&typed);
         // `2nd` or `mp3` stay, but AZERTY types é, è, ç, à on the digit keys: `été` in US is `2t2`.
         let digits = typed.chars().any(|c| c.is_ascii_digit());
         let here = score(pack, &typed);
@@ -187,16 +185,26 @@ impl Detector {
                 None => true,
                 Some((_, b)) => (other.hit, other.freq, -other.cost) > (b.hit, b.freq, -b.cost),
             };
+            // `sHg` is `سأل`: Arabic has letters on Shift, but no capitals. Any other `camelCase`
+            // stays.
+            if camel && !(other.hit && other.freq >= FREQ_COMMON && !has_case(&text)) {
+                continue;
+            }
             let sure = other.hit || !digits;
             if other.letters >= MIN_LETTERS && other.cost.is_finite() && sure && better {
                 best = Some((*layout, other));
             }
         }
         let (layout, other) = best?;
-        let wins = if here.hit {
+        // Keys count too: Arabic has two letters on one (`big` is `لاهل`).
+        let whole = other.letters >= here.letters.min(word.len());
+        let wins = if here.hit && here.letters < MIN_LETTERS && odd_marks(&typed) {
+            // `всё` typed in English is ``dc` ``: that is no two-letter word.
+            other.hit && other.freq >= FREQ_COMMON && other.letters >= word.len()
+        } else if here.hit {
             // `беру` typed right is `,the` in English: a word does not become a shorter one with
             // punctuation.
-            other.hit && other.freq >= here.freq + FREQ_MARGIN && other.letters >= here.letters
+            other.hit && other.freq >= here.freq + FREQ_MARGIN && whole
         } else if other.hit {
             other.cost < here.cost || other.freq >= FREQ_COMMON
         } else {
@@ -267,7 +275,11 @@ impl Detector {
         match self.packs.iter().find(|(l, _)| *l == from) {
             Some((_, from_pack)) => {
                 let typed = score(from_pack, &here);
-                !typed.hit || other.freq >= typed.freq + SHORT_MARGIN
+                // `هو` typed right is `i,` in English: a word does not become a shorter one with
+                // punctuation.
+                !typed.hit
+                    || other.letters >= typed.letters.min(word.len())
+                        && other.freq >= typed.freq + SHORT_MARGIN
             }
             None => true,
         }
@@ -314,6 +326,21 @@ fn parts_cost(pack: &Pack, text: &str) -> f32 {
 fn acronym(text: &str) -> bool {
     let core = text.trim_matches(|c: char| !c.is_alphanumeric());
     core.chars().count() <= MAX_ACRONYM && core.chars().all(char::is_uppercase)
+}
+
+/// Has a mark where no text has it: before a word anything but quotes, brackets and signs, after it
+/// anything but those and the marks that end a part of a sentence.
+fn odd_marks(text: &str) -> bool {
+    let word = |c: char| c.is_alphanumeric();
+    let before = text.split(word).next().unwrap_or_default();
+    let after = text.rsplit(word).next().unwrap_or_default();
+    before.contains(|c| !"\"'([{<«“‘*_@#$-/".contains(c))
+        || after.contains(|c| !"\"')]}>»”’*_.,!?;:%-/".contains(c))
+}
+
+/// The script has capitals (Arabic has none).
+fn has_case(text: &str) -> bool {
+    text.chars().any(|c| c.is_lowercase() || c.is_uppercase())
 }
 
 /// `camelCase` or `snake_Case`-like identifiers: a capital after a small letter.

@@ -90,6 +90,8 @@ pub fn paste_plain() {}
 
 pub fn paste(_content: impl FnOnce() -> Option<crate::Pasted> + Send + 'static, _wait: bool) {}
 
+pub fn copy_text(_text: &str) {}
+
 pub fn clipboard_text() -> Option<String> {
     None
 }
@@ -107,6 +109,14 @@ pub fn recognize_text(_width: u32, _height: u32, _bgra: &[u8]) -> Result<String,
 }
 
 pub fn claim_instance() -> bool {
+    true
+}
+
+pub fn free_space(_dir: &std::path::Path) -> Option<u64> {
+    None
+}
+
+pub fn cpp_runtime() -> bool {
     true
 }
 
@@ -173,6 +183,31 @@ pub fn focus_window(_title: &str) -> bool {
 }
 
 pub fn allow_foreground() {}
+
+pub fn front_window() -> isize {
+    0
+}
+
+pub fn activate(_window: isize) {}
+
+pub struct Helper(std::process::Child);
+
+impl Helper {
+    pub fn start(mut command: std::process::Command) -> std::io::Result<Self> {
+        command.spawn().map(Self)
+    }
+
+    pub fn running(&mut self) -> bool {
+        matches!(self.0.try_wait(), Ok(None))
+    }
+}
+
+impl Drop for Helper {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
 
 pub fn language_name(_layout: LayoutId) -> String {
     String::new()
@@ -278,3 +313,5 @@ pub fn quit_app() -> Option<u32> {
 }
 
 pub fn mark_panel() {}
+
+pub fn mark_download() {}

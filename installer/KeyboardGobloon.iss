@@ -77,11 +77,32 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags
 ; An update started by the panel (/UPDATE=1, silent): start the app again.
 Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: IsUpdate
 
+[UninstallDelete]
+; The downloaded language model (2.9 GB); the settings stay.
+Type: filesandordirs; Name: "{userappdata}\KeyboardGobloon\ai"
+
 [Code]
 { Started by Keyboard Gobloon's updater (the panel runs the new setup with /UPDATE=1). }
 function IsUpdate(): Boolean;
 begin
   Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;
+
+{ A download of the language model runs without a window and would keep the panel's exe in use:
+  pause it (download.rs watches for this file). It goes on when the user continues it. }
+procedure PauseModelDownload();
+var
+  Waited: Integer;
+begin
+  if not CheckForMutexes('KeyboardGobloon.download') then
+    Exit;
+  SaveStringToFile(ExpandConstant('{userappdata}\KeyboardGobloon\ai\stop'), '', False);
+  Waited := 0;
+  while CheckForMutexes('KeyboardGobloon.download') and (Waited < 5000) do
+  begin
+    Sleep(100);
+    Waited := Waited + 100;
+  end;
 end;
 
 { An update: asks the app to exit (its hidden window, kbg-platform tray.rs) and gives it and the
@@ -103,5 +124,12 @@ begin
       Waited := Waited + 250;
     end;
   end;
+  PauseModelDownload();
+  Result := True;
+end;
+
+function InitializeUninstall(): Boolean;
+begin
+  PauseModelDownload();
   Result := True;
 end;

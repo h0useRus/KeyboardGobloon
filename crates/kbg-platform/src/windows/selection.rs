@@ -173,6 +173,13 @@ pub fn paste_plain() {
     paste(|| clipboard_text().map(Pasted::Text), false);
 }
 
+/// Puts `text` on the clipboard.
+pub fn copy_text(text: &str) {
+    if let Some(clipboard) = Clipboard::open() {
+        clipboard.set_text(text);
+    }
+}
+
 /// The clipboard's text.
 pub fn clipboard_text() -> Option<String> {
     Clipboard::open()?.text()
@@ -227,8 +234,15 @@ pub fn paste(content: impl FnOnce() -> Option<Pasted> + Send + 'static, wait: bo
 }
 
 fn paste_now(content: impl FnOnce() -> Option<Pasted>) {
+    // SAFETY: no arguments, returns a handle value only.
+    let front = || unsafe { GetForegroundWindow() };
+    let window = front();
     let _lock = PasteLock::take();
     let Some(content) = content() else { return };
+    if front() != window {
+        log::info!("another window came to the front: nothing pasted");
+        return;
+    }
     inject::release_modifiers();
     let saved = {
         let Some(clipboard) = Clipboard::open() else {
