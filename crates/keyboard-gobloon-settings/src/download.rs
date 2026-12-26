@@ -27,15 +27,20 @@ struct Source {
     sha256: &'static str,
 }
 
-/// llama.cpp for the processor alone. Its folder carries the version.
+/// llama.cpp for the processor and (Vulkan) any graphics card. Its folder carries the version, and
+/// a number for what is taken from it.
 const ENGINE: Source = Source {
-    part: "engine-b13710.part",
-    url: "https://github.com/ggml-org/llama.cpp/releases/download/b13710/llama-b13710-bin-win-cpu-x64.zip",
-    size: 27_791_539,
-    sha256: "bcb60afc6f5d6ef4bb534fc150429d91862a2d1596aa6a7994a03464664593b8",
+    part: "engine-b13710-2.part",
+    url: "https://github.com/ggml-org/llama.cpp/releases/download/b13710/llama-b13710-bin-win-vulkan-x64.zip",
+    size: 31_191_983,
+    sha256: "0fc304dd213c509effb10065311497023d1e708f69e0a7aee3a666812d4fd0e4",
 };
-const ENGINE_FOLDER: &str = "engine-b13710";
+const ENGINE_FOLDER: &str = "engine-b13710-2";
 const ENGINE_EXE: &str = "llama-server.exe";
+/// In a folder of its own: the engine loads every library next to it, and a bad graphics driver
+/// must not stop who does not use the card.
+const GPU_LIBRARY: &str = "ggml-vulkan.dll";
+const GPU_FOLDER: &str = "gpu";
 
 /// Gemma 4 E2B, picked by tools/prompt-eval.
 const MODEL: Source = Source {
@@ -53,7 +58,7 @@ const SPARE: u64 = 500_000_000;
 
 /// Locked while a process downloads into this folder (another copy of the app has its own).
 const LOCK: &str = "lock";
-const STOP: &str = "stop";
+pub const STOP: &str = "stop";
 const ERROR: &str = "error";
 /// The [`ERROR`] the views word themselves.
 const NO_SPACE: &str = "no space";
@@ -66,13 +71,21 @@ const PIECE_TIME: Duration = Duration::from_secs(120);
 /// Failures in a row, without a byte in between, until it gives up (about a minute).
 const TRIES: u32 = 8;
 
-fn folder(dir: &Path) -> PathBuf {
+pub fn folder(dir: &Path) -> PathBuf {
     dir.join("ai")
 }
 
 /// The engine's program.
 pub fn engine(dir: &Path) -> PathBuf {
     folder(dir).join(ENGINE_FOLDER).join(ENGINE_EXE)
+}
+
+/// What the engine needs for the graphics card.
+pub fn gpu_library(dir: &Path) -> PathBuf {
+    folder(dir)
+        .join(ENGINE_FOLDER)
+        .join(GPU_FOLDER)
+        .join(GPU_LIBRARY)
 }
 
 /// The model's file.
@@ -82,14 +95,19 @@ pub fn model(dir: &Path) -> PathBuf {
 
 /// Whether a process downloads into this folder.
 fn running(dir: &Path) -> bool {
-    File::open(folder(dir).join(LOCK))
+    locked(&folder(dir).join(LOCK))
+}
+
+/// Whether another process has claimed the lock file `path`.
+pub fn locked(path: &Path) -> bool {
+    File::open(path)
         .is_ok_and(|lock| matches!(lock.try_lock_shared(), Err(TryLockError::WouldBlock)))
 }
 
-/// The lock of the only process that downloads into `ai`, held while the file is open.
-fn claim(ai: &Path) -> Option<File> {
-    let lock = File::create(ai.join(LOCK)).ok()?;
-    // A view asking `running` holds it for a moment too.
+/// The lock file `path` for this process alone, while it is open.
+pub fn claim(path: &Path) -> Option<File> {
+    let lock = File::create(path).ok()?;
+    // A view asking `locked` holds it for a moment too.
     for _ in 0..20 {
         if lock.try_lock().is_ok() {
             return Some(lock);
@@ -231,6 +249,7 @@ impl Download {
 
     /// Deletes everything downloaded.
     pub fn delete(&mut self) -> std::io::Result<()> {
+        crate::host::release(&self.dir);
         let result = fs::remove_dir_all(folder(&self.dir));
         self.refresh();
         result
@@ -246,7 +265,9 @@ pub fn run() {
     if fs::create_dir_all(&ai).is_err() {
         return;
     }
-    let Some(_lock) = claim(&ai) else { return };
+    let Some(_lock) = claim(&ai.join(LOCK)) else {
+        return;
+    };
     kbg_platform::mark_download();
     // Ends the process at any point; what is written so far stays good.
     let stop = ai.join(STOP);
@@ -280,6 +301,7 @@ fn get_all(dir: &Path) -> Result<(), String> {
         let _ = fs::remove_dir_all(&place);
         fs::rename(&new, &place).map_err(|e| e.to_string())?;
         let _ = fs::remove_file(&zip);
+        remove_old_engines(&ai);
     }
     if !model(dir).is_file() {
         let part = ai.join(MODEL.part);
@@ -287,6 +309,18 @@ fn get_all(dir: &Path) -> Result<(), String> {
         fs::rename(&part, model(dir)).map_err(|e| e.to_string())?;
     }
     Ok(())
+}
+
+/// Engines of earlier versions.
+fn remove_old_engines(ai: &Path) {
+    for entry in fs::read_dir(ai).into_iter().flatten().flatten() {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if name.starts_with("engine-") && !name.starts_with(ENGINE_FOLDER) {
+            let path = entry.path();
+            let _ = fs::remove_dir_all(&path).or_else(|_| fs::remove_file(&path));
+        }
+    }
 }
 
 /// Downloads `source` to `part`, or the rest of it, and checks it.
@@ -388,7 +422,7 @@ fn needed(name: &str) -> bool {
 }
 
 fn unpack(zip: &Path, to: &Path) -> Result<(), String> {
-    fs::create_dir_all(to).map_err(|e| e.to_string())?;
+    fs::create_dir_all(to.join(GPU_FOLDER)).map_err(|e| e.to_string())?;
     let file = File::open(zip).map_err(|e| e.to_string())?;
     let mut archive = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
     for i in 0..archive.len() {
@@ -398,7 +432,12 @@ fn unpack(zip: &Path, to: &Path) -> Result<(), String> {
         if name.contains(['/', '\\', ':']) || !needed(&name) {
             continue;
         }
-        let mut out = File::create(to.join(&name)).map_err(|e| e.to_string())?;
+        let place = if name == GPU_LIBRARY {
+            to.join(GPU_FOLDER).join(&name)
+        } else {
+            to.join(&name)
+        };
+        let mut out = File::create(place).map_err(|e| e.to_string())?;
         std::io::copy(&mut entry, &mut out).map_err(|e| e.to_string())?;
     }
     if to.join(ENGINE_EXE).is_file() {
@@ -494,10 +533,10 @@ mod tests {
         for d in [&dir, &other] {
             fs::create_dir_all(folder(d)).unwrap();
         }
-        let lock = claim(&folder(&dir)).unwrap();
+        let lock = claim(&folder(&dir).join(LOCK)).unwrap();
         assert!(running(&dir));
         assert!(!running(&other));
-        assert!(claim(&folder(&dir)).is_none());
+        assert!(claim(&folder(&dir).join(LOCK)).is_none());
         drop(lock);
         assert!(!running(&dir));
         fs::remove_dir_all(dir).unwrap();
@@ -519,6 +558,21 @@ mod tests {
         for name in ["llama-cli.exe", "llama-cli-impl.dll", "ggml-rpc.dll"] {
             assert!(!needed(name), "{name}");
         }
+    }
+
+    #[test]
+    fn older_engines_go() {
+        let ai = temp("engines");
+        for name in ["engine-b1", ENGINE_FOLDER] {
+            fs::create_dir_all(ai.join(name)).unwrap();
+        }
+        fs::write(ai.join("engine-b1.part"), "").unwrap();
+        fs::write(ai.join(MODEL_FILE), "").unwrap();
+        remove_old_engines(&ai);
+        assert!(ai.join(ENGINE_FOLDER).is_dir());
+        assert!(ai.join(MODEL_FILE).is_file());
+        assert_eq!(fs::read_dir(&ai).unwrap().count(), 2);
+        fs::remove_dir_all(ai).unwrap();
     }
 
     #[test]

@@ -1,33 +1,45 @@
-//! The language model on this computer: llama.cpp's server as a helper process that only this
-//! process can reach (this computer's address, a random port and key). It starts with the
-//! popup and ends with it, so its memory is taken only while it is needed. Texts go nowhere else
-//! and are never logged.
+//! The language model on this computer, asked through its engine (engine.rs). It loads with the
+//! window and ends with it, or some minutes later when the user wants that (host.rs), so its
+//! memory is taken only while it is needed. Texts go nowhere else and are never logged.
 
-use std::hash::{BuildHasher, RandomState};
 use std::io::{BufRead, BufReader};
-use std::net::TcpListener;
 use std::path::Path;
-use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
-use kbg_platform::Helper;
+use kbg_settings::Settings;
 use serde_json::{Value, json};
 
-use crate::download;
+use crate::engine::{Address, Engine};
+use crate::host::{self, Hold};
 
 /// How long the model may take to load (a slow disk, a busy computer).
 const LOAD_WAIT: Duration = Duration::from_secs(90);
-/// Tokens for the text and its result together.
-const CONTEXT: &str = "8192";
 
 /// The running engine.
 pub struct Model {
-    helper: Arc<Mutex<Helper>>,
-    address: String,
-    key: String,
+    owner: Arc<Mutex<Owner>>,
+    address: Address,
+}
+
+/// Who has the engine.
+enum Owner {
+    /// This process: it ends with the window.
+    Window(Engine),
+    /// The process that keeps it for the next time.
+    Host(Hold),
+}
+
+impl Owner {
+    /// Whether there is an engine to wait for.
+    fn tend(&mut self) -> bool {
+        match self {
+            Owner::Window(engine) => engine.tend(),
+            Owner::Host(hold) => hold.alive(),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -72,31 +84,21 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 impl Model {
-    /// Starts loading the downloaded model of the data folder `dir`; `None` when that fails.
-    pub fn start(dir: &Path) -> Option<Self> {
-        // A free port: the listener is gone before the engine takes it.
-        let port = TcpListener::bind("127.0.0.1:0")
-            .and_then(|l| l.local_addr())
-            .ok()?
-            .port();
-        // Other programs on this computer must not read what is being edited. RandomState takes
-        // its keys from the system's random numbers.
-        let random = || RandomState::new().hash_one(port);
-        let key = format!("{:016x}{:016x}", random(), random());
-        let mut command = Command::new(download::engine(dir));
-        command
-            .arg("-m")
-            .arg(download::model(dir))
-            .args(["--host", "127.0.0.1", "--port", &port.to_string()])
-            .args(["-c", CONTEXT, "-np", "1", "-ngl", "0"])
-            .args(["--no-ui", "--no-slots", "--offline"])
-            // Not on the command line, which other programs can read.
-            .env("LLAMA_API_KEY", &key);
-        let helper = Helper::start(command).ok()?;
+    /// Starts loading the downloaded model of the data folder `dir`, or takes the one that was
+    /// kept; `None` when that fails.
+    pub fn start(dir: &Path, settings: &Settings) -> Option<Self> {
+        let gpu = settings.ai_gpu;
+        let (address, owner) = if settings.ai_keep > 0 {
+            let (address, hold) = host::hold(dir, settings.ai_keep, gpu)?;
+            (address, Owner::Host(hold))
+        } else {
+            let address = Address::new()?;
+            let engine = Engine::start(dir, &address, gpu)?;
+            (address, Owner::Window(engine))
+        };
         Some(Self {
-            helper: Arc::new(Mutex::new(helper)),
-            address: format!("http://127.0.0.1:{port}"),
-            key,
+            owner: Arc::new(Mutex::new(owner)),
+            address,
         })
     }
 
@@ -131,14 +133,14 @@ impl Model {
             "max_tokens": 300 + text.chars().count(),
             "chat_template_kwargs": { "enable_thinking": false },
         });
-        let (helper, address, key) = (
-            self.helper.clone(),
-            self.address.clone(),
-            format!("Bearer {}", self.key),
+        let (owner, address, key) = (
+            self.owner.clone(),
+            self.address.url(),
+            format!("Bearer {}", self.address.key),
         );
         let ctx = ctx.clone();
         std::thread::spawn(move || {
-            let whole = wait_loaded(&helper, &address, &stop).and_then(|()| {
+            let whole = wait_loaded(&owner, &address, &stop).and_then(|()| {
                 write(&address, &key, &request, &stop, |piece| {
                     let mut s = lock(&shared);
                     s.text.push_str(piece);
@@ -158,14 +160,14 @@ impl Model {
 }
 
 /// Returns once the engine answers; `None` when it ended, took too long or is not needed.
-fn wait_loaded(helper: &Mutex<Helper>, address: &str, stop: &AtomicBool) -> Option<()> {
+fn wait_loaded(owner: &Mutex<Owner>, address: &str, stop: &AtomicBool) -> Option<()> {
     let start = Instant::now();
     let url = format!("{address}/health");
     while start.elapsed() < LOAD_WAIT && !stop.load(Ordering::Relaxed) {
         if ureq::get(&url).call().is_ok() {
             return Some(());
         }
-        if !lock(helper).running() {
+        if !lock(owner).tend() {
             return None;
         }
         std::thread::sleep(Duration::from_millis(50));

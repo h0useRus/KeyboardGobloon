@@ -58,7 +58,8 @@ Network access happens only in three cases, the first two only to this project's
   llama.cpp, from that project's GitHub releases. Both are exact versions, checked against the SHA-256
   written in Keyboard Gobloon's source code. *Delete* on the *Home* tab, or uninstalling, removes them.
 
-The language model runs on this computer, only while the window with the selected text is open. The text goes
+The language model runs on this computer while the window with the selected text is open, and 5 or 30 minutes
+longer only when you choose *Keep loaded* on the *Home* tab. The text goes
 to it through an address that only this computer can reach, protected by a key made anew each time, and is
 not logged or stored.
 

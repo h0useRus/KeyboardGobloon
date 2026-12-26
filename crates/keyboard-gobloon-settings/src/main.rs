@@ -11,8 +11,10 @@ mod about_view;
 mod apps_view;
 mod download;
 mod edit;
+mod engine;
 mod general_view;
 mod home_view;
+mod host;
 mod hotkeys;
 mod languages;
 mod model;
@@ -614,6 +616,11 @@ fn main() -> eframe::Result {
     // Started by the popup or the panel: download the language model, without a window.
     if args.iter().any(|a| a == download::FLAG) {
         download::run();
+        return Ok(());
+    }
+    // Started by the popup: keep the language model loaded for a while, without a window.
+    if let Some(i) = args.iter().position(|a| a == host::FLAG) {
+        host::run(&args[i + 1..]);
         return Ok(());
     }
     // Started by the app on start: look for a new version and install it, without a window.

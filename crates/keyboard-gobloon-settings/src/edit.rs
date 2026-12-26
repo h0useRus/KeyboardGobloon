@@ -268,7 +268,8 @@ impl Popup {
 
     /// Loads the model and starts with the picked style.
     fn begin(&mut self, ctx: &egui::Context) {
-        self.model = self.dir.as_deref().and_then(Model::start);
+        let load = |dir: &Path| Model::start(dir, &Settings::load(dir));
+        self.model = self.dir.as_deref().and_then(load);
         self.problem = self.model.is_none().then_some(Problem::CannotStart);
         self.choose(self.style, ctx);
     }
@@ -635,7 +636,7 @@ pub fn run() -> eframe::Result {
         (None, Some(Problem::NoModel))
     } else {
         // Loading while the window opens.
-        let model = dir.as_deref().and_then(Model::start);
+        let model = dir.as_deref().and_then(|d| Model::start(d, &settings));
         let problem = model.is_none().then_some(Problem::CannotStart);
         (model, problem)
     };

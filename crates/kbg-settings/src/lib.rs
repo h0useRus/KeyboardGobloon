@@ -411,6 +411,10 @@ pub struct Settings {
     pub tray_icon: TrayIcon,
     /// The last one picked in the window with the selected text.
     pub prompt_target: PromptTarget,
+    /// Run the language model on the graphics card.
+    pub ai_gpu: bool,
+    /// Minutes the language model stays loaded after its window closed; 0 = not at all.
+    pub ai_keep: u32,
     /// Look for a new version on start and install it.
     pub check_updates: bool,
     pub update_channel: UpdateChannel,
@@ -444,6 +448,8 @@ impl Default for Settings {
             lock_overlay_corner: Corner::default(),
             tray_icon: TrayIcon::default(),
             prompt_target: PromptTarget::default(),
+            ai_gpu: false,
+            ai_keep: 0,
             check_updates: true,
             update_channel: UpdateChannel::default(),
             debug_log: false,
@@ -540,6 +546,12 @@ impl Settings {
         if let Some(Ok(v)) = field("prompt_target").map(toml::Value::try_into) {
             settings.prompt_target = v;
         }
+        if let Some(Ok(v)) = field("ai_gpu").map(toml::Value::try_into) {
+            settings.ai_gpu = v;
+        }
+        if let Some(Ok(v)) = field("ai_keep").map(toml::Value::try_into) {
+            settings.ai_keep = v;
+        }
         if let Some(Ok(v)) = field("check_updates").map(toml::Value::try_into) {
             settings.check_updates = v;
         }
@@ -607,6 +619,8 @@ mod tests {
             lock_overlay_corner: Corner::TopCenter,
             tray_icon: TrayIcon::FlagKey,
             prompt_target: PromptTarget::ChatGpt,
+            ai_gpu: true,
+            ai_keep: 5,
             ..Default::default()
         };
         s.hotkeys.switch_layout = Some("RCtrl".parse().unwrap());

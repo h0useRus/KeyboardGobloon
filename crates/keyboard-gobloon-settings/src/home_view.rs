@@ -314,5 +314,50 @@ fn model_card(app: &mut App, ui: &mut egui::Ui) {
             Err(e) => e.to_string(),
         };
         app.set_note(note);
+    } else if state == State::Ready {
+        model_options(app, ui);
+    }
+}
+
+/// Where the language model runs and how long it stays loaded.
+fn model_options(app: &mut App, ui: &mut egui::Ui) {
+    let mut changed = false;
+    ui.horizontal(|ui| {
+        changed |= ui
+            .add(gob_ui::switch(
+                &mut app.settings.ai_gpu,
+                app.i18n.tr("model-gpu"),
+            ))
+            .on_hover_text(app.i18n.tr("model-gpu-tip"))
+            .changed();
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let name = |minutes: u32| match minutes {
+                0 => app.i18n.tr("model-keep-no"),
+                _ => app
+                    .i18n
+                    .trf("model-keep-minutes", &[("minutes", minutes.into())]),
+            };
+            let tip = app.i18n.tr("model-keep-tip");
+            let keep = &mut app.settings.ai_keep;
+            let before = *keep;
+            egui::ComboBox::from_id_salt("model-keep")
+                .selected_text(name(before))
+                .show_ui(ui, |ui| {
+                    for minutes in [0, 5, 30] {
+                        ui.selectable_value(keep, minutes, name(minutes));
+                    }
+                })
+                .response
+                .on_hover_text(&tip);
+            changed |= *keep != before;
+            ui.label(app.i18n.tr("model-keep")).on_hover_text(tip);
+        });
+    });
+    if changed {
+        app.save();
+        // One that is loaded still has the old settings.
+        if let Some(dir) = app.dir.as_deref().filter(|_| !app.demo) {
+            crate::host::release(dir);
+        }
     }
 }

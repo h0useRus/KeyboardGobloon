@@ -692,7 +692,7 @@ mod tests {
             .map(std::path::PathBuf::from)
             .or_else(kbg_platform::default_data_dir)
             .unwrap();
-        let model = Model::start(&dir).unwrap();
+        let model = Model::start(&dir, &kbg_settings::Settings::default()).unwrap();
         let ctx = eframe::egui::Context::default();
         let mut clean = 0;
         for case in &cases.p {
