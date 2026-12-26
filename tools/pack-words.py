@@ -20,6 +20,8 @@ Run from the repository root: python tools/pack-words.py
 import pathlib
 import re
 import tarfile
+import time
+import urllib.error
 import urllib.request
 
 import pymorphy3
@@ -50,11 +52,28 @@ PERSIAN = str.maketrans("يىك", "ییک")
 ARABIC_COMMON = 2.0
 
 
+def download(url: str, path: pathlib.Path) -> None:
+    """Keeps a file that is there; tries again when the server is busy or the line breaks."""
+    if path.exists():
+        return
+    part = path.with_name(path.name + ".part")
+    for pause in (5, 15, 45, 90, None):
+        try:
+            urllib.request.urlretrieve(url, part)
+            part.replace(path)
+            return
+        except OSError as e:
+            busy = not isinstance(e, urllib.error.HTTPError) or e.code == 429 or e.code >= 500
+            if pause is None or not busy:
+                raise
+            print(f"{url}: {e}, again in {pause} s", flush=True)
+            time.sleep(pause)
+
+
 def scowl_words() -> set[str]:
     CACHE.mkdir(parents=True, exist_ok=True)
     archive = CACHE / "scowl.tar.gz"
-    if not archive.exists():
-        urllib.request.urlretrieve(SCOWL, archive)
+    download(SCOWL, archive)
     words = set()
     with tarfile.open(archive) as tar:
         for member in tar.getmembers():
@@ -86,8 +105,7 @@ def hunspell_words(code: str) -> set[str]:
     cache = CACHE / code
     cache.mkdir(parents=True, exist_ok=True)
     for file in ("index.aff", "index.dic", "license"):
-        if not (cache / file).exists():
-            urllib.request.urlretrieve(HUNSPELL.format(code=code, file=file), cache / file)
+        download(HUNSPELL.format(code=code, file=file), cache / file)
     (PACKS / code / "LICENSE-HUNSPELL.txt").write_text(
         (cache / "license").read_text(encoding="utf-8"), encoding="utf-8", newline="\n"
     )

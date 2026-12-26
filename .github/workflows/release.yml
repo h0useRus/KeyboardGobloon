@@ -77,6 +77,17 @@ jobs:
           KEYBOARD_GOBLOON_VERSION: ${{ steps.version.outputs.version }}
         run: cargo build --release -p keyboard-gobloon -p keyboard-gobloon-settings
 
+      # Windows does not come with these DLLs (.cargo/config.toml builds them in).
+      - name: Starts on a clean Windows
+        shell: bash
+        run: |
+          for exe in KeyboardGobloon KeyboardGobloonSettings; do
+            if grep -aoE "(VCRUNTIME|MSVCP)[0-9_]+\.dll" "target/release/$exe.exe"; then
+              echo "::error::$exe.exe needs the Visual C++ runtime."
+              exit 1
+            fi
+          done
+
       # English and Russian ship with the app; the others download from Settings (packs.yml).
       - name: Bundled language packs
         shell: bash
