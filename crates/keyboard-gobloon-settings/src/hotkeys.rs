@@ -18,6 +18,9 @@ const BACKSPACE: u16 = 0x08;
 pub struct Recorder {
     /// The action being recorded and the keys pressed so far, in order.
     recording: Option<(Action, Vec<u16>)>,
+    /// Held as recording started (Enter or Space on the button), not released since: not part of
+    /// the hotkey.
+    before: Vec<u16>,
 }
 
 fn action_key(action: Action) -> &'static str {
@@ -53,6 +56,7 @@ fn keys_text(hotkeys: &Hotkeys, action: Action) -> String {
 impl Recorder {
     fn start(&mut self, action: Action) {
         self.recording = Some((action, Vec::new()));
+        self.before = kbg_platform::held_keys();
         kbg_platform::notify_recording(true);
     }
 
@@ -144,7 +148,9 @@ impl Recorder {
         };
 
         // Recording: show the keys pressed so far, finish when all are released.
-        let held = kbg_platform::held_keys();
+        let mut held = kbg_platform::held_keys();
+        self.before.retain(|k| held.contains(k));
+        held.retain(|k| !self.before.contains(k));
         for k in &held {
             if !keys.contains(k) {
                 keys.push(*k);

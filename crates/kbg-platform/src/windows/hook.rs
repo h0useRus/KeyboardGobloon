@@ -43,6 +43,8 @@ const SILENT_MS: u32 = 2_000;
 /// (Win+L and the lock screen, Ctrl+Alt+Del, a UAC prompt), or Caps Lock switched there or by
 /// another program: both are checked again.
 const RECHECK_MS: u32 = 1_000;
+/// A held key repeats sooner than this, at the slowest keyboard setting too.
+const FORGET_MS: u32 = 2_000;
 
 const SHIFT_L: u8 = 1;
 const SHIFT_R: u8 = 2;
@@ -192,8 +194,10 @@ impl State {
 
     /// The hotkeys' modifiers as held now (either side counts).
     fn hotkey(&self, vk: VIRTUAL_KEY) -> Hotkey {
+        // The recorder sees AltGr as the two keys Windows makes of it.
+        let altgr = self.altgr && self.mods & ALT_R != 0;
         Hotkey {
-            ctrl: self.mods & (CTRL_L | CTRL_R) != 0,
+            ctrl: altgr || self.mods & (CTRL_L | CTRL_R) != 0,
             alt: self.mods & (ALT_L | ALT_R) != 0,
             shift: self.mods & (SHIFT_L | SHIFT_R) != 0,
             win: self.mods & (WIN_L | WIN_R) != 0,
@@ -216,9 +220,19 @@ impl State {
     /// Returns true when the key must not reach the other programs.
     fn key(&mut self, info: &KBDLLHOOKSTRUCT, down: bool) -> bool {
         let vk = VIRTUAL_KEY(info.vkCode as u16);
-        if info.time.wrapping_sub(self.last_key) > RECHECK_MS {
+        let pause = info.time.wrapping_sub(self.last_key);
+        // Longer than any auto-repeat: this is another press, and the release was not seen. (The
+        // system never knew that the key was down.)
+        if down && pause > FORGET_MS {
+            self.swallowed = None;
+        }
+        if pause > RECHECK_MS {
             if self.mods != 0 {
                 self.mods &= held_modifiers();
+            }
+            // SAFETY: reads the key state only.
+            if unsafe { GetAsyncKeyState(i32::from(VK_CAPITAL.0)) } >= 0 {
+                self.caps_down = false;
             }
             if !self.caps_down {
                 self.set_caps(caps_on());
@@ -304,9 +318,9 @@ impl State {
             Input::Break
         } else if vk == VK_BACK {
             Input::Backspace
-        } else if vk == VK_SPACE {
+        } else if vk == VK_SPACE && self.mods & (SHIFT_L | SHIFT_R) == 0 {
             Input::Space
-        } else if key.is_text() {
+        } else if key.is_text() || vk == VK_SPACE {
             Input::Text(Stroke {
                 key,
                 shift: self.mods & (SHIFT_L | SHIFT_R) != 0,
@@ -478,10 +492,11 @@ pub fn start(tx: SyncSender<Input>) -> Option<InputHook> {
                     GetCurrentThreadId(),
                 )
             };
-            let Some(mut hooks) = Hooks::install(module) else {
+            let mut hooks = Hooks::install(module);
+            if hooks.is_none() {
                 let _ = ready_tx.send(None);
                 return;
-            };
+            }
             // The watchdog's first look starts from now.
             let _ = hooks_silent();
             let _ = ready_tx.send(Some(thread_id));
@@ -491,15 +506,13 @@ pub fn start(tx: SyncSender<Input>) -> Option<InputHook> {
                 let mut msg = MSG::default();
                 while GetMessageW(&mut msg, None, 0, 0).as_bool() {
                     if msg.message == WM_TIMER && msg.hwnd.is_invalid() {
-                        if hooks_silent() {
+                        if hooks.is_none() || hooks_silent() {
                             // Also after typing on the lock screen or a UAC prompt, which
                             // no hook sees: installing again is harmless then.
                             log::info!("hooks saw no input for a while: installing them again");
-                            drop(hooks);
-                            let Some(again) = Hooks::install(module) else {
-                                break;
-                            };
-                            hooks = again;
+                            drop(hooks.take());
+                            // Refused: tried again at the next look.
+                            hooks = Hooks::install(module);
                         }
                         continue;
                     }
@@ -586,7 +599,18 @@ mod tests {
         // Right Alt on a layout without AltGr is an Alt like the left one.
         key(alt, 0x38, true);
         assert!(key(C, C_SCAN, true), "the hotkey's key is kept");
+        key(C, C_SCAN, false);
+        key(alt, 0x38, false);
+        // With a key that types nothing, AltGr is the Ctrl+Alt the recorder saved.
+        const F9: u32 = 0x78;
+        set_hotkeys(&Hotkeys {
+            change_case: Some(Hotkey::key(F9 as u16).ctrl().alt()),
+            ..Hotkeys::NONE
+        });
+        key(ctrl, ALTGR_FAKE_CTRL, true);
+        key(alt, 0x38, true);
+        assert!(key(F9, 0x43, true));
         let actions = rx.try_iter().filter(|i| matches!(i, Input::Action(_)));
-        assert_eq!(actions.count(), 1);
+        assert_eq!(actions.count(), 2);
     }
 }
