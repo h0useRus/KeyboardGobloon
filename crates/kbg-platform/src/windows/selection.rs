@@ -173,6 +173,13 @@ pub fn paste_plain() {
     paste(|| clipboard_text().map(Pasted::Text), false);
 }
 
+/// Puts `text` on the clipboard.
+pub fn copy_text(text: &str) {
+    if let Some(clipboard) = Clipboard::open() {
+        clipboard.set_text(text);
+    }
+}
+
 /// The clipboard's text.
 pub fn clipboard_text() -> Option<String> {
     Clipboard::open()?.text()

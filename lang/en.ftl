@@ -41,6 +41,7 @@ action-convert-last = Fix the last word
 action-convert-selection = Fix the selected text
 action-change-case = Change the case of the selection
 action-transliterate = Transliterate the selection (привет ↔ privet)
+action-edit-text = Fix or reword the selected text
 action-fix-typo = Fix the typo in the last word
 action-paste-plain = Paste as plain text
 action-paste-markdown = Paste as Markdown
@@ -167,3 +168,19 @@ corner-top-right = Top right
 corner-bottom-left = Bottom left
 corner-bottom-center = Bottom centre
 corner-bottom-right = Bottom right
+
+# The popup that edits the selected text
+edit-fix = Fix
+edit-rephrase = Rephrase
+edit-professional = Professional
+edit-friendly = Friendly
+edit-shorter = Shorter
+edit-working = Working on it…
+edit-no-mistakes = No mistakes found.
+edit-nothing-selected = Select some text first, then press the hotkey again.
+edit-too-long = This text is too long. Select up to about 6,000 characters.
+edit-no-model = The language model is not on this computer yet.
+edit-failed = That did not work. Choose the style again to retry.
+edit-private = Stays on this computer
+edit-replace = Replace
+edit-copy = Copy

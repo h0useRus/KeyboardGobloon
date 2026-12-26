@@ -123,7 +123,14 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   never touched): the panel does it so the app has no HTTP client; on start the app runs `KeyboardGobloonSettings.exe
   --update` (setting `check_updates`, release builds) which checks and installs without a window. Installing asks the
   app to exit; the installer (Check: IsUpdate) or the new portable app (`--wait-pid`) starts it again; .old files are
-  removed when the panel next starts. paste.rs = `--paste <id>` without a window: HTML Format -> Markdown (htmd),
+  removed when the panel next starts. edit.rs = `--edit` (`Action::EditText`, default Ctrl+Alt+P): a popup at the text
+  cursor with the selected text fixed or reworded (edit.toml = what the model is told: fix, rephrase, professional,
+  friendly, shorter), changed words marked; Enter pastes it over the selection, Ctrl+C copies, only a whole answer
+  counts. model.rs = the local model for it: llama.cpp's `llama-server.exe` + Gemma 4 E2B (Q4_0, ~2.9 GB while
+  loaded, CPU only) from `<data>/ai/`, debug builds also from target/ai; a helper process on 127.0.0.1 with a random port and key,
+  ends with the popup (kbg-platform `Helper`, a job object). Prototype: nothing downloads the model yet. Debug builds
+  show `KEYBOARD_GOBLOON_TEXT` instead of a selection. Models and rules are measured by
+  `python -I tools/prompt-eval/eval.py` (quality | text | speed). paste.rs = `--paste <id>` without a window: HTML Format -> Markdown (htmd),
   JSON / XML (quick-xml) / CSV-TSV tables -> JSON, files in %TEMP%\KeyboardGobloon-paste, DIB/PNG -> png, OCR. Saves on every change and posts
   `KeyboardGobloon.reload` to the app's hidden window (class `KeyboardGobloon.tray`). `KEYBOARD_GOBLOON_DEMO=1` = a
   normal window with a made-up app state, nothing saved; debug builds open the view in `KEYBOARD_GOBLOON_VIEW` =

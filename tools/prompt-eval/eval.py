@@ -10,6 +10,8 @@ import ctypes, json, pathlib, re, socket, subprocess, sys, time, tomllib, urllib
 from ctypes import wintypes
 
 HERE = pathlib.Path(__file__).resolve().parent
+# The app's own (edit.rs puts them together the same way).
+TEXT_RULES = HERE.parents[1] / "crates/keyboard-gobloon-settings/src/edit.toml"
 TARGETS = ["claude", "chatgpt", "gemini"]
 
 
@@ -107,16 +109,15 @@ def problems(p, target, r):
 
 
 def text_messages(text, how, rules):
-    lang = "ru" if re.search("[а-яё]", text, re.I) else "en"
-    name = {"ru": "Russian", "en": "English"}[lang]
-    rule = " ".join(filter(None, [rules["common"].strip(), rules[how], rules.get(f"{how}_{lang}"),
-                                  f"The text is in {name}: the result must be in {name} too."]))
+    ru = re.search("[а-яё]", text, re.I) and not re.search("[іїєґў]", text, re.I)
+    rule = " ".join(r.strip() for r in (rules["common"], rules[how], ru and rules.get(f"{how}_ru"),
+                                        rules["language_ru" if ru else "language"]) if r)
     return [{"role": "system", "content": rule}, {"role": "user", "content": f"<text>\n{text}\n</text>"}]
 
 
 def text_run(s, name, out):
     cases = tomllib.loads((HERE / "texts.toml").read_text("utf-8"))
-    rules = tomllib.loads((HERE / "templates/text.toml").read_text("utf-8"))
+    rules = tomllib.loads(TEXT_RULES.read_text("utf-8"))
     ask = lambda text, how: s.ask(text_messages(text, how, rules))
     rows = []
     for c in cases["fix"]:
@@ -159,7 +160,7 @@ def main():
             else:
                 ids = ["en-email", "ru-email", "en-capital", "ru-trip"]
                 rows = [s.ask(messages(next(p for p in prompts if p["id"] == i)["text"], "claude", examples, rules)) for i in ids]
-                texts = tomllib.loads((HERE / "templates/text.toml").read_text("utf-8"))
+                texts = tomllib.loads(TEXT_RULES.read_text("utf-8"))
                 fixes = [s.ask(text_messages(t, "fix", texts)) for t in (
                     "He dont know where is the keys, so we was waiting outside for a hour.",
                     "Мне нравиться этот город, но жить сдесь дорого и по этому мы хотим переехать.")]

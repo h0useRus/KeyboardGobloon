@@ -41,6 +41,7 @@ action-convert-last = Исправить последнее слово
 action-convert-selection = Исправить выделенный текст
 action-change-case = Сменить регистр выделенного
 action-transliterate = Транслитерировать выделенное (привет ↔ privet)
+action-edit-text = Исправить или переписать выделенный текст
 action-fix-typo = Исправить опечатку в последнем слове
 action-paste-plain = Вставить как простой текст
 action-paste-markdown = Вставить как Markdown
@@ -167,3 +168,19 @@ corner-top-right = Вверху справа
 corner-bottom-left = Внизу слева
 corner-bottom-center = Внизу по центру
 corner-bottom-right = Внизу справа
+
+# Окно, которое правит выделенный текст
+edit-fix = Исправить
+edit-rephrase = Иначе
+edit-professional = Деловой
+edit-friendly = Дружеский
+edit-shorter = Короче
+edit-working = Обрабатываю…
+edit-no-mistakes = Ошибок не найдено.
+edit-nothing-selected = Сначала выделите текст, потом нажмите клавиши ещё раз.
+edit-too-long = Текст слишком длинный. Выделите примерно до 6000 символов.
+edit-no-model = Языковой модели на этом компьютере ещё нет.
+edit-failed = Не получилось. Выберите стиль ещё раз, чтобы повторить.
+edit-private = Остаётся на этом компьютере
+edit-replace = Заменить
+edit-copy = Копировать

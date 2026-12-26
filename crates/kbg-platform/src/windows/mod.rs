@@ -1,4 +1,5 @@
 mod caret;
+mod child;
 mod flags;
 mod front;
 mod hook;
@@ -24,6 +25,7 @@ use std::path::PathBuf;
 use windows::Win32::Globalization::GetUserDefaultLocaleName;
 use windows::Win32::System::SystemInformation::GetLocalTime;
 
+pub use child::Helper;
 pub use front::{front_app, open_apps};
 pub use hook::{InputHook, enabled, set_enabled, set_hotkeys, start as start_input};
 pub use inject::{caps_lock_off, mask_modifiers, replace};
@@ -40,12 +42,12 @@ pub use panel::{
 pub use password::PasswordFields;
 pub use programs::configure as set_program_layouts;
 pub use selection::{
-    clipboard_html, clipboard_image, clipboard_text, paste, paste_plain,
+    clipboard_html, clipboard_image, clipboard_text, copy_text, paste, paste_plain,
     transform as transform_selection,
 };
 pub use system::{
-    allow_foreground, autostart, focus_window, held_keys, set_autostart, system_accent,
-    system_switch_keys,
+    activate, allow_foreground, autostart, focus_window, front_window, held_keys, set_autostart,
+    system_accent, system_switch_keys,
 };
 pub use tray::{
     app_enabled, notify_app, notify_input, notify_panel_closed, notify_recording,

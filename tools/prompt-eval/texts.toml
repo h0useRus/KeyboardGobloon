@@ -49,6 +49,15 @@ id = "ru-question"
 text = "а во сколько завтра начинаеться встреча и кто на ней будет"
 good = "А во сколько завтра начинается встреча и кто на ней будет?"
 
+[[fix]]
+id = "de"
+text = "Ich habe gestern dem Buch gelesen und es hat mir ser gut gefallen."
+good = "Ich habe gestern das Buch gelesen und es hat mir sehr gut gefallen."
+[[fix]]
+id = "es"
+text = "Ayer fuimos ha la playa y ase mucho calor."
+good = "Ayer fuimos a la playa y hacía mucho calor."
+
 [[style]]
 id = "en-late"
 text = "Sorry, the report is late, Mark was sick and I only got the numbers on Tuesday. You'll have it by Thursday 5 pm."

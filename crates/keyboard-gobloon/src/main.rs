@@ -236,6 +236,8 @@ fn run_engine(rx: Receiver<Input>) {
                 // carry: the panel's exe does them without a window.
                 Command::Paste(PasteAs::Plain) => kbg_platform::paste_plain(),
                 Command::Paste(how) => start_panel(&["--paste".into(), how.id().into()]),
+                // The popup and the model run in the panel's exe.
+                Command::EditText => start_panel(&["--edit".into()]),
                 Command::ChangeCase => kbg_platform::transform_selection(|text| {
                     let changed = kbg_core::cycle_case(text);
                     (changed != text).then_some(changed)

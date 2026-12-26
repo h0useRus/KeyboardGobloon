@@ -32,6 +32,8 @@ pub enum Action {
     ChangeCase,
     /// Give the selected text in the other alphabet (`привет` as `privet`).
     Transliterate,
+    /// Fix the mistakes in the selected text or reword it, with the model on this computer.
+    EditText,
     /// Fix the typo in the last word, or put back the word a fix changed.
     FixTypo,
     /// Pause or resume Keyboard Gobloon (the hotkey itself keeps working).
@@ -89,12 +91,13 @@ impl PasteAs {
 }
 
 impl Action {
-    pub const ALL: [Action; 14] = [
+    pub const ALL: [Action; 15] = [
         Action::SwitchLayout,
         Action::ConvertLast,
         Action::ConvertSelection,
         Action::ChangeCase,
         Action::Transliterate,
+        Action::EditText,
         Action::FixTypo,
         Action::Paste(PasteAs::Plain),
         Action::Paste(PasteAs::Markdown),
@@ -131,6 +134,8 @@ pub struct Hotkeys {
     #[serde(with = "hotkey::text")]
     pub transliterate: Option<Hotkey>,
     #[serde(with = "hotkey::text")]
+    pub edit_text: Option<Hotkey>,
+    #[serde(with = "hotkey::text")]
     pub toggle_enabled: Option<Hotkey>,
     /// No keys until the user gives it some: typos are fixed as words end.
     #[serde(with = "hotkey::text")]
@@ -156,6 +161,8 @@ pub struct Hotkeys {
 const PAUSE: u16 = 0x13;
 /// The V key.
 const V: u16 = 0x56;
+/// The P key.
+const P: u16 = 0x50;
 
 impl Default for Hotkeys {
     fn default() -> Self {
@@ -164,6 +171,7 @@ impl Default for Hotkeys {
             convert_last: Some(Hotkey::key(PAUSE)),
             convert_selection: Some(Hotkey::key(PAUSE).shift()),
             change_case: Some(Hotkey::key(PAUSE).alt()),
+            edit_text: Some(Hotkey::key(P).ctrl().alt()),
             toggle_enabled: None,
             paste_plain: Some(Hotkey::key(V).ctrl().alt()),
             ..Self::NONE
@@ -179,6 +187,7 @@ impl Hotkeys {
         convert_selection: None,
         change_case: None,
         transliterate: None,
+        edit_text: None,
         toggle_enabled: None,
         fix_typo: None,
         paste_plain: None,
@@ -197,6 +206,7 @@ impl Hotkeys {
             Action::ConvertSelection => self.convert_selection,
             Action::ChangeCase => self.change_case,
             Action::Transliterate => self.transliterate,
+            Action::EditText => self.edit_text,
             Action::ToggleEnabled => self.toggle_enabled,
             Action::FixTypo => self.fix_typo,
             Action::Paste(PasteAs::Plain) => self.paste_plain,
@@ -216,6 +226,7 @@ impl Hotkeys {
             Action::ConvertSelection => &mut self.convert_selection,
             Action::ChangeCase => &mut self.change_case,
             Action::Transliterate => &mut self.transliterate,
+            Action::EditText => &mut self.edit_text,
             Action::ToggleEnabled => &mut self.toggle_enabled,
             Action::FixTypo => &mut self.fix_typo,
             Action::Paste(PasteAs::Plain) => &mut self.paste_plain,
@@ -231,11 +242,12 @@ impl Hotkeys {
     /// A file from before an action existed gets that action's default keys: when another
     /// action holds them already, the new action stays without keys instead.
     fn drop_clashing_defaults(&mut self) {
-        let action = Action::Paste(PasteAs::Plain);
-        if let Some(hotkey) = self.get(action)
-            && self.bound_elsewhere(action, hotkey).is_some()
-        {
-            self.set(action, None);
+        for action in [Action::Paste(PasteAs::Plain), Action::EditText] {
+            if let Some(hotkey) = self.get(action)
+                && self.bound_elsewhere(action, hotkey).is_some()
+            {
+                self.set(action, None);
+            }
         }
     }
 
@@ -672,6 +684,8 @@ auto_switch = false
             Some("Ctrl+Alt+V".parse().unwrap())
         );
         assert_eq!(s.hotkeys.paste_plain, None);
+        let s = Settings::parse("[hotkeys]\nchange_case = \"Ctrl+Alt+P\"\n");
+        assert_eq!(s.hotkeys.edit_text, None);
         assert_eq!(
             Settings::parse("").hotkeys.paste_plain,
             Hotkeys::default().paste_plain
