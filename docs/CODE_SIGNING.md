@@ -45,7 +45,7 @@ only when you click them. The paste actions read the clipboard only when you pre
 ones that paste a file write it to `%TEMP%\KeyboardGobloon-paste`, and text in a picture is recognized
 by Windows on the computer.
 
-Network access goes only to this project's GitHub releases, in two cases:
+Network access happens only in three cases, the first two only to this project's GitHub releases:
 
 - **Updates:** on start (when *Check for a new version on startup and install it* is on, the default)
   and when you press *Check for updates* in the *About* tab, it asks GitHub for the newest release of
@@ -53,8 +53,17 @@ Network access goes only to this project's GitHub releases, in two cases:
   newer. Downloads are checked against the SHA-256 digest GitHub keeps for every release file.
 - **Language packs:** when you press *Get pack* on a keyboard layout in the panel, it reads the list of
   language packs (`packs.json`) and downloads that language's pack (and *Update* a newer version).
+- **The language model:** when you press *Download* for it, on the *Home* tab or in the window that fixes the
+  selected text, it downloads the Gemma 4 model (2.8 GB) from huggingface.co and the program that runs it,
+  llama.cpp, from that project's GitHub releases. Both are exact versions, checked against the SHA-256
+  written in Keyboard Gobloon's source code. *Delete* on the *Home* tab, or uninstalling, removes them.
 
-The background app itself never connects anywhere: the panel's program does both, also the check on
+The language model runs on this computer while the window with the selected text is open, and 5 or 30 minutes
+longer only when you choose *Keep loaded* on the *Home* tab. The text goes
+to it through an address that only this computer can reach, protected by a key made anew each time, and is
+not logged or stored.
+
+The background app itself never connects anywhere: the panel's program does all of it, also the check on
 start (`KeyboardGobloonSettings.exe --update`, without a window).
 
 No personal data, telemetry or usage statistics are collected or sent.

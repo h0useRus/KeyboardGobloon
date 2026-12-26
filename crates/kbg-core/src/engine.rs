@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use kbg_settings::{Action, PasteAs};
 
 use crate::detect::{Detector, Verdict};
-use crate::keys::{LayoutId, Stroke};
+use crate::keys::{Key, LayoutId, Stroke};
 use crate::replace::Replacements;
 
 /// Longest word kept; longer ones are not converted (nobody mistypes a whole line as one word).
@@ -44,6 +44,10 @@ pub enum Command {
     ChangeCase,
     /// Give the selected text in the other alphabet ([`crate::Transliterator`]).
     Transliterate,
+    /// Offer the selected text with its mistakes fixed or in other words.
+    EditText,
+    /// Offer the selected rough prompt made ready for an AI assistant.
+    OptimizePrompt,
     /// Paste the clipboard as something else ([`PasteAs`]).
     Paste(PasteAs),
 }
@@ -69,6 +73,26 @@ pub fn next_layout(layouts: &dyn Layouts, current: LayoutId) -> Option<LayoutId>
         .position(|&l| l == current)
         .map_or(0, |i| (i + 1) % installed.len());
     installed.get(next).copied().filter(|&l| l != current)
+}
+
+/// Characters on screen for `word` typed in `layout`: one per key, but two for Arabic's `لا` key; a
+/// dead key counts as one.
+fn typed_chars(word: &[Stroke], layout: Option<LayoutId>, layouts: &dyn Layouts) -> usize {
+    word.iter()
+        .map(|key| {
+            layout
+                .and_then(|l| layouts.render(l, std::slice::from_ref(key)))
+                .map_or(1, |text| text.chars().count())
+        })
+        .sum()
+}
+
+/// Has an emoji of several characters (`❤️`, a flag, a family): some programs delete it with one
+/// Backspace, others piece by piece.
+fn joined(text: &str) -> bool {
+    text.contains(|c| {
+        matches!(c, '\u{200d}' | '\u{fe0f}' | '\u{1f1e6}'..='\u{1f1ff}' | '\u{1f3fb}'..='\u{1f3ff}')
+    })
 }
 
 /// What the engine does by itself as words end.
@@ -103,7 +127,7 @@ struct Before {
 /// The last word typed, as keys, and the spaces typed after it.
 pub struct Engine {
     word: Vec<Stroke>,
-    /// Characters of the word on screen (one per stroke until a conversion says otherwise).
+    /// Characters of the word on screen ([`typed_chars`] until a fix or a conversion).
     shown: usize,
     trailing: usize,
     /// Too long to keep, or edited so that its keys are not known any more: ignored until the
@@ -148,6 +172,24 @@ pub struct Engine {
 impl Default for Engine {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+impl Input {
+    /// Shift+Space comes as a key: a space nearly everywhere, but Persian's joiner (inside a word)
+    /// on its standard layout.
+    pub fn sorted(self, layouts: &dyn Layouts) -> Self {
+        match self {
+            Input::Text(stroke) if stroke.key == Key::SPACE => {
+                let text = layouts.current().and_then(|l| layouts.render(l, &[stroke]));
+                if text.is_none_or(|t| t == " ") {
+                    Input::Space
+                } else {
+                    self
+                }
+            }
+            _ => self,
+        }
     }
 }
 
@@ -221,9 +263,9 @@ impl Engine {
 
     /// The commands of the word's end were not carried out: the word is on screen as it was typed,
     /// and the hotkeys still work on it.
-    pub fn keep_typed(&mut self) {
+    pub fn keep_typed(&mut self, layouts: &dyn Layouts) {
         self.restore_case();
-        self.shown = self.word.len();
+        self.shown = typed_chars(&self.word, self.typed_in, layouts);
         self.shown_in = None;
         self.auto_from = None;
         self.typo = None;
@@ -255,6 +297,8 @@ impl Engine {
             Action::ConvertSelection => vec![Command::ConvertSelection],
             Action::ChangeCase => vec![Command::ChangeCase],
             Action::Transliterate => vec![Command::Transliterate],
+            Action::EditText => vec![Command::EditText],
+            Action::OptimizePrompt => vec![Command::OptimizePrompt],
             Action::Paste(how) => vec![Command::Paste(how)],
             Action::ConvertLast | Action::FixTypo | Action::ToggleEnabled => Vec::new(),
         }
@@ -274,6 +318,11 @@ impl Engine {
             .or_else(|| layouts.current())
     }
 
+    /// The word's characters are those its keys type: no fix changed them.
+    fn matches_keys(&self, layouts: &dyn Layouts) -> bool {
+        self.shown == typed_chars(&self.word, self.word_layout(layouts), layouts)
+    }
+
     /// The word's keys are not known any more, `left` characters of it are on screen: ignored
     /// until the next word, or until they are deleted.
     fn lose_word(&mut self, left: usize) {
@@ -291,12 +340,13 @@ impl Engine {
         // Typed on into a word a fix changed: its keys no longer match what it shows, and
         // putting the old word back would lose the new letters.
         if self.overflow || self.typo.is_some() || self.word.len() == MAX_WORD {
-            self.lose_word(self.shown + 1);
+            let more = typed_chars(&[stroke], layouts.current(), layouts);
+            self.lose_word(self.shown + more);
             return;
         }
         self.typed_in = layouts.current();
         self.word.push(stroke);
-        self.shown += 1;
+        self.shown += typed_chars(&[stroke], self.typed_in, layouts);
     }
 
     fn backspace(&mut self, layouts: &dyn Layouts) {
@@ -308,13 +358,18 @@ impl Engine {
             }
         } else if self.overflow
             || self.typo.is_some()
-            || self.shown != self.word.len()
+            || !self.matches_keys(layouts)
+            || self
+                .word
+                .last()
+                .is_some_and(|&key| typed_chars(&[key], self.word_layout(layouts), layouts) != 1)
             || self
                 .word_layout(layouts)
                 .is_some_and(|l| layouts.render(l, &self.word).is_none())
         {
             // Inside a word we don't know, or one whose characters don't match its keys (also a
-            // dead key: two keys, one character). What is typed next is not a word of its own.
+            // dead key: two keys, one character; or `لا`: one key, two characters, of which one
+            // is deleted). What is typed next is not a word of its own.
             self.lose_word(self.shown.saturating_sub(1));
         } else if self.word.pop().is_some() {
             self.shown -= 1;
@@ -413,7 +468,7 @@ impl Engine {
     fn word_ended(&mut self, layouts: &dyn Layouts) -> Vec<Command> {
         self.short_in = None;
         // A word we converted already, or one whose characters no longer match its keys.
-        if self.shown_in.is_some() || self.shown != self.word.len() {
+        if self.shown_in.is_some() || !self.matches_keys(layouts) {
             return Vec::new();
         }
         if let Some(layout) = self.word_layout(layouts)
@@ -422,11 +477,17 @@ impl Engine {
             let typed = layouts.render(layout, &self.word);
             self.forget = true;
             let erase = self.shown + self.trailing;
-            self.shown = text.chars().count();
-            self.typo = typed;
+            let spaces = " ".repeat(self.trailing);
+            if joined(&text) {
+                // How many Backspaces take it back is not known: it stays.
+                self.clear();
+            } else {
+                self.shown = text.chars().count();
+                self.typo = typed;
+            }
             return vec![Command::Replace {
                 erase,
-                text: text + &" ".repeat(self.trailing),
+                text: text + &spaces,
             }];
         }
         let (Some(detector), Some(current)) = (&self.detector, layouts.current()) else {
@@ -506,7 +567,8 @@ impl Engine {
                 .iter()
                 .rev()
                 .take_while(|b| {
-                    b.shown == b.word.len() && detector.follows(&b.word, current, target, layouts)
+                    b.shown == typed_chars(&b.word, Some(current), layouts)
+                        && detector.follows(&b.word, current, target, layouts)
                 })
                 .count();
             self.prefix = self.before.split_off(self.before.len() - along);
@@ -524,7 +586,7 @@ impl Engine {
     /// `unasked`: as the word ended, not by the hotkey.
     fn fix_typo(&mut self, layout: LayoutId, layouts: &dyn Layouts, unasked: bool) -> Vec<Command> {
         // Its characters must still match its keys.
-        if self.shown != self.word.len() || !self.prefix.is_empty() {
+        if !self.matches_keys(layouts) || !self.prefix.is_empty() {
             return Vec::new();
         }
         let Some(detector) = &self.detector else {
@@ -727,6 +789,85 @@ mod tests {
         assert!(e.handle(convert, &fake).is_empty());
     }
 
+    /// US keys and four of Arabic (101): B types two letters, Shift+H another one. Shift+Space is
+    /// Persian's joiner.
+    struct Arabic(LayoutId);
+
+    const AR: LayoutId = LayoutId(0x0401_0401);
+
+    impl Layouts for Arabic {
+        fn current(&self) -> Option<LayoutId> {
+            Some(self.0)
+        }
+
+        fn installed(&self) -> Vec<LayoutId> {
+            vec![EN, AR]
+        }
+
+        fn render(&self, layout: LayoutId, strokes: &[Stroke]) -> Option<String> {
+            strokes
+                .iter()
+                .map(|s| {
+                    Some(match (s.key.scan, s.shift, layout == AR) {
+                        (0x30, _, true) => "لا",
+                        (0x30, _, false) => "b",
+                        (0x23, true, true) => "أ",
+                        (0x23, true, false) => "H",
+                        (0x1F, _, true) => "س",
+                        (0x1F, _, false) => "s",
+                        (0x22, _, true) => "ل",
+                        (0x22, _, false) => "g",
+                        (0x39, true, true) => "\u{200c}",
+                        (0x39, _, _) => " ",
+                        _ => return None,
+                    })
+                })
+                .collect()
+        }
+
+        fn stroke(&self, _: LayoutId, _: char) -> Option<Stroke> {
+            None
+        }
+    }
+
+    #[test]
+    fn a_key_that_types_two_letters() {
+        let arabic = Arabic(AR);
+        let mut e = Engine::new();
+        let mut press = |scan| e.handle(Input::Text(Stroke::plain(scan)), &arabic);
+        press(0x1F);
+        press(0x30);
+        press(0x22);
+        // سلال is four characters from three keys.
+        let convert = Input::Action(Action::ConvertLast);
+        assert_eq!(e.handle(convert, &arabic)[0], replace(4, "sbg"));
+        assert_eq!(e.handle(convert, &arabic)[0], replace(3, "سلال"));
+
+        // Backspace takes one letter of the two: what the keys type is not on screen any more.
+        let mut e = Engine::new();
+        for scan in [0x1F, 0x30, 0x22] {
+            e.handle(Input::Text(Stroke::plain(scan)), &arabic);
+        }
+        e.handle(Input::Backspace, &arabic);
+        assert_eq!(e.handle(convert, &arabic)[0], replace(3, "sb"));
+        let mut e = Engine::new();
+        for scan in [0x1F, 0x30] {
+            e.handle(Input::Text(Stroke::plain(scan)), &arabic);
+        }
+        e.handle(Input::Backspace, &arabic);
+        assert_eq!(e.handle(convert, &arabic), []);
+    }
+
+    #[test]
+    fn shift_and_space_is_a_space_or_the_joiner() {
+        let key = Input::Text(Stroke {
+            shift: true,
+            ..Stroke::plain(Key::SPACE.scan)
+        });
+        assert_eq!(key.sorted(&Arabic(EN)), Input::Space);
+        assert_eq!(key.sorted(&Arabic(AR)), key);
+    }
+
     #[test]
     fn only_the_last_word() {
         let fake = Fake::new(RU);
@@ -906,7 +1047,7 @@ mod detector_tests {
         let fake = Fake::new(EN);
         let mut e = engine();
         assert!(!typed(&mut e, &fake, "ghbdtn ").is_empty());
-        e.keep_typed();
+        e.keep_typed(&fake);
         // Converts what is on screen, not an undo of the fix.
         assert_eq!(
             e.handle(Input::Action(Action::ConvertLast), &fake),
@@ -1185,7 +1326,7 @@ mod detector_tests {
         let fake = Fake::new(EN);
         let mut e = engine();
         assert!(!typed(&mut e, &fake, "HEllo ").is_empty());
-        e.keep_typed();
+        e.keep_typed(&fake);
         assert_eq!(
             e.handle(Input::Action(Action::ConvertLast), &fake)[0],
             text(6, "РУддщ ")
@@ -1237,7 +1378,7 @@ mod detector_tests {
         // Not carried out: the word is still `omw`.
         e.handle(Input::Break, &fake);
         assert_eq!(typed(&mut e, &fake, "omw ").len(), 1);
-        e.keep_typed();
+        e.keep_typed(&fake);
         assert_eq!(e.handle(convert, &fake)[0], text(4, "щьц "));
     }
 
@@ -1291,6 +1432,16 @@ mod detector_tests {
         assert_eq!(typed(&mut e, &fake, "GHbdtn ")[0], text(7, "Привет "));
         assert_eq!(e.handle(convert, &fake)[0], text(7, "GHbdtn "));
         assert!(typed(&mut e, &fake, "GHbdtn ").is_empty());
+    }
+
+    #[test]
+    fn an_emoji_of_several_characters_is_not_taken_back() {
+        let fake = Fake::new(EN);
+        let mut e = engine();
+        e.set_replacements(&[("omw".into(), "❤\u{fe0f}".into())]);
+        assert_eq!(typed(&mut e, &fake, "omw "), [text(4, "❤\u{fe0f} ")]);
+        assert_eq!(e.handle(Input::Action(Action::ConvertLast), &fake), []);
+        assert_eq!(typed(&mut e, &fake, "hrllo "), [text(6, "hello ")]);
     }
 
     #[test]

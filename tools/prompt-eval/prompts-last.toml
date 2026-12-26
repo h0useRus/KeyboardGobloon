@@ -1,0 +1,63 @@
+# Made-up rough prompts the rules were never tuned on: only to see how good they are (prompt.rs, `measure_last`).
+[[p]]
+id = "en-neighbour"
+text = "note to neighbour, his dog barks every night after 11, i dont want to call council yet, friendly"
+keep = ["dog", "11", "council", "friendly"]
+[[p]]
+id = "en-python"
+text = "python script merge 12 csv files same columns, skip duplicate rows by order_id, no pandas"
+keep = ["12", "csv", "order_id", "pandas"]
+[[p]]
+id = "en-cv"
+text = "improve this line of my cv, dont invent numbers: Was responsible for support team and answered to customers."
+keep = ["invent", "Was responsible for support team and answered to customers."]
+[[p]]
+id = "en-why"
+text = "why is the sky red at sunset, explain to 7 yo"
+keep = ["sky", "sunset", "7"]
+short = true
+[[p]]
+id = "en-sick"
+text = "tell my team lead i cant join tuesday demo, Sam will present instead of me, i send slides tonight"
+keep = ["Tuesday", "Sam", "slides", "tonight"]
+[[p]]
+id = "en-docker"
+text = "docker container exits immediately code 137, 512mb limit, node app, what is wrong and how to check"
+keep = ["137", "512", "node"]
+[[p]]
+id = "en-moved"
+text = "translate to spanish, formal\n\nOur office moved to a new address. Please update your records."
+keep = ["Spanish", "formal", "Our office moved to a new address. Please update your records."]
+[[p]]
+id = "ru-school"
+text = "записка в школу, сын не придет в четверг и пятницу, едем к врачу, вернется в понедельник"
+keep = ["четверг", "пятниц", "врач", "понедельник"]
+[[p]]
+id = "ru-regex"
+text = "регулярка для номера телефона +7 900 123-45-67, скобки могут быть, javascript, объясни каждую часть"
+keep = ["+7 900 123-45-67", "скобк", "javascript", "част"]
+[[p]]
+id = "ru-debt"
+text = "друг должен мне 15000 с марта, обещал отдать в июне и молчит, напиши ему мягко, дружбу терять не хочу"
+keep = ["15000", "март", "июн", "друж"]
+[[p]]
+id = "ru-why"
+text = "почему кошка мурлычет"
+keep = ["кошк", "мурлы"]
+short = true
+[[p]]
+id = "ru-price"
+text = "сравни аренду и покупку авто на 3 года, езжу 10000 км в год, без таблиц"
+keep = ["3", "10000", "таблиц", "аренд"]
+[[p]]
+id = "ru-tone"
+text = "сделай вежливее: Вы опять прислали не тот файл. Исправьте до вечера."
+keep = ["вежлив", "Вы опять прислали не тот файл. Исправьте до вечера."]
+[[p]]
+id = "ru-present"
+text = "что подарить маме на 60 лет, любит сад и книги, бюджет до 5000, цветы не предлагать"
+keep = ["60", "сад", "книг", "5000", "цвет"]
+[[p]]
+id = "fr-lettre"
+text = "écris une lettre à mon voisin, son arbre tombe sur ma clôture, il doit le couper avant mars, poli"
+keep = ["arbre", "clôture", "mars"]

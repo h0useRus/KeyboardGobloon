@@ -90,3 +90,15 @@ pub fn mark_panel() {
     // SAFETY: the handle stays open for the life of the process, on purpose.
     let _ = unsafe { CreateMutexW(None, false, name) };
 }
+
+/// Marks a running download of the language model for the installer, which pauses it
+/// (PauseModelDownload in installer/KeyboardGobloon.iss).
+pub fn mark_download() {
+    let name = if cfg!(debug_assertions) {
+        w!("Local\\KeyboardGobloon.debug.download")
+    } else {
+        w!("Local\\KeyboardGobloon.download")
+    };
+    // SAFETY: the handle stays open for the life of the process, on purpose.
+    let _ = unsafe { CreateMutexW(None, false, name) };
+}

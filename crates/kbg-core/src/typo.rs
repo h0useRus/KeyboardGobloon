@@ -101,11 +101,18 @@ impl Detector {
     /// too). `None` when it is a known word, too short, mixed case, or the fix is not clear.
     pub fn typo(&self, word: &[Stroke], layout: LayoutId, layouts: &dyn Layouts) -> Option<String> {
         let pack = self.pack(layout)?;
-        // One character per key (no dead keys), as the engine counts them.
-        let chars: Vec<char> = word
-            .iter()
-            .map(|s| one_char(layouts.render(layout, std::slice::from_ref(s))?))
-            .collect::<Option<_>>()?;
+        // The characters and the key of each (Arabic's `لا` is one key; no dead keys).
+        let mut chars = Vec::with_capacity(word.len());
+        let mut keys = Vec::with_capacity(word.len());
+        for stroke in word {
+            for c in layouts
+                .render(layout, std::slice::from_ref(stroke))?
+                .chars()
+            {
+                chars.push(c);
+                keys.push(stroke.key.scan);
+            }
+        }
         let start = chars.iter().position(|c| c.is_alphabetic())?;
         let end = chars.iter().rposition(|c| c.is_alphabetic())? + 1;
         let core = &chars[start..end];
@@ -128,7 +135,7 @@ impl Detector {
         {
             return None;
         }
-        let keys: Vec<u16> = word[start..end].iter().map(|s| s.key.scan).collect();
+        let keys = &keys[start..end];
         // The letters this layout types without Shift, by key.
         let table: Vec<(u16, char)> = text_keys()
             .filter_map(|scan| {

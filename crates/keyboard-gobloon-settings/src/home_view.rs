@@ -1,12 +1,14 @@
 //! The Home tab, cards as Monitor Gobloon's screen cards: Keyboard Gobloon itself (on/off, what it
-//! fixes), then one card per keyboard layout with its language pack (get, update, delete).
+//! fixes), one card per keyboard layout with its language pack (get, update, delete), then the
+//! language model for the selected text.
 
 use eframe::egui::{self, RichText, Vec2};
 use gob_ui::icon as glyph;
 use kbg_core::{LayoutId, Layouts};
 use kbg_settings::Action;
 
-use crate::App;
+use crate::download::State;
+use crate::{App, model_view};
 
 pub fn show(app: &mut App, ui: &mut egui::Ui) {
     if app.app.enabled.is_none() {
@@ -23,6 +25,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         ui.add_space(gob_ui::SPACE_S);
         card(ui, true, |ui| layout_card(app, ui, layout));
     }
+    ui.add_space(gob_ui::SPACE_S);
+    card(ui, true, |ui| model_card(app, ui));
 }
 
 /// A card; a resting one (off) on the panel's own colour, as Monitor's sleeping screens.
@@ -246,5 +250,114 @@ fn layout_card(app: &mut App, ui: &mut egui::Ui, layout: LayoutId) {
     }
     if delete && let Some(note) = app.languages.delete(layout, &app.i18n) {
         app.set_note(note);
+    }
+}
+
+/// The language model that fixes and rewords the selected text: get, pause, delete.
+fn model_card(app: &mut App, ui: &mut egui::Ui) {
+    let Some(download) = &mut app.download else {
+        return;
+    };
+    let state = download.state();
+    let sub = match app.settings.hotkeys.get(Action::EditText) {
+        Some(keys) => app
+            .i18n
+            .trf("model-sub", &[("keys", keys.to_string().into())]),
+        None => app.i18n.tr("model-sub-no-keys"),
+    };
+    let runtime = kbg_platform::cpp_runtime();
+    let (mut press, mut delete) = (false, false);
+    head(
+        ui,
+        glyph::SPARKLE,
+        &app.i18n.tr("model-title"),
+        &sub,
+        |ui| {
+            if let Some((g, text)) = model_view::button(&app.i18n, &state) {
+                press = big_button(ui, runtime && !app.demo, g, &text)
+                    .on_hover_text(app.i18n.tr("model-get-tip"))
+                    .clicked();
+            }
+            if matches!(state, State::Ready | State::Missing { have: 1.., .. }) {
+                delete =
+                    gob_ui::icon_button(ui, !app.demo, glyph::TRASH, &app.i18n.tr("model-delete"))
+                        .clicked();
+            }
+        },
+    );
+    if state == State::Ready {
+        status(
+            ui,
+            glyph::CHECK_CIRCLE,
+            &app.i18n.tr("model-ready"),
+            gob_ui::accent(ui),
+        );
+    } else if runtime {
+        model_view::progress(ui, &app.i18n, &state);
+    } else {
+        model_view::no_runtime(ui, &app.i18n);
+    }
+    if matches!(state, State::Running { .. } | State::Checking) {
+        ui.ctx()
+            .request_repaint_after(crate::download::Download::EVERY);
+    }
+    if press {
+        if matches!(state, State::Running { .. }) {
+            download.pause();
+        } else {
+            download.start();
+        }
+    }
+    if delete {
+        let note = match download.delete() {
+            Ok(()) => app.i18n.tr("model-deleted"),
+            Err(e) => e.to_string(),
+        };
+        app.set_note(note);
+    } else if state == State::Ready {
+        model_options(app, ui);
+    }
+}
+
+/// Where the language model runs and how long it stays loaded.
+fn model_options(app: &mut App, ui: &mut egui::Ui) {
+    let mut changed = false;
+    ui.horizontal(|ui| {
+        changed |= ui
+            .add(gob_ui::switch(
+                &mut app.settings.ai_gpu,
+                app.i18n.tr("model-gpu"),
+            ))
+            .on_hover_text(app.i18n.tr("model-gpu-tip"))
+            .changed();
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let name = |minutes: u32| match minutes {
+                0 => app.i18n.tr("model-keep-no"),
+                _ => app
+                    .i18n
+                    .trf("model-keep-minutes", &[("minutes", minutes.into())]),
+            };
+            let tip = app.i18n.tr("model-keep-tip");
+            let keep = &mut app.settings.ai_keep;
+            let before = *keep;
+            egui::ComboBox::from_id_salt("model-keep")
+                .selected_text(name(before))
+                .show_ui(ui, |ui| {
+                    for minutes in [0, 5, 30] {
+                        ui.selectable_value(keep, minutes, name(minutes));
+                    }
+                })
+                .response
+                .on_hover_text(&tip);
+            changed |= *keep != before;
+            ui.label(app.i18n.tr("model-keep")).on_hover_text(tip);
+        });
+    });
+    if changed {
+        app.save();
+        // One that is loaded still has the old settings.
+        if let Some(dir) = app.dir.as_deref().filter(|_| !app.demo) {
+            crate::host::release(dir);
+        }
     }
 }

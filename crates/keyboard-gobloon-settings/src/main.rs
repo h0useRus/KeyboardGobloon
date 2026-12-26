@@ -9,11 +9,18 @@
 
 mod about_view;
 mod apps_view;
+mod download;
+mod edit;
+mod engine;
 mod general_view;
 mod home_view;
+mod host;
 mod hotkeys;
 mod languages;
+mod model;
+mod model_view;
 mod paste;
+mod prompt;
 mod tabs;
 mod tray_icons;
 mod update;
@@ -131,6 +138,32 @@ pub fn set_language(i18n: &mut I18n, code: &str) {
     i18n.set_language(&code);
 }
 
+/// The translations, in the language of the settings.
+fn load_i18n(settings: &Settings) -> I18n {
+    let lang_dir = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|d| d.join("lang")));
+    let mut i18n = I18n::new(LANGUAGES, lang_dir.as_deref());
+    set_language(&mut i18n, &settings.language);
+    i18n
+}
+
+/// The icons, and Windows' fonts for the symbols egui's own lack.
+fn set_fonts(ctx: &egui::Context) {
+    let mut fonts = egui::FontDefinitions::default();
+    gob_ui::add_icon_font(&mut fonts);
+    // After egui's own: arrows, ✓, ₽ and other characters those lack.
+    for (i, font) in kbg_platform::symbol_fonts().into_iter().enumerate() {
+        let name = format!("windows-{i}");
+        let data = egui::FontData::from_owned(font);
+        fonts.font_data.insert(name.clone(), data.into());
+        if let Some(names) = fonts.families.get_mut(&egui::FontFamily::Proportional) {
+            names.push(name);
+        }
+    }
+    ctx.set_fonts(fonts);
+}
+
 /// KeyboardGobloon.exe, next to this exe.
 pub fn app_exe() -> Option<PathBuf> {
     std::env::current_exe()
@@ -188,6 +221,8 @@ pub struct App {
     pub autostart: bool,
     pub recorder: hotkeys::Recorder,
     pub languages: languages::Languages,
+    /// `None`: no data folder.
+    pub download: Option<download::Download>,
     pub updater: update::Updater,
     pub app: AppState,
     /// Made-up state, no app and nothing saved (KEYBOARD_GOBLOON_DEMO=1, for screenshots).
@@ -234,23 +269,8 @@ impl App {
     fn new(cc: &eframe::CreationContext<'_>, demo: bool, place: Place) -> Self {
         let dir = kbg_settings::data_dir(kbg_platform::default_data_dir).map(Path::to_path_buf);
         let settings = dir.as_deref().map(Settings::load).unwrap_or_default();
-        let lang_dir = std::env::current_exe()
-            .ok()
-            .and_then(|exe| exe.parent().map(|d| d.join("lang")));
-        let mut i18n = I18n::new(LANGUAGES, lang_dir.as_deref());
-        set_language(&mut i18n, &settings.language);
-        let mut fonts = egui::FontDefinitions::default();
-        gob_ui::add_icon_font(&mut fonts);
-        // After egui's own: arrows, ✓, ₽ and other characters those lack.
-        for (i, font) in kbg_platform::symbol_fonts().into_iter().enumerate() {
-            let name = format!("windows-{i}");
-            let data = egui::FontData::from_owned(font);
-            fonts.font_data.insert(name.clone(), data.into());
-            if let Some(names) = fonts.families.get_mut(&egui::FontFamily::Proportional) {
-                names.push(name);
-            }
-        }
-        cc.egui_ctx.set_fonts(fonts);
+        let i18n = load_i18n(&settings);
+        set_fonts(&cc.egui_ctx);
         apply_style(&cc.egui_ctx, &settings);
         let logo = eframe::icon_data::from_png_bytes(LOGO_PNG).expect("embedded logo is a PNG");
         let logo = cc.egui_ctx.load_texture(
@@ -266,6 +286,7 @@ impl App {
             kbg_platform::cloak(w, true);
         }
         let languages = languages::Languages::new(dir.clone());
+        let download = dir.clone().map(download::Download::new);
         let mut app = Self {
             i18n,
             settings,
@@ -276,6 +297,7 @@ impl App {
             autostart: kbg_platform::autostart(),
             recorder: hotkeys::Recorder::default(),
             languages,
+            download,
             updater: update::Updater::new(cc.egui_ctx.clone()),
             app: AppState::default(),
             demo,
@@ -585,6 +607,20 @@ fn main() -> eframe::Result {
         if let Some(how) = args.get(i + 1) {
             paste::run(how);
         }
+        return Ok(());
+    }
+    // Started by the app for the text hotkey: the popup with the selected text edited.
+    if args.iter().any(|a| a == edit::FLAG) {
+        return edit::run();
+    }
+    // Started by the popup or the panel: download the language model, without a window.
+    if args.iter().any(|a| a == download::FLAG) {
+        download::run();
+        return Ok(());
+    }
+    // Started by the popup: keep the language model loaded for a while, without a window.
+    if let Some(i) = args.iter().position(|a| a == host::FLAG) {
+        host::run(&args[i + 1..]);
         return Ok(());
     }
     // Started by the app on start: look for a new version and install it, without a window.

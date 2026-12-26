@@ -29,6 +29,8 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   capitals inside a sentence (not German) alone, the FixTypo action does not; ConvertLast or the FixTypo action right after puts the word back;
   case.rs = `Detector::case_slip`: Shift held too long (`ПРивет`, a known word) or Caps Lock left on with Shift
   first (`пРИВЕТ`, any word; also `CapsLockOff`), fixed on the keys before the word is judged, so with the layout too;
+  Arabic's `لا` key types two characters: the engine counts what is on screen by `typed_chars`, never by keys, and
+  Shift+Space (`Input::sorted`) is Persian's joiner on its standard layout;
   `sentence_capital` (setting `capitals`, off by default): the first word after one that ends a sentence (a known word
   and `.!?`, no abbreviation), measured by corpus.rs `sentence_capitals`. A fix taken back with the hotkey is not made
   again until exit (`Engine::taken_back`, in memory only, never on disk; not for replacements and sentence capitals);
@@ -45,7 +47,8 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   Watchdog: a 30 s thread timer compares GetLastInputInfo with the hooks' last event time and installs them again
   when silent (Windows drops slow LL hooks). Keyboard-proc timings (`kbg_core::Timings`) go to the log on tray Exit (with `debug_log`).
   password.rs = `PasswordFields`: ES_PASSWORD or UI Automation's IsPassword for the focused control (no answer in
-  300 ms counts as a password), asked by the engine thread only when a word's end wants to retype something (~1-3 ms);
+  300 ms counts as a password), made by the engine thread at the first such question (UI Automation takes ~1 MB that is
+  never given back) and asked only when a word's end wants to retype something (~1-3 ms);
   hotkeys work there. Example `password_field` prints the answers.
   front.rs = `front_app` (exe name, a Store app's own instead of ApplicationFrameHost; full screen = covers its monitor
   without a title bar, never Windows' shell), asked before the password check (~0.1 ms), and `open_apps` for the panel's
@@ -83,12 +86,13 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
 - crates/kbg-pack-builder  CLI + lib, not shipped: a source folder (`source.toml`: code, KLIDs, license, alphabet, word
   lists of `word [count]`) -> `<code>.lng` (a zip) with pack.toml, words.fst (word -> Zipf x 10, 0 = no count) and
   trigrams.bin (letter-trigram costs, format in trigrams.rs), plus packs.json (size, SHA-256, URL). Deterministic zips
-- packs/<code>  pack sources (en, ru, es, fr, de, pl): source.toml (KLIDs, alphabet) + license notices (en, ru: CC BY-SA 4.0,
-  SCOWL/OpenCorpora + wordfreq; es, fr, de, pl: GPL-3.0, expanded Hunspell dictionaries + wordfreq). words.txt is generated and gitignored (en also takes the
+- packs/<code>  pack sources (en, ru, es, fr, de, pl, ar, fa): source.toml (KLIDs, alphabet) + license notices (en, ru: CC BY-SA 4.0,
+  SCOWL/OpenCorpora + wordfreq; ar, fa: CC BY-SA 4.0, wordfreq alone / Lilak + wordfreq; es, fr, de, pl: GPL-3.0, expanded Hunspell dictionaries + wordfreq). words.txt is generated and gitignored (en also takes the
   computing words of packs/en/tech.txt; raise `version` in source.toml with any change): `python tools/pack-words.py` (pip install wordfreq pymorphy3
   pymorphy3-dicts-ru spylls), then `cargo run -p kbg-pack-builder -- --out target/packs packs/en packs/ru`. Detector check on
   real packs: unzip the .lng files to target/packs/<code>/, write target/pack-data/eval-<code>.txt (wordfreq top 50 000, `word freq`),
-  `cargo test --release -p kbg-core eval -- --ignored --nocapture` (eval.rs: US/RU/ES/AZERTY/QWERTZ key tables)
+  `cargo test --release -p kbg-core eval -- --ignored --nocapture` (eval.rs: US/RU/ES/AZERTY/QWERTZ/Arabic 101/Persian key tables; 2026-12-26 next to
+  English: wrong layout caught ar 96.5 %, fa 97.2 %; ar + fa together only 83-90 %, they share most letters)
 - crates/keyboard-gobloon  background exe -> KeyboardGobloon.exe: main thread = tray loop (tray.rs: language icon, letters or
   the country's flag, alone or on the key (`tray_icon`; the key is green or the picked `accent`; letters alone are white or dark by the taskbar's theme), drawn by icon.rs, one-shot timer after key-ups/clicks/foreground changes, no idle
   timer), `kbg-engine` thread runs the
@@ -103,7 +107,8 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   (`PasteAs`: Markdown, JSON, .txt/.html/.png file, text in a picture; no default keys, so off until bound) start
   `KeyboardGobloonSettings.exe --paste <id>`, which converts the clipboard and pastes the same way (kbg-platform
   `paste`: text or files as CF_HDROP; ocr.rs = Windows.Media.Ocr in the profile's languages);
-  logfile.rs; build.rs embeds version + Windows resources
+  logfile.rs; build.rs embeds version + Windows resources, the segment heap (manifest) and delay-loads the COM / accessibility
+  DLLs; only the `tray-` lines of the languages are parsed. 2026-12-26: 1.9 MB private memory at rest (was 3.2)
 - crates/keyboard-gobloon-settings  the panel -> KeyboardGobloonSettings.exe, Monitor Gobloon's panel design (eframe
   glow: wgpu took ~400 MB; egui + gob-ui): frameless 560 x 650 px flyout above the tray icon (one height for every view so
   switching never resizes it; taller content grows it, never shrinks while open) (`--at x,y`), transparent and cloaked until it fits its content, then slides in (gob-ui `Reveal`);
@@ -123,7 +128,27 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   never touched): the panel does it so the app has no HTTP client; on start the app runs `KeyboardGobloonSettings.exe
   --update` (setting `check_updates`, release builds) which checks and installs without a window. Installing asks the
   app to exit; the installer (Check: IsUpdate) or the new portable app (`--wait-pid`) starts it again; .old files are
-  removed when the panel next starts. paste.rs = `--paste <id>` without a window: HTML Format -> Markdown (htmd),
+  removed when the panel next starts. edit.rs = `--edit` (`Action::EditText`, default Ctrl+Alt+P): a popup at the text
+  cursor with the selected text fixed or reworded (edit.toml = what the model is told: fix, rephrase, professional,
+  friendly, shorter), changed words marked; Enter pastes it over the selection, Ctrl+C copies, only a whole answer
+  counts. prompt.rs = its Prompt tab (`--edit prompt` =
+  `Action::OptimizePrompt`, no default keys): the model only sorts a rough prompt into Task / Fact / Limit / Answer / Text
+  lines (prompt.toml), `Parts::build` makes the Claude (XML tags), ChatGPT (Markdown headings) or Gemini (short list)
+  version from them, so one answer serves all three (setting `prompt_target`); pasted text comes from the source, what the
+  model dropped is put back in the user's words (`Parts::finished`), lost or made-up numbers are named (`doubtful`).
+  Measure after any change: `KEYBOARD_GOBLOON_DATA=<folder with ai/> cargo test -p keyboard-gobloon-settings measure_ -- --ignored
+  --nocapture --test-threads=1` (known | fresh | last; 2026-12-26: 54/55, then 4 Arabic and Persian prompts added to known; read the results too, and write new prompts for a
+  fair number). model.rs = the local model for it, engine.rs = its process: llama.cpp's `llama-server.exe` + Gemma 4 E2B (Q4_0, ~2.9 GB while
+  loaded) from `<data>/ai/` on 127.0.0.1 with a random port and key; on the processor, or the graphics card (setting `ai_gpu`:
+  `gpu/ggml-vulkan.dll`, loaded only through GGML_BACKEND_PATH; the engine takes the processor without a usable card).
+  It ends with the popup (kbg-platform `Helper`, a job object), or with `ai_keep` minutes lives in host.rs' process
+  `--host-model` (files `ai/host`, `host.lock`, `use.lock`), ended by the idle time, a `stop` file or a changed setting. download.rs = its download, asked for in the popup or on Home's
+  model card (model_view.rs = what both show): a windowless process `--get-model` (one per folder: `ai/lock`; mutex `KeyboardGobloon.download` for the installer), so it goes on when they
+  close; exact versions with size + SHA-256 in the source (change them together with ENGINE_FOLDER / the file names), 64 MB
+  range requests, resumes from `<data>/ai/*.part`; a `stop` file pauses it (the installer writes it too), `error` says why it
+  gave up; the views follow the files' sizes. The engine needs the Visual C++ runtime (`cpp_runtime`), asked first. Debug builds
+  show `KEYBOARD_GOBLOON_TEXT` instead of a selection. Models and the text rules are measured by
+  `python -I tools/prompt-eval/eval.py` (quality | text | speed; its templates/ are only for comparing models). paste.rs = `--paste <id>` without a window: HTML Format -> Markdown (htmd),
   JSON / XML (quick-xml) / CSV-TSV tables -> JSON, files in %TEMP%\KeyboardGobloon-paste, DIB/PNG -> png, OCR. Saves on every change and posts
   `KeyboardGobloon.reload` to the app's hidden window (class `KeyboardGobloon.tray`). `KEYBOARD_GOBLOON_DEMO=1` = a
   normal window with a made-up app state, nothing saved; debug builds open the view in `KEYBOARD_GOBLOON_VIEW` =
@@ -158,7 +183,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   rejected variants in assets/icon/drafts. The tray never shows the logo: a plain keycap (green, or the picked accent) with the language as two
   letters or the country flag (drafts/tray-*.svg; the user approved that design).
 - Repo files as Monitor Gobloon's: .github/CONTRIBUTING.md (crates table, translations, packs), ISSUE_TEMPLATE (bug,
-  idea), pull_request_template.md, docs/CODE_SIGNING.md (SignPath policy + privacy: updates and Get pack on Home
+  idea), pull_request_template.md, docs/CODE_SIGNING.md (SignPath policy + privacy: updates, Get pack and the language model's Download on Home
   are the only network access, both from the panel's exe). Keep them true when crates, network use or the log change.
 - Website: site/ is h0userus.github.io/keyboard-gobloon/ (styles.css + main.js copied from Joystick Gobloon's site -
   keep them in step; our additions in keyboard.css). website.yml pushes it to the Pages repo h0useRus/keyboard-gobloon

@@ -76,7 +76,7 @@
         {
           "@type": "Question",
           "name": "Which languages does it support?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Converting the last word works between any keyboard layouts installed in Windows. Automatic switching and typo correction work for languages with a language pack: English and Russian come with the app, Spanish, French, German and Polish are a download from the panel." }
+          "acceptedAnswer": { "@type": "Answer", "text": "Converting the last word works between any keyboard layouts installed in Windows. Automatic switching and typo correction work for languages with a language pack: English and Russian come with the app, Spanish, French, German, Polish, Arabic and Persian are a download from the panel. With both Arabic and Persian installed, more words are left as typed, because the two share most letters; Pause fixes those." }
         }
       ]
     }
@@ -100,6 +100,7 @@
     <ul class="nav-links">
       <li><a href="#features">Features</a></li>
       <li><a href="#how">How it works</a></li>
+      <li><a href="#prompts">Prompts</a></li>
       <li><a href="#roadmap">Roadmap</a></li>
       <li><a href="#faq">FAQ</a></li>
     </ul>
@@ -115,9 +116,10 @@
     <ul>
       <li style="--i:0"><a href="#features">Features</a></li>
       <li style="--i:1"><a href="#how">How it works</a></li>
-      <li style="--i:2"><a href="#roadmap">Roadmap</a></li>
-      <li style="--i:3"><a href="#faq">FAQ</a></li>
-      <li style="--i:4"><a class="btn btn-primary" href="https://github.com/h0useRus/KeyboardGobloon/releases/latest"><i class="ph-bold ph-download-simple" aria-hidden="true"></i> Download for free</a></li>
+      <li style="--i:2"><a href="#prompts">Prompts</a></li>
+      <li style="--i:3"><a href="#roadmap">Roadmap</a></li>
+      <li style="--i:4"><a href="#faq">FAQ</a></li>
+      <li style="--i:5"><a class="btn btn-primary" href="https://github.com/h0useRus/KeyboardGobloon/releases/latest"><i class="ph-bold ph-download-simple" aria-hidden="true"></i> Download for free</a></li>
     </ul>
   </div>
 
@@ -210,7 +212,9 @@
           <li><i class="ph ph-book-open" aria-hidden="true"></i>Your own words are never “fixed”</li>
           <li><i class="ph ph-lightning" aria-hidden="true"></i>Your own replacements: omw becomes on my way</li>
           <li><i class="ph ph-globe" aria-hidden="true"></i>Pause works between any layouts installed in Windows</li>
-          <li><i class="ph ph-books" aria-hidden="true"></i>Language packs for English, Russian, Spanish, French, German and Polish</li>
+          <li><i class="ph ph-books" aria-hidden="true"></i>Language packs for English, Russian, Spanish, French, German, Polish, Arabic and Persian</li>
+          <li><i class="ph ph-check-circle" aria-hidden="true"></i>Fixes or rewords selected text with a model on your computer</li>
+          <li><i class="ph ph-sparkle" aria-hidden="true"></i>Turns rough notes into a prompt for Claude, ChatGPT or Gemini</li>
           <li><i class="ph ph-text-aa" aria-hidden="true"></i>Keeps capitals and the spaces you typed</li>
           <li><i class="ph ph-cursor-click" aria-hidden="true"></i>A click or Enter starts a new word</li>
           <li><i class="ph ph-selection" aria-hidden="true"></i>Fix or change the case of selected text</li>
@@ -261,6 +265,121 @@
       </div>
     </section>
 
+    <!-- Arabic and Persian -->
+    <section id="arabic-persian" aria-labelledby="arabic-persian-title">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker">Languages</p>
+          <h2 id="arabic-persian-title">Arabic and Persian too</h2>
+          <p>Typed Arabic or Persian with the English layout on, or the other way round? The word is retyped and the layout switched, as for the other languages. Get the language pack with one click on the Home tab.</p>
+        </div>
+        <div class="langs reveal">
+          <div class="card">
+            <h3>Arabic</h3>
+            <p class="lang-demo"><span class="wrong">lvpfh</span><i class="ph ph-arrow-right" aria-label="becomes"></i><bdi class="right" lang="ar" dir="rtl">مرحبا</bdi></p>
+            <p>The <bdi lang="ar" dir="rtl">لا</bdi> key types two letters at once, and both are replaced when a word is fixed.</p>
+          </div>
+          <div class="card">
+            <h3>Persian</h3>
+            <p class="lang-demo"><span class="wrong">sghl</span><i class="ph ph-arrow-right" aria-label="becomes"></i><bdi class="right" lang="fa" dir="rtl">سلام</bdi></p>
+            <p>The half-space of the Persian Standard layout, <span class="key">Shift+Space</span>, stays inside the word, as in <bdi lang="fa" dir="rtl">می‌خواهم</bdi>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Fix or reword selected text -->
+    <section id="reword" aria-labelledby="reword-title">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker">Fix and reword</p>
+          <h2 id="reword-title">Written in a hurry, sent without mistakes</h2>
+          <p>Select a text in any program and press <span class="key">Ctrl+Alt+P</span>. A small window shows it corrected or in another tone, with the changed words marked. <span class="key">Enter</span> puts it in place.</p>
+        </div>
+        <div class="prompts reveal">
+          <figure class="card prompt-from">
+            <figcaption>What you wrote</figcaption>
+            <pre>hi tom, the report your waiting for isnt ready yet, i need the sales numbers from anna frist. i will send it on friday morning</pre>
+          </figure>
+          <figure class="card">
+            <figcaption>Fix</figcaption>
+            <pre><b>Hi Tom,</b> the report <b>you're</b> waiting for <b>isn't</b> ready <b>yet. I</b> need the sales numbers from <b>Anna first. I</b> will send it on <b>Friday morning.</b></pre>
+          </figure>
+          <figure class="card">
+            <figcaption>Professional</figcaption>
+            <pre><b>Hi Tom,</b> the report <b>you are</b> waiting for <b>is not</b> ready <b>yet. I</b> need the sales <b>figures</b> from <b>Anna first. I</b> will send it on <b>Friday morning.</b></pre>
+          </figure>
+          <figure class="card">
+            <figcaption>Friendly</figcaption>
+            <pre><b>Hey Tom,</b> the report <b>you're</b> waiting for <b>isn't</b> ready <b>just yet. I</b> need the sales numbers from <b>Anna first. I'll</b> send it <b>over</b> on <b>Friday morning!</b></pre>
+          </figure>
+        </div>
+        <ul class="actions prompt-notes reveal">
+          <li><i class="ph ph-arrows-clockwise" aria-hidden="true"></i>Rephrase and Shorter are there too</li>
+          <li><i class="ph ph-globe" aria-hidden="true"></i>The text stays in its own language</li>
+          <li><i class="ph ph-lock-simple" aria-hidden="true"></i>Done by a language model on your own computer; nothing is sent anywhere</li>
+          <li><i class="ph ph-download-simple" aria-hidden="true"></i>One download of 2.9 GB, the same one for prompts</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Prompt optimizer -->
+    <section id="prompts" aria-labelledby="prompts-title">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker">Prompts</p>
+          <h2 id="prompts-title">One rough note, a prompt for each AI assistant</h2>
+          <p>Write what you want the way it comes to mind, select it and press <span class="key">Ctrl+Alt+P</span>. The Prompt tab sorts it into task, facts and limits, in the structure each assistant likes.</p>
+        </div>
+        <div class="prompts reveal">
+          <figure class="card prompt-from">
+            <figcaption>What you type</figcaption>
+            <pre>gift ideas for dad 70, likes fishing and chess, hates gadgets, under 80 dollars</pre>
+          </figure>
+          <figure class="card">
+            <figcaption>For Claude <span>XML tags</span></figcaption>
+            <pre><b>&lt;task&gt;</b>
+Suggest gift ideas for my dad who is 70.
+<b>&lt;/task&gt;</b>
+<b>&lt;context&gt;</b>
+- He likes fishing and chess.
+- He hates gadgets.
+<b>&lt;/context&gt;</b>
+<b>&lt;constraints&gt;</b>
+- The gift must be under 80 dollars.
+<b>&lt;/constraints&gt;</b></pre>
+          </figure>
+          <figure class="card">
+            <figcaption>For ChatGPT <span>Markdown headings</span></figcaption>
+            <pre><b>## Task</b>
+Suggest gift ideas for my dad who is 70.
+
+<b>## Context</b>
+- He likes fishing and chess.
+- He hates gadgets.
+
+<b>## Constraints</b>
+- The gift must be under 80 dollars.</pre>
+          </figure>
+          <figure class="card">
+            <figcaption>For Gemini <span>short list</span></figcaption>
+            <pre>Suggest gift ideas for my dad who is 70.
+- He likes fishing and chess.
+- He hates gadgets.
+- The gift must be under 80 dollars.</pre>
+          </figure>
+        </div>
+        <ul class="actions prompt-notes reveal">
+          <li><i class="ph ph-cursor-click" aria-hidden="true"></i>Pick the assistant, press Enter, and the prompt replaces your note</li>
+          <li><i class="ph ph-globe" aria-hidden="true"></i>Stays in the language you wrote in, Arabic and Persian included</li>
+          <li><i class="ph ph-file-code" aria-hidden="true"></i>Pasted text and code stay exactly as they are</li>
+          <li><i class="ph ph-text-t" aria-hidden="true"></i>A simple question stays one sentence</li>
+          <li><i class="ph ph-lock-simple" aria-hidden="true"></i>A language model on your own computer does it; nothing is sent anywhere</li>
+          <li><i class="ph ph-download-simple" aria-hidden="true"></i>One download of 2.9 GB, and about 3 GB of memory only while it is loaded</li>
+        </ul>
+      </div>
+    </section>
+
     <!-- Roadmap -->
     <section id="roadmap" aria-labelledby="roadmap-title">
       <div class="wrap">
@@ -291,10 +410,11 @@
               <tr><th scope="row">Typo correction</th><td>Fixes a slip of a finger as a word ends (a neighbouring key, two keys swapped, a key missed or doubled) when the right word is clear; Pause right after puts your word back</td><td>Available</td></tr>
               <tr><th scope="row">Capitals</th><td>Shift held too long (ПРивет) or Caps Lock left on (пРИВЕТ) is fixed as the word ends, and Caps Lock is turned off</td><td>Available</td></tr>
               <tr><th scope="row">Sentence capitals</th><td>The first word after a full stop, ! or ? gets its capital letter; off until you turn it on</td><td>Available</td></tr>
-              <tr><th scope="row">Language packs</th><td>English and Russian come with the app; Spanish, French, German and Polish are one click on the Home tab</td><td>Available</td></tr>
+              <tr><th scope="row">Language packs</th><td>English and Russian come with the app; Spanish, French, German, Polish, Arabic and Persian are one click on the Home tab</td><td>Available</td></tr>
               <tr><th scope="row">Excluded programs</th><td>Nothing is fixed by itself in full-screen programs, remote desktops and virtual machines, or the programs you add; the hotkeys still work there</td><td>Available</td></tr>
               <tr><th scope="row">Your words</th><td>Names, slang and terms you add are never fixed, and your own replacements are typed for you as the word ends; Pause right after puts back what you typed</td><td>Available</td></tr>
-              <tr><th scope="row">Prompt optimizer</th><td>A small local AI turns a rough prompt into a better one for Claude, ChatGPT or Gemini; runs on the CPU or, if you choose, the GPU</td><td>Planned</td></tr>
+              <tr><th scope="row">Fix or reword text</th><td>Ctrl+Alt+P shows the selected text corrected, rephrased, professional, friendly or shorter; a language model on your computer does it</td><td>Available</td></tr>
+              <tr><th scope="row">Prompt optimizer</th><td>A language model on your computer turns a rough prompt into a clear one for Claude, ChatGPT or Gemini; it runs on the processor or, if you choose, the graphics card</td><td>Available</td></tr>
             </tbody>
           </table>
         </div>
@@ -319,7 +439,7 @@
           </details>
           <details>
             <summary>Which languages does it support?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
-            <div class="answer"><p>Fixing the last word works between any keyboard layouts installed in Windows. Automatic switching and typo correction work for languages with a language pack: English and Russian come with the app, Spanish, French, German and Polish are a download from the panel.</p></div>
+            <div class="answer"><p>Fixing the last word works between any keyboard layouts installed in Windows. Automatic switching and typo correction work for languages with a language pack: English and Russian come with the app, Spanish, French, German, Polish, Arabic and Persian are a download from the panel.</p><p>With both Arabic and Persian installed, more words are left as typed, because the two share most letters; <span class="key">Pause</span> fixes those. The window for fixing text and prompts still shows the words of an Arabic or Persian line in the wrong order; the text it puts in place is right.</p></div>
           </details>
           <details>
             <summary>Can I turn the automatic fixes off?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>

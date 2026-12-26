@@ -32,6 +32,10 @@ pub enum Action {
     ChangeCase,
     /// Give the selected text in the other alphabet (`привет` as `privet`).
     Transliterate,
+    /// Fix the mistakes in the selected text or reword it, with the model on this computer.
+    EditText,
+    /// Make the selected rough prompt ready for an AI assistant, with the same model.
+    OptimizePrompt,
     /// Fix the typo in the last word, or put back the word a fix changed.
     FixTypo,
     /// Pause or resume Keyboard Gobloon (the hotkey itself keeps working).
@@ -89,12 +93,14 @@ impl PasteAs {
 }
 
 impl Action {
-    pub const ALL: [Action; 14] = [
+    pub const ALL: [Action; 16] = [
         Action::SwitchLayout,
         Action::ConvertLast,
         Action::ConvertSelection,
         Action::ChangeCase,
         Action::Transliterate,
+        Action::EditText,
+        Action::OptimizePrompt,
         Action::FixTypo,
         Action::Paste(PasteAs::Plain),
         Action::Paste(PasteAs::Markdown),
@@ -131,6 +137,11 @@ pub struct Hotkeys {
     #[serde(with = "hotkey::text")]
     pub transliterate: Option<Hotkey>,
     #[serde(with = "hotkey::text")]
+    pub edit_text: Option<Hotkey>,
+    /// No keys until the user gives it some: the window of `edit_text` has it on a tab.
+    #[serde(with = "hotkey::text")]
+    pub optimize_prompt: Option<Hotkey>,
+    #[serde(with = "hotkey::text")]
     pub toggle_enabled: Option<Hotkey>,
     /// No keys until the user gives it some: typos are fixed as words end.
     #[serde(with = "hotkey::text")]
@@ -156,6 +167,8 @@ pub struct Hotkeys {
 const PAUSE: u16 = 0x13;
 /// The V key.
 const V: u16 = 0x56;
+/// The P key.
+const P: u16 = 0x50;
 
 impl Default for Hotkeys {
     fn default() -> Self {
@@ -164,6 +177,7 @@ impl Default for Hotkeys {
             convert_last: Some(Hotkey::key(PAUSE)),
             convert_selection: Some(Hotkey::key(PAUSE).shift()),
             change_case: Some(Hotkey::key(PAUSE).alt()),
+            edit_text: Some(Hotkey::key(P).ctrl().alt()),
             toggle_enabled: None,
             paste_plain: Some(Hotkey::key(V).ctrl().alt()),
             ..Self::NONE
@@ -179,6 +193,8 @@ impl Hotkeys {
         convert_selection: None,
         change_case: None,
         transliterate: None,
+        edit_text: None,
+        optimize_prompt: None,
         toggle_enabled: None,
         fix_typo: None,
         paste_plain: None,
@@ -197,6 +213,8 @@ impl Hotkeys {
             Action::ConvertSelection => self.convert_selection,
             Action::ChangeCase => self.change_case,
             Action::Transliterate => self.transliterate,
+            Action::EditText => self.edit_text,
+            Action::OptimizePrompt => self.optimize_prompt,
             Action::ToggleEnabled => self.toggle_enabled,
             Action::FixTypo => self.fix_typo,
             Action::Paste(PasteAs::Plain) => self.paste_plain,
@@ -216,6 +234,8 @@ impl Hotkeys {
             Action::ConvertSelection => &mut self.convert_selection,
             Action::ChangeCase => &mut self.change_case,
             Action::Transliterate => &mut self.transliterate,
+            Action::EditText => &mut self.edit_text,
+            Action::OptimizePrompt => &mut self.optimize_prompt,
             Action::ToggleEnabled => &mut self.toggle_enabled,
             Action::FixTypo => &mut self.fix_typo,
             Action::Paste(PasteAs::Plain) => &mut self.paste_plain,
@@ -231,11 +251,12 @@ impl Hotkeys {
     /// A file from before an action existed gets that action's default keys: when another
     /// action holds them already, the new action stays without keys instead.
     fn drop_clashing_defaults(&mut self) {
-        let action = Action::Paste(PasteAs::Plain);
-        if let Some(hotkey) = self.get(action)
-            && self.bound_elsewhere(action, hotkey).is_some()
-        {
-            self.set(action, None);
+        for action in [Action::Paste(PasteAs::Plain), Action::EditText] {
+            if let Some(hotkey) = self.get(action)
+                && self.bound_elsewhere(action, hotkey).is_some()
+            {
+                self.set(action, None);
+            }
         }
     }
 
@@ -290,6 +311,33 @@ impl Corner {
             Corner::BottomLeft => "bottom-left",
             Corner::BottomCenter => "bottom-center",
             Corner::BottomRight => "bottom-right",
+        }
+    }
+}
+
+/// The AI assistant a prompt is made ready for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PromptTarget {
+    #[default]
+    Claude,
+    ChatGpt,
+    Gemini,
+}
+
+impl PromptTarget {
+    pub const ALL: [PromptTarget; 3] = [
+        PromptTarget::Claude,
+        PromptTarget::ChatGpt,
+        PromptTarget::Gemini,
+    ];
+
+    /// Its product name, the same in every language.
+    pub fn name(self) -> &'static str {
+        match self {
+            PromptTarget::Claude => "Claude",
+            PromptTarget::ChatGpt => "ChatGPT",
+            PromptTarget::Gemini => "Gemini",
         }
     }
 }
@@ -361,6 +409,12 @@ pub struct Settings {
     pub lock_overlay: bool,
     pub lock_overlay_corner: Corner,
     pub tray_icon: TrayIcon,
+    /// The last one picked in the window with the selected text.
+    pub prompt_target: PromptTarget,
+    /// Run the language model on the graphics card.
+    pub ai_gpu: bool,
+    /// Minutes the language model stays loaded after its window closed; 0 = not at all.
+    pub ai_keep: u32,
     /// Look for a new version on start and install it.
     pub check_updates: bool,
     pub update_channel: UpdateChannel,
@@ -393,6 +447,9 @@ impl Default for Settings {
             lock_overlay: true,
             lock_overlay_corner: Corner::default(),
             tray_icon: TrayIcon::default(),
+            prompt_target: PromptTarget::default(),
+            ai_gpu: false,
+            ai_keep: 0,
             check_updates: true,
             update_channel: UpdateChannel::default(),
             debug_log: false,
@@ -486,6 +543,15 @@ impl Settings {
         if let Some(Ok(v)) = field("tray_icon").map(toml::Value::try_into) {
             settings.tray_icon = v;
         }
+        if let Some(Ok(v)) = field("prompt_target").map(toml::Value::try_into) {
+            settings.prompt_target = v;
+        }
+        if let Some(Ok(v)) = field("ai_gpu").map(toml::Value::try_into) {
+            settings.ai_gpu = v;
+        }
+        if let Some(Ok(v)) = field("ai_keep").map(toml::Value::try_into) {
+            settings.ai_keep = v;
+        }
         if let Some(Ok(v)) = field("check_updates").map(toml::Value::try_into) {
             settings.check_updates = v;
         }
@@ -552,6 +618,9 @@ mod tests {
             lock_overlay: false,
             lock_overlay_corner: Corner::TopCenter,
             tray_icon: TrayIcon::FlagKey,
+            prompt_target: PromptTarget::ChatGpt,
+            ai_gpu: true,
+            ai_keep: 5,
             ..Default::default()
         };
         s.hotkeys.switch_layout = Some("RCtrl".parse().unwrap());
@@ -672,6 +741,8 @@ auto_switch = false
             Some("Ctrl+Alt+V".parse().unwrap())
         );
         assert_eq!(s.hotkeys.paste_plain, None);
+        let s = Settings::parse("[hotkeys]\nchange_case = \"Ctrl+Alt+P\"\n");
+        assert_eq!(s.hotkeys.edit_text, None);
         assert_eq!(
             Settings::parse("").hotkeys.paste_plain,
             Hotkeys::default().paste_plain

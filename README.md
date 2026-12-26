@@ -33,8 +33,8 @@ It runs in the tray, uses about 3 MB of memory and no CPU while you're not typin
 stores what you type.
 
 - **Languages:** automatic switching and typo fixes need a language pack. English and Russian come with
-  the app; Spanish, French, German and Polish are one click on the Home tab. Pause works between any
-  layouts installed in Windows.
+  the app; Spanish, French, German, Polish, Arabic and Persian are one click on the
+  Home tab. Pause works between any layouts installed in Windows.
 - **Selected text:** Shift+Pause retypes the selection in the other layout, Alt+Pause cycles its case
   (lower, UPPER, Title). Give it keys and another action transliterates it (`привет` ↔ `privet`).
 - **Typos:** a word that is not in the dictionary is fixed as it ends when one slip of a finger
@@ -69,12 +69,15 @@ stores what you type.
   turned them on (closed) or off (open) (bottom right, or any corner you pick).
 - **One click on the tray icon** opens a small panel with everything on tabs: turn it on or off, your
   layouts and their language packs, hotkeys, excluded programs, looks and updates.
+- **Fix or reword the selected text** (Ctrl+Alt+P): a small window shows it with its mistakes fixed, or
+  rephrased, professional, friendly or shorter; Enter puts it in place. A language model on your own computer
+  does it: one download of 2.9 GB, about 3 GB of memory while it is loaded, and the text never leaves
+  the computer.
+- **Turn a rough prompt into a clear one** for Claude, ChatGPT or Gemini: the Prompt tab of the same window
+  sorts your notes into task, facts and limits, in the structure each assistant likes, in your language.
+  Pasted text and code stay exactly as they are.
 - **Updates itself** from GitHub releases on start (or from About → Check for updates), final
   releases only or alpha builds too; installed and portable copies alike.
-
-## Coming next
-
-- A local AI that turns a rough prompt into a better one for Claude, ChatGPT or Gemini.
 
 ## Getting started
 
@@ -106,7 +109,9 @@ Bug reports, ideas, translations, language pack fixes and code are all welcome. 
 ## Credits
 
 The language packs are built from [SCOWL](http://wordlist.aspell.net/), [OpenCorpora](https://opencorpora.org/),
-[wordfreq](https://github.com/rspeer/wordfreq) and Hunspell dictionaries; each pack carries its data's license.
+[wordfreq](https://github.com/rspeer/wordfreq) and Hunspell dictionaries; each pack carries its data's license. The selected text is fixed by
+[Gemma 4](https://huggingface.co/google/gemma-4-E2B-it) (Apache 2.0) running in
+[llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT); both are downloaded from their own pages.
 
 ## License
 

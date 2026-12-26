@@ -6,6 +6,8 @@ pub struct Key {
 }
 
 impl Key {
+    pub const SPACE: Self = Self::new(0x39);
+
     pub const fn new(scan: u16) -> Self {
         Self {
             scan,

@@ -1,0 +1,76 @@
+# Made-up texts for "fix" (only mistakes) and the rewriting styles (eval.py text).
+# good = the corrected text; other correct answers exist, so a difference is looked at, not failed.
+[[fix]]
+id = "en-1"
+text = "He dont know where is the keys, so we was waiting outside for a hour."
+good = "He doesn't know where the keys are, so we were waiting outside for an hour."
+[[fix]]
+id = "en-2"
+text = "Their going to there house tomorow because its to late too drive today"
+good = "They're going to their house tomorrow because it's too late to drive today."
+[[fix]]
+id = "en-3"
+text = "I have been working here since 5 years and I am very interesting in this position."
+good = "I have been working here for 5 years and I am very interested in this position."
+[[fix]]
+id = "en-ok"
+text = "Gonna grab lunch, back at 2. The PR is up, so take a look if you've got a sec."
+good = "Gonna grab lunch, back at 2. The PR is up, so take a look if you've got a sec."
+[[fix]]
+id = "en-question"
+text = "can you tell me what time the shop close on sunday"
+good = "Can you tell me what time the shop closes on Sunday?"
+[[fix]]
+id = "en-lines"
+text = "Hi Tom,\n\nI recieved you're file, but it dont open. Could you sent it again as PDF?\n\nThanks"
+good = "Hi Tom,\n\nI received your file, but it doesn't open. Could you send it again as a PDF?\n\nThanks"
+[[fix]]
+id = "ru-1"
+text = "Извените, я немогу прийти сегодня потомучто заболел"
+good = "Извините, я не могу прийти сегодня, потому что заболел."
+[[fix]]
+id = "ru-2"
+text = "Мне нравиться этот город, но жить сдесь дорого и по этому мы хотим переехать."
+good = "Мне нравится этот город, но жить здесь дорого, и поэтому мы хотим переехать."
+[[fix]]
+id = "ru-3"
+text = "Согласно приказа все сотрудники которые работают удалённо, должны придти в офис."
+good = "Согласно приказу все сотрудники, которые работают удалённо, должны прийти в офис."
+[[fix]]
+id = "ru-4"
+text = "Он сказал что придёт в 7 но так и не пришол, хотя обещался."
+good = "Он сказал, что придёт в 7, но так и не пришёл, хотя обещал."
+[[fix]]
+id = "ru-ok"
+text = "Привет! Я уже выехал, буду минут через двадцать. Захватить что-нибудь по дороге?"
+good = "Привет! Я уже выехал, буду минут через двадцать. Захватить что-нибудь по дороге?"
+[[fix]]
+id = "ru-question"
+text = "а во сколько завтра начинаеться встреча и кто на ней будет"
+good = "А во сколько завтра начинается встреча и кто на ней будет?"
+
+[[fix]]
+id = "de"
+text = "Ich habe gestern dem Buch gelesen und es hat mir ser gut gefallen."
+good = "Ich habe gestern das Buch gelesen und es hat mir sehr gut gefallen."
+[[fix]]
+id = "es"
+text = "Ayer fuimos ha la playa y ase mucho calor."
+good = "Ayer fuimos a la playa y hacía mucho calor."
+
+[[style]]
+id = "en-late"
+text = "Sorry, the report is late, Mark was sick and I only got the numbers on Tuesday. You'll have it by Thursday 5 pm."
+keep = ["Mark", "Tuesday", "Thursday", "5"]
+[[style]]
+id = "en-ask"
+text = "can u send me the invoice for october again, i cant find it"
+keep = ["October", "invoice"]
+[[style]]
+id = "ru-late"
+text = "Извини, отчёт задерживается, Марк болел, и цифры я получил только во вторник. Пришлю до четверга, до 17:00."
+keep = ["Марк", "вторник", "четверг", "17:00"]
+[[style]]
+id = "ru-ask"
+text = "скинь ещё раз счёт за октябрь, не могу найти"
+keep = ["октябр", "счёт"]

@@ -41,6 +41,8 @@ action-convert-last = Fix the last word
 action-convert-selection = Fix the selected text
 action-change-case = Change the case of the selection
 action-transliterate = Transliterate the selection (привет ↔ privet)
+action-edit-text = Fix or reword the selected text
+action-optimize-prompt = Improve the selected prompt for an AI assistant
 action-fix-typo = Fix the typo in the last word
 action-paste-plain = Paste as plain text
 action-paste-markdown = Paste as Markdown
@@ -94,6 +96,31 @@ about-source = Source code
 about-issues = Report a problem
 about-releases = Releases
 about-license = Free and open source under the MIT license.
+
+# The language model's download (the popup and the Home tab)
+model-title = Language model
+model-sub = Fixes and rewords selected text ({ $keys })
+model-sub-no-keys = Set the keys for it on the Hotkeys tab
+model-get = Download ({ $size } GB)
+model-get-tip = Downloads the Gemma 4 model from huggingface.co and its engine, llama.cpp, from github.com
+model-continue = Continue
+model-pause = Pause
+model-running = Downloading: { $have } of { $size } GB
+model-paused = Paused: { $have } of { $size } GB
+model-checking = Checking the files…
+model-ready = Ready to use
+model-gpu = Use the graphics card
+model-gpu-tip = Several times faster, for long texts above all. The model then takes about 2 GB of the card's memory while it is loaded. Without a suitable card it runs on the processor.
+model-keep = Keep loaded
+model-keep-no = No
+model-keep-minutes = { $minutes } minutes
+model-keep-tip = After its window closes, the model stays in memory (about 3 GB) for this long, so the next text starts at once.
+model-no-space = Not enough free space on the drive: it needs { $size } GB and some room to spare.
+model-failed = The download stopped: { $error }
+model-delete = Delete the language model
+model-deleted = Language model deleted.
+model-no-runtime = The language model needs the Microsoft Visual C++ runtime, which is not on this computer. Install it, then try again.
+model-runtime-get = Download it from Microsoft
 
 # Updates (About tab)
 update-check = Check for updates
@@ -167,3 +194,24 @@ corner-top-right = Top right
 corner-bottom-left = Bottom left
 corner-bottom-center = Bottom centre
 corner-bottom-right = Bottom right
+
+# The popup that edits the selected text
+edit-fix = Fix
+edit-rephrase = Rephrase
+edit-professional = Professional
+edit-friendly = Friendly
+edit-shorter = Shorter
+edit-prompt = Prompt
+edit-prompt-for = Ready for
+edit-prompt-check = Look at these before you send it: { $words }
+edit-working = Working on it…
+edit-no-mistakes = No mistakes found.
+edit-nothing-selected = Select some text first, then press the hotkey again.
+edit-too-long = This text is too long. Select up to about 6,000 characters.
+edit-offer = Fixing and rewording need a language model, which runs on this computer: your text is never sent anywhere. It is downloaded once ({ $size } GB) and takes about 3 GB of memory while it is loaded.
+edit-offer-closing = You can close this window: the download goes on.
+edit-cannot-start = The language model did not start. Try again, or delete it on the Home tab and download it anew.
+edit-failed = That did not work. Choose the style again to retry.
+edit-private = Stays on this computer
+edit-replace = Replace
+edit-copy = Copy
