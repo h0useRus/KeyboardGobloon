@@ -81,3 +81,43 @@ pub struct Usage {
     /// CPU time so far, kernel + user, in 100 ns units.
     pub cpu_time: u64,
 }
+
+/// What the app's exe does with administrator rights, by its argument.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AdminStep {
+    /// Makes or renews the protected copy and starts it.
+    On,
+    /// Removes it and starts the app as usual.
+    Off,
+    /// Removes it (uninstalling).
+    Remove,
+}
+
+impl AdminStep {
+    const ALL: [Self; 3] = [Self::On, Self::Off, Self::Remove];
+
+    /// The installer uses `--admin-remove` (installer/KeyboardGobloon.iss).
+    pub fn flag(self) -> &'static str {
+        match self {
+            Self::On => "--admin-on",
+            Self::Off => "--admin-off",
+            Self::Remove => "--admin-remove",
+        }
+    }
+
+    /// The step this process was started for.
+    pub fn asked() -> Option<Self> {
+        let arg = std::env::args().nth(1)?;
+        Self::ALL.into_iter().find(|s| s.flag() == arg)
+    }
+}
+
+/// The copy that runs with administrator rights, as the app it belongs to finds it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AdminCopy {
+    /// None, or that of another folder's app.
+    None,
+    /// Of another version than the app: an update came since.
+    Old,
+    Current,
+}

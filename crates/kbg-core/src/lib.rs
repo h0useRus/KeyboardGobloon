@@ -16,6 +16,8 @@ mod keys;
 pub mod lng;
 mod pack;
 mod replace;
+#[cfg(test)]
+mod soak;
 mod text;
 mod timings;
 mod translit;

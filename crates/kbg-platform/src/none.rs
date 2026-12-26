@@ -112,6 +112,40 @@ pub fn claim_instance() -> bool {
     true
 }
 
+pub fn release_instance() {}
+
+pub fn instance_running() -> bool {
+    false
+}
+
+pub fn admin_possible() -> bool {
+    false
+}
+
+pub fn admin_copy(_home: &Path) -> crate::AdminCopy {
+    crate::AdminCopy::None
+}
+
+pub fn admin_folder() -> Option<PathBuf> {
+    None
+}
+
+pub fn request_admin(_exe: &Path, _step: crate::AdminStep, _wait: bool) -> bool {
+    false
+}
+
+pub fn run_admin_step(_step: crate::AdminStep, _home: &Path) -> bool {
+    false
+}
+
+pub fn start_admin_copy() -> bool {
+    false
+}
+
+pub fn start_as_user(_exe: &Path, _args: &[String]) -> Result<(), String> {
+    Err("needs Windows".into())
+}
+
 pub fn free_space(_dir: &std::path::Path) -> Option<u64> {
     None
 }
@@ -176,6 +210,10 @@ pub fn system_switch_keys() -> Vec<String> {
 
 pub fn held_keys() -> Vec<u16> {
     Vec::new()
+}
+
+pub fn window_open(_title: &str) -> bool {
+    false
 }
 
 pub fn focus_window(_title: &str) -> bool {
@@ -311,6 +349,16 @@ pub fn wait_for_process(_pid: u32, _timeout: std::time::Duration) {}
 pub fn quit_app() -> Option<u32> {
     None
 }
+
+pub fn save_secret(_name: &str, _secret: &str) -> Result<(), String> {
+    Err("keys need Windows".into())
+}
+
+pub fn load_secret(_name: &str) -> Option<String> {
+    None
+}
+
+pub fn delete_secret(_name: &str) {}
 
 pub fn mark_panel() {}
 

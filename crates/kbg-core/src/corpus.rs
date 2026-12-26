@@ -13,8 +13,8 @@ use std::time::{Duration, Instant};
 use crate::eval::{load, target};
 use crate::{Command, Detector, Engine, Input, Key, LayoutId, Layouts, Modes, Stroke};
 
-const EN: LayoutId = LayoutId(0x0409_0409);
-const RU: LayoutId = LayoutId(0x0419_0419);
+pub(crate) const EN: LayoutId = LayoutId(0x0409_0409);
+pub(crate) const RU: LayoutId = LayoutId(0x0419_0419);
 const TEXTS: [(&str, LayoutId, &str); 6] = [
     ("en", EN, "everyday"),
     ("en", EN, "web"),
@@ -46,13 +46,13 @@ fn keys() -> Vec<(u16, [[char; 2]; 2])> {
 }
 
 /// The two real layouts; the current one changes as on a real keyboard.
-struct Keyboard {
+pub(crate) struct Keyboard {
     keys: Vec<(u16, [[char; 2]; 2])>,
-    current: Cell<LayoutId>,
+    pub(crate) current: Cell<LayoutId>,
 }
 
 impl Keyboard {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             keys: keys(),
             current: Cell::new(EN),
@@ -60,7 +60,7 @@ impl Keyboard {
     }
 
     /// The keys that type `word` in `layout`.
-    fn strokes(&self, layout: LayoutId, word: &str) -> Option<Vec<Stroke>> {
+    pub(crate) fn strokes(&self, layout: LayoutId, word: &str) -> Option<Vec<Stroke>> {
         word.chars().map(|c| self.stroke(layout, c)).collect()
     }
 }
@@ -103,7 +103,7 @@ impl Layouts for Keyboard {
     }
 }
 
-fn engine() -> Engine {
+pub(crate) fn engine() -> Engine {
     let mut engine = Engine::new();
     engine.set_detector(Some(Detector::new(vec![
         (EN, load("en")),

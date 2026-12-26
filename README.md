@@ -65,14 +65,22 @@ stores what you type.
   keyboard switches to the layout you last used there.
 - **The language at the text cursor**, off until you turn it on (the General tab): when the layout changes,
   its letters or flag show there for a moment.
+- **Works in administrators' windows too**, off until you turn it on (the General tab): Windows asks you, then
+  a protected copy of the tray program runs with administrator rights.
 - **Caps Lock and Num Lock on screen:** a padlock icon shows for a moment whether you just
   turned them on (closed) or off (open) (bottom right, or any corner you pick).
 - **One click on the tray icon** opens a small panel with everything on tabs: turn it on or off, your
   layouts and their language packs, hotkeys, excluded programs, looks and updates.
 - **Fix or reword the selected text** (Ctrl+Alt+P): a small window shows it with its mistakes fixed, or
-  rephrased, professional, friendly or shorter; Enter puts it in place. A language model on your own computer
-  does it: one download of 2.9 GB, about 3 GB of memory while it is loaded, and the text never leaves
-  the computer.
+  rephrased, professional, friendly or shorter; Enter puts it in place. You choose the language model: on
+  your own computer (one download of 2.9 GB, about 3 GB of memory while it is loaded, and the text never
+  leaves the computer), or online with your own key for OpenAI, Claude, Gemini or another service (no
+  download, but the text you select is sent there).
+  - **To set up an online model:** press Ctrl+Alt+P the first time, or *Change the model* on the Home tab;
+    choose *Online, with your own key* and the service, click *Get a key*, paste the key, then *Test and use*.
+  - The service charges your account for each use; a ChatGPT or Claude subscription does not include it.
+    Gemini has a free tier, but Google may use the text sent on it to improve its products.
+  - *Custom* takes any service with the OpenAI chat format, such as OpenRouter, Ollama or LM Studio.
 - **Turn a rough prompt into a clear one** for Claude, ChatGPT or Gemini: the Prompt tab of the same window
   sorts your notes into task, facts and limits, in the structure each assistant likes, in your language.
   Pasted text and code stay exactly as they are.
@@ -83,7 +91,7 @@ stores what you type.
 
 Windows 10 / 11 (x64): download the installer or the portable zip from the
 [latest release](https://github.com/h0useRus/KeyboardGobloon/releases/latest). The installer needs no
-administrator rights.
+administrator rights; Windows asks for them only if you turn on *Work in administrators' windows too*.
 
 Builds are not code-signed yet, so Windows SmartScreen may warn on the first start:
 *More info → Run anyway*.

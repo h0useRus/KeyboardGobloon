@@ -1,3 +1,4 @@
+mod admin;
 mod caret;
 mod child;
 mod flags;
@@ -14,6 +15,7 @@ mod overlay;
 mod panel;
 mod password;
 mod programs;
+mod secret;
 mod selection;
 mod system;
 mod tile;
@@ -25,11 +27,17 @@ use std::path::PathBuf;
 use windows::Win32::Globalization::GetUserDefaultLocaleName;
 use windows::Win32::System::SystemInformation::GetLocalTime;
 
+pub use admin::{
+    admin_copy, admin_folder, admin_possible, request_admin, run_admin_step, start_admin_copy,
+    start_as_user,
+};
 pub use child::Helper;
 pub use front::{front_app, open_apps};
 pub use hook::{InputHook, enabled, set_enabled, set_hotkeys, start as start_input};
 pub use inject::{caps_lock_off, mask_modifiers, replace};
-pub use instance::claim as claim_instance;
+pub use instance::{
+    claim as claim_instance, release as release_instance, running as instance_running,
+};
 pub use layouts::language_name;
 pub use layouts::{SystemLayouts, language_letters, layout_serves, switch as switch_layout};
 pub use mapped::map_file;
@@ -41,13 +49,14 @@ pub use panel::{
 };
 pub use password::PasswordFields;
 pub use programs::configure as set_program_layouts;
+pub use secret::{delete as delete_secret, load as load_secret, save as save_secret};
 pub use selection::{
     clipboard_html, clipboard_image, clipboard_text, copy_text, paste, paste_plain,
     transform as transform_selection,
 };
 pub use system::{
     activate, allow_foreground, autostart, cpp_runtime, focus_window, free_space, front_window,
-    held_keys, set_autostart, system_accent, system_switch_keys,
+    held_keys, set_autostart, system_accent, system_switch_keys, window_open,
 };
 pub use tray::{
     app_enabled, notify_app, notify_input, notify_panel_closed, notify_recording,

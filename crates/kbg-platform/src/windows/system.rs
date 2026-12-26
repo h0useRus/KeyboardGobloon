@@ -207,6 +207,12 @@ pub fn focus_window(title: &str) -> bool {
     }
 }
 
+/// Whether a window of the panel's exe with this title is open.
+pub fn window_open(title: &str) -> bool {
+    // SAFETY: a plain query.
+    unsafe { FindWindowW(PANEL_CLASS, &HSTRING::from(title)) }.is_ok()
+}
+
 /// The window in front, to come back to with [`activate`].
 pub fn front_window() -> isize {
     // SAFETY: a plain query.

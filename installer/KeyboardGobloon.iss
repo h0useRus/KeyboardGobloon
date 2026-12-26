@@ -77,6 +77,11 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags
 ; An update started by the panel (/UPDATE=1, silent): start the app again.
 Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: IsUpdate
 
+[UninstallRun]
+; The copy with administrator rights in Program Files and its scheduled task (kbg-platform
+; admin.rs), when the user switched it on: Windows asks for the rights only then.
+Filename: "{app}\{#AppExe}"; Parameters: "--admin-remove"; RunOnceId: "AdminCopy"
+
 [UninstallDelete]
 ; The downloaded language model (2.9 GB); the settings stay.
 Type: filesandordirs; Name: "{userappdata}\KeyboardGobloon\ai"

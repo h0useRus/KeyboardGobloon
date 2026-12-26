@@ -26,14 +26,15 @@ use windows::Win32::UI::Shell::{
     Shell_NotifyIconW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyIcon, DestroyMenu,
-    DestroyWindow, DispatchMessageW, EVENT_SYSTEM_FOREGROUND, FindWindowW, GetCursorPos,
-    GetMessageW, GetSystemMetrics, HICON, KillTimer, MF_CHECKED, MF_SEPARATOR, MF_STRING,
-    MF_UNCHECKED, MSG, PostMessageW, PostQuitMessage, RegisterClassW, RegisterWindowMessageW,
-    SM_CXSMICON, SMTO_ABORTIFHUNG, SendMessageTimeoutW, SetForegroundWindow, SetTimer,
-    TPM_BOTTOMALIGN, TPM_RIGHTBUTTON, TrackPopupMenu, TranslateMessage, WINDOW_EX_STYLE,
-    WINEVENT_OUTOFCONTEXT, WM_APP, WM_COMMAND, WM_DESTROY, WM_DISPLAYCHANGE, WM_LBUTTONUP, WM_NULL,
-    WM_RBUTTONUP, WM_SETTINGCHANGE, WM_TIMER, WNDCLASSW, WS_OVERLAPPED,
+    AppendMenuW, ChangeWindowMessageFilterEx, CreatePopupMenu, CreateWindowExW, DefWindowProcW,
+    DestroyIcon, DestroyMenu, DestroyWindow, DispatchMessageW, EVENT_SYSTEM_FOREGROUND,
+    FindWindowW, GetCursorPos, GetMessageW, GetSystemMetrics, HICON, KillTimer, MF_CHECKED,
+    MF_SEPARATOR, MF_STRING, MF_UNCHECKED, MSG, MSGFLT_ALLOW, PostMessageW, PostQuitMessage,
+    RegisterClassW, RegisterWindowMessageW, SM_CXSMICON, SMTO_ABORTIFHUNG, SendMessageTimeoutW,
+    SetForegroundWindow, SetTimer, TPM_BOTTOMALIGN, TPM_RIGHTBUTTON, TrackPopupMenu,
+    TranslateMessage, WINDOW_EX_STYLE, WINEVENT_OUTOFCONTEXT, WM_APP, WM_CLOSE, WM_COMMAND,
+    WM_DESTROY, WM_DISPLAYCHANGE, WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WM_SETTINGCHANGE, WM_TIMER,
+    WNDCLASSW, WS_OVERLAPPED,
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
@@ -124,6 +125,26 @@ pub fn notify_input() {
     if window != 0 {
         // SAFETY: posting to our own window; a closed one only fails the post.
         let _ = unsafe { PostMessageW(Some(HWND(window as _)), WM_CHECK, WPARAM(0), LPARAM(0)) };
+    }
+}
+
+/// With administrator rights Windows keeps other programs' messages from the window: lets those of
+/// the panel, the installer (WM_CLOSE) and Explorer through.
+fn accept_messages(window: HWND) {
+    let ours = [
+        RELOAD,
+        RECORDING,
+        ENABLED,
+        PANEL_CLOSED,
+        LOCK_PREVIEW,
+        w!("TaskbarCreated"),
+    ];
+    // SAFETY: registered names and our own window.
+    unsafe {
+        let ours = ours.map(|name| RegisterWindowMessageW(name));
+        for message in ours.into_iter().chain([WM_CLOSE, WM_TRAY]) {
+            let _ = ChangeWindowMessageFilterEx(window, message, MSGFLT_ALLOW, None);
+        }
     }
 }
 
@@ -576,6 +597,7 @@ pub fn run(menu: TrayMenu, on_event: Rc<dyn Fn(TrayEvent)>) {
             log::error!("tray window could not be created");
             return;
         };
+        accept_messages(window);
         WINDOW.store(window.0 as usize, Ordering::Relaxed);
         let foreground = SetWinEventHook(
             EVENT_SYSTEM_FOREGROUND,

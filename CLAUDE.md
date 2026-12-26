@@ -75,7 +75,13 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   assets/icon/lock/*.png decoded by `png` and box-scaled) at the settings' corner of the screen in front for 1.5 s,
   then a 200 ms fade (timers only while shown); only a changed state shows it. Example `lock_overlay` shows every
   state (screenshot it); the panel posts `KeyboardGobloon.lock-preview` when a corner is picked.
-  instance.rs = named mutex; update.rs = updates' Windows parts (installed copy = unins000.exe next to the exe,
+  admin.rs = running with administrator rights (General tab, only for users with a split token): `--admin-on` (UAC) copies the tray exe
+  alone to `%ProgramFiles%\Keyboard Gobloon Administrator\<SID>\` with `home.txt` (the app's own folder; `kbg_settings::home_dir`,
+  `admin_copy_dir`) and a scheduled task with HighestAvailable; the app starts that task instead of itself (`hand_over`), and asks
+  again when the exe changed (an update). Rules: nothing the user's programs can change is run by the copy (the panel starts through
+  `start_as_user`, Explorer's token), and it writes only to its own folder (log, unpacked packs); a new message to the tray window goes
+  into tray.rs `accept_messages`. `--admin-off`, `--admin-remove` (uninstaller) take both away.
+  instance.rs = named mutex, open to both levels of rights (`shared_mutex`); update.rs = updates' Windows parts (installed copy = unins000.exe next to the exe,
   silent installer /UPDATE=1, quit_app = WM_CLOSE to the tray window + its pid, wait_for_process, the panel's mutex
   `KeyboardGobloon.panel` the installer waits for)
 - crates/kbg-settings  settings.gob model (TOML, broken values fall back to defaults; an unreadable file is copied to `settings.broken.gob` before a save), `Hotkey` (modifiers + VK, written
@@ -137,6 +143,11 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   lines (prompt.toml), `Parts::build` makes the Claude (XML tags), ChatGPT (Markdown headings) or Gemini (short list)
   version from them, so one answer serves all three (setting `prompt_target`); pasted text comes from the source, what the
   model dropped is put back in the user's words (`Parts::finished`), lost or made-up numbers are named (`doubtful`).
+  setup.rs = `--setup`: a normal window (it stays open while the user gets a key in the browser) where the user chooses the model
+  (setting `ai_service`, none until chosen; the popup opens it then): on this computer, or online.rs = OpenAI, Claude, Gemini or a custom address
+  (`ai_model`, `ai_address`) with the user's key: Claude over its own Messages API, the others over chat completions; saved only after a test
+  request worked; no redirects, a key only over https or to this computer; keys in the Credential Manager (kbg-platform secret.rs; a custom
+  one's name has its address). Debug builds open the page in `KEYBOARD_GOBLOON_VIEW` = where | local | openai | claude | gemini | custom | done.
   Measure after any change: `KEYBOARD_GOBLOON_DATA=<folder with ai/> cargo test -p keyboard-gobloon-settings measure_ -- --ignored
   --nocapture --test-threads=1` (known | fresh | last; 2026-12-26: 54/55, then 4 Arabic and Persian prompts added to known; read the results too, and write new prompts for a
   fair number). model.rs = the local model for it, engine.rs = its process: llama.cpp's `llama-server.exe` + Gemma 4 E2B (Q4_0, ~2.9 GB while
@@ -165,7 +176,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   hot path (Get-Process PrivateMemorySize64 / CPU of a release build).
 - **Every hotkey is bindable in Settings** (user rule): a new action gets an `Action` variant, a `Hotkeys` field,
   a default (or none) and a row on the Hotkeys tab. No hardcoded keys in the hook.
-- **Privacy**: typed text is never logged, stored or sent. Log counts and events, never characters.
+- **Privacy**: typed text is never logged, stored or sent; only selected text goes to an online model, when the user set one up. Log counts and events, never characters.
 - Platform code (OS APIs) lives only in kbg-platform; kbg-core and the app never use `windows::`/`cfg(windows)`.
 - UI (when the settings app comes): the same rules as Joystick Gobloon - icons first (egui-phosphor), gob-ui widgets
   only, toggle switches never checkboxes, horizontal settings tabs, dialogs via `modal` + `dialog_title` + `dialog_buttons`.
@@ -184,8 +195,8 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   rejected variants in assets/icon/drafts. The tray never shows the logo: a plain keycap (green, or the picked accent) with the language as two
   letters or the country flag (drafts/tray-*.svg; the user approved that design).
 - Repo files as Monitor Gobloon's: .github/CONTRIBUTING.md (crates table, translations, packs), ISSUE_TEMPLATE (bug,
-  idea), pull_request_template.md, docs/CODE_SIGNING.md (SignPath policy + privacy: updates, Get pack and the language model's Download on Home
-  are the only network access, both from the panel's exe). Keep them true when crates, network use or the log change.
+  idea), pull_request_template.md, docs/CODE_SIGNING.md (SignPath policy + privacy: updates, Get pack, the language model's Download and an
+  online model the user set up are the only network access, both from the panel's exe). Keep them true when crates, network use or the log change.
 - Website: site/ is h0userus.github.io/keyboard-gobloon/ (styles.css + main.js copied from Joystick Gobloon's site -
   keep them in step; our additions in keyboard.css). website.yml pushes it to the Pages repo h0useRus/keyboard-gobloon
   on main (deploy key secret KEYBOARD_GOBLOON_DEPLOY_KEY), so the site describes the released version. User
@@ -203,7 +214,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   SignPath signing on main when SIGNPATH_API_TOKEN is set. The installer and zip bundle en.lng + ru.lng from the GitHub
   release `packs`, which packs.yml rebuilds (all languages + packs.json, files replaced in place) when packs/, the pack
   tools or kbg-pack-builder change; the panel's Get pack buttons download the other languages from it. CI (ci.yml): commit messages, fmt, cargo-machete,
-  clippy -D warnings, tests, speed (the ignored `speed_` tests: the hook, a key, a word's end) on work branches and PRs;
+  clippy -D warnings, tests, speed and memory (the ignored `speed_` tests: the hook, a key, a word's end; `soak_`: soak.rs, a day of typing holds no more memory) on work branches and PRs;
   release.yml refuses exes that need the Visual C++ runtime. Workflows: least `permissions` per job, third-party actions
   pinned to a commit SHA (`# vX.Y.Z` comment; GitHub's own `actions/*` by tag), user-typed values (branch names,
   inputs) through `env:`, never pasted into a script.
@@ -219,7 +230,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
 - No synthetic typing or clicks into other windows for checks: focus may be anywhere. Ask the user to type in
   Notepad / browser / terminal and report.
 - App matrix for input changes: Notepad, Word, Chrome/Edge, Firefox, VS Code, Windows Terminal, Telegram, an elevated
-  window (UIPI blocks SendInput there unless we run elevated).
+  window (UIPI blocks SendInput there unless the administrator copy runs).
 
 ## Commands
 - cargo build / cargo run -p keyboard-gobloon

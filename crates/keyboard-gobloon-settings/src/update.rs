@@ -540,6 +540,7 @@ pub fn apply(prepared: &Prepared) -> Result<(), String> {
             // Also a panel left open during the check on start: the installer gives up on it, and
             // the app would stay closed.
             kbg_platform::close_window(crate::APP_NAME);
+            kbg_platform::close_window(crate::setup::TITLE);
             Ok(())
         }
         Prepared::Portable(new) => {
@@ -769,6 +770,8 @@ pub fn headless() {
     }
     if let Ok(Some(release)) = latest(settings.update_channel)
         && let Ok(prepared) = prepare(&release)
+        // The user is choosing the language model, perhaps with a key half entered: next time.
+        && !kbg_platform::window_open(crate::setup::TITLE)
     {
         let _ = apply(&prepared);
     }

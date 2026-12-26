@@ -342,6 +342,38 @@ impl PromptTarget {
     }
 }
 
+/// Where the language model for selected text runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AiService {
+    /// On this computer.
+    Local,
+    OpenAi,
+    Claude,
+    Gemini,
+    /// Any address that speaks OpenAI's chat completions format.
+    Custom,
+}
+
+impl AiService {
+    pub const ONLINE: [AiService; 4] = [
+        AiService::OpenAi,
+        AiService::Claude,
+        AiService::Gemini,
+        AiService::Custom,
+    ];
+
+    /// Its product name, the same in every language; none for the other two.
+    pub fn name(self) -> Option<&'static str> {
+        match self {
+            AiService::OpenAi => Some("OpenAI"),
+            AiService::Claude => Some("Claude"),
+            AiService::Gemini => Some("Gemini"),
+            AiService::Local | AiService::Custom => None,
+        }
+    }
+}
+
 /// How the tray icon shows the language.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -411,6 +443,12 @@ pub struct Settings {
     pub tray_icon: TrayIcon,
     /// The last one picked in the window with the selected text.
     pub prompt_target: PromptTarget,
+    /// Where the language model runs; none until the user chose.
+    pub ai_service: Option<AiService>,
+    /// The online model's name.
+    pub ai_model: String,
+    /// The address of a custom service. Its key is never here (kbg-platform secret.rs).
+    pub ai_address: String,
     /// Run the language model on the graphics card.
     pub ai_gpu: bool,
     /// Minutes the language model stays loaded after its window closed; 0 = not at all.
@@ -448,6 +486,9 @@ impl Default for Settings {
             lock_overlay_corner: Corner::default(),
             tray_icon: TrayIcon::default(),
             prompt_target: PromptTarget::default(),
+            ai_service: None,
+            ai_model: String::new(),
+            ai_address: String::new(),
             ai_gpu: false,
             ai_keep: 0,
             check_updates: true,
@@ -460,15 +501,46 @@ impl Default for Settings {
     }
 }
 
-/// Folder of settings and the log: the exe's folder when it holds a `settings.gob` (portable
+/// Next to the exe of the administrator copy (kbg-platform admin.rs): the folder of the app it
+/// belongs to.
+pub const HOME_FILE: &str = "home.txt";
+
+/// The home of the administrator copy in `folder`; `None` when it is none.
+pub fn home_of(folder: &Path) -> Option<PathBuf> {
+    let home = std::fs::read_to_string(folder.join(HOME_FILE)).ok()?;
+    Some(PathBuf::from(home.trim()))
+}
+
+fn exe_dir() -> Option<PathBuf> {
+    Some(std::env::current_exe().ok()?.parent()?.to_path_buf())
+}
+
+/// This process's own folder when it is the administrator copy.
+pub fn admin_copy_dir() -> Option<&'static Path> {
+    static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
+    DIR.get_or_init(|| exe_dir().filter(|dir| home_of(dir).is_some()))
+        .as_deref()
+}
+
+/// The app's folder, with the panel, languages and packs: the exe's, for the administrator copy
+/// that of the app it belongs to.
+pub fn home_dir() -> Option<&'static Path> {
+    static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
+    DIR.get_or_init(|| match admin_copy_dir() {
+        Some(copy) => home_of(copy),
+        None => exe_dir(),
+    })
+    .as_deref()
+}
+
+/// Folder of settings and the log: the app's folder when it holds a `settings.gob` (portable
 /// copy), else `default` (the user's application data, from the platform).
 pub fn data_dir(default: impl FnOnce() -> Option<PathBuf>) -> Option<&'static Path> {
     static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
     DIR.get_or_init(|| {
-        let local = std::env::current_exe()
-            .ok()
-            .and_then(|exe| exe.parent().map(Path::to_path_buf))
-            .filter(|dir| dir.join(FILE).is_file());
+        let local = home_dir()
+            .filter(|dir| dir.join(FILE).is_file())
+            .map(Path::to_path_buf);
         local.or_else(default)
     })
     .as_deref()
@@ -481,6 +553,17 @@ impl Settings {
             .ok()
             .map(|text| Self::parse(&text))
             .unwrap_or_default()
+    }
+
+    /// Takes over which language model is used from the file in `dir`: the wizard, a process of its own,
+    /// may have changed it since. Nothing changes when the file cannot be read.
+    pub fn take_model(&mut self, dir: &Path) {
+        let file = std::fs::read_to_string(dir.join(FILE)).ok();
+        if let Some(now) = file.and_then(|text| toml::from_str::<Self>(&text).ok()) {
+            self.ai_service = now.ai_service;
+            self.ai_model = now.ai_model;
+            self.ai_address = now.ai_address;
+        }
     }
 
     /// Like [`Settings::load`] from text: a broken table or value is replaced by its default
@@ -545,6 +628,15 @@ impl Settings {
         }
         if let Some(Ok(v)) = field("prompt_target").map(toml::Value::try_into) {
             settings.prompt_target = v;
+        }
+        if let Some(Ok(v)) = field("ai_service").map(toml::Value::try_into) {
+            settings.ai_service = Some(v);
+        }
+        if let Some(Ok(v)) = field("ai_model").map(toml::Value::try_into) {
+            settings.ai_model = v;
+        }
+        if let Some(Ok(v)) = field("ai_address").map(toml::Value::try_into) {
+            settings.ai_address = v;
         }
         if let Some(Ok(v)) = field("ai_gpu").map(toml::Value::try_into) {
             settings.ai_gpu = v;
@@ -619,6 +711,9 @@ mod tests {
             lock_overlay_corner: Corner::TopCenter,
             tray_icon: TrayIcon::FlagKey,
             prompt_target: PromptTarget::ChatGpt,
+            ai_service: Some(AiService::OpenAi),
+            ai_model: "a-model".into(),
+            ai_address: "http://localhost:1/v1".into(),
             ai_gpu: true,
             ai_keep: 5,
             ..Default::default()
@@ -730,6 +825,32 @@ auto_switch = false
             h.bound_elsewhere(Action::ConvertLast, Hotkey::key(PAUSE)),
             None
         );
+    }
+
+    #[test]
+    fn the_model_chosen_elsewhere_is_taken_over() {
+        let dir = std::env::temp_dir().join(format!("kbg-model-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let wizard = Settings {
+            ai_service: Some(AiService::Claude),
+            ai_model: "a-model".into(),
+            ..Settings::default()
+        };
+        wizard.save(&dir).unwrap();
+        let mut panel = Settings {
+            fix_typos: false,
+            ..Settings::default()
+        };
+        panel.take_model(&dir);
+        assert_eq!(panel.ai_service, Some(AiService::Claude));
+        assert_eq!(panel.ai_model, "a-model");
+        assert!(!panel.fix_typos);
+        // A broken or missing file changes nothing.
+        std::fs::write(dir.join(FILE), "ai_service = [").unwrap();
+        panel.take_model(&dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+        panel.take_model(&dir);
+        assert_eq!(panel.ai_service, Some(AiService::Claude));
     }
 
     #[test]

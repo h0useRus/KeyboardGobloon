@@ -66,12 +66,12 @@
         {
           "@type": "Question",
           "name": "Is Keyboard Gobloon free?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Yes. It is open source under the MIT license. There is no account, no trial and nothing to buy." }
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. It is open source under the MIT license. There is no account, no trial and nothing to buy. Only an online language model, if you choose one, is paid to its own service." }
         },
         {
           "@type": "Question",
           "name": "Does it send or store what I type?",
-          "acceptedAnswer": { "@type": "Answer", "text": "No. It keeps only the last word or two in memory so it can retype them, and until it exits the words whose fix you took back and the last text you transliterated. It writes nothing you type to disk and sends nothing anywhere." }
+          "acceptedAnswer": { "@type": "Answer", "text": "No. It keeps only the last word or two in memory so it can retype them, and until it exits the words whose fix you took back and the last text you transliterated. It writes nothing you type to disk and sends nothing anywhere. Only if you set up an online language model does the text you select and ask it to fix or reword go to that service." }
         },
         {
           "@type": "Question",
@@ -217,7 +217,7 @@
           <li><i class="ph ph-lightning" aria-hidden="true"></i>Your own replacements: omw becomes on my way</li>
           <li><i class="ph ph-globe" aria-hidden="true"></i>Pause works between any layouts installed in Windows</li>
           <li><i class="ph ph-books" aria-hidden="true"></i>Language packs for English, Russian, Spanish, French, German, Polish, Arabic and Persian</li>
-          <li><i class="ph ph-check-circle" aria-hidden="true"></i>Fixes or rewords selected text with a model on your computer</li>
+          <li><i class="ph ph-check-circle" aria-hidden="true"></i>Fixes or rewords selected text with a model on your computer, or online with your key</li>
           <li><i class="ph ph-sparkle" aria-hidden="true"></i>Turns rough notes into a prompt for Claude, ChatGPT or Gemini</li>
           <li><i class="ph ph-text-aa" aria-hidden="true"></i>Keeps capitals and the spaces you typed</li>
           <li><i class="ph ph-cursor-click" aria-hidden="true"></i>A click or Enter starts a new word</li>
@@ -321,8 +321,8 @@
         <ul class="actions prompt-notes reveal">
           <li><i class="ph ph-arrows-clockwise" aria-hidden="true"></i>Rephrase and Shorter are there too</li>
           <li><i class="ph ph-globe" aria-hidden="true"></i>The text stays in its own language</li>
-          <li><i class="ph ph-lock-simple" aria-hidden="true"></i>Done by a language model on your own computer; nothing is sent anywhere</li>
-          <li><i class="ph ph-download-simple" aria-hidden="true"></i>One download of 2.9 GB, the same one for prompts</li>
+          <li><i class="ph ph-lock-simple" aria-hidden="true"></i>A language model on your own computer: nothing is sent anywhere. Or choose OpenAI, Claude, Gemini or another service with your own key</li>
+          <li><i class="ph ph-download-simple" aria-hidden="true"></i>On your computer: one download of 2.9 GB, the same one for prompts</li>
         </ul>
       </div>
     </section>
@@ -378,8 +378,8 @@ Suggest gift ideas for my dad who is 70.
           <li><i class="ph ph-globe" aria-hidden="true"></i>Stays in the language you wrote in, Arabic and Persian included</li>
           <li><i class="ph ph-file-code" aria-hidden="true"></i>Pasted text and code stay exactly as they are</li>
           <li><i class="ph ph-text-t" aria-hidden="true"></i>A simple question stays one sentence</li>
-          <li><i class="ph ph-lock-simple" aria-hidden="true"></i>A language model on your own computer does it; nothing is sent anywhere</li>
-          <li><i class="ph ph-download-simple" aria-hidden="true"></i>One download of 2.9 GB, and about 3 GB of memory only while it is loaded</li>
+          <li><i class="ph ph-lock-simple" aria-hidden="true"></i>A language model on your own computer does it and nothing is sent anywhere, or an online one if you set it up</li>
+          <li><i class="ph ph-download-simple" aria-hidden="true"></i>On your computer: one download of 2.9 GB, and about 3 GB of memory only while it is loaded</li>
         </ul>
       </div>
     </section>
@@ -416,9 +416,10 @@ Suggest gift ideas for my dad who is 70.
               <tr><th scope="row">Sentence capitals</th><td>The first word after a full stop, ! or ? gets its capital letter; off until you turn it on</td><td>Available</td></tr>
               <tr><th scope="row">Language packs</th><td>English and Russian come with the app; Spanish, French, German, Polish, Arabic and Persian are one click on the Home tab</td><td>Available</td></tr>
               <tr><th scope="row">Excluded programs</th><td>Nothing is fixed by itself in full-screen programs, remote desktops and virtual machines, or the programs you add; the hotkeys still work there</td><td>Available</td></tr>
+              <tr><th scope="row">Administrators' windows</th><td>Layout and typo fixes work in programs that run as administrator too, such as an administrator's terminal; off until you turn it on and Windows asks you</td><td>Available</td></tr>
               <tr><th scope="row">Your words</th><td>Names, slang and terms you add are never fixed, and your own replacements are typed for you as the word ends; Pause right after puts back what you typed</td><td>Available</td></tr>
-              <tr><th scope="row">Fix or reword text</th><td>Ctrl+Alt+P shows the selected text corrected, rephrased, professional, friendly or shorter; a language model on your computer does it</td><td>Available</td></tr>
-              <tr><th scope="row">Prompt optimizer</th><td>A language model on your computer turns a rough prompt into a clear one for Claude, ChatGPT or Gemini; it runs on the processor or, if you choose, the graphics card</td><td>Available</td></tr>
+              <tr><th scope="row">Fix or reword text</th><td>Ctrl+Alt+P shows the selected text corrected, rephrased, professional, friendly or shorter; a language model on your computer does it, or an online one with your own key</td><td>Available</td></tr>
+              <tr><th scope="row">Prompt optimizer</th><td>A language model turns a rough prompt into a clear one for Claude, ChatGPT or Gemini; it runs on your computer (processor or graphics card), or online with your own key</td><td>Available</td></tr>
             </tbody>
           </table>
         </div>
@@ -435,15 +436,27 @@ Suggest gift ideas for my dad who is 70.
         <div class="faq reveal">
           <details>
             <summary>Is Keyboard Gobloon free?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
-            <div class="answer"><p>Yes. It is open source under the MIT license. There is no account, no trial and nothing to buy.</p></div>
+            <div class="answer"><p>Yes. It is open source under the MIT license. There is no account, no trial and nothing to buy. Only an online language model, if you choose one, is paid to its own service.</p></div>
           </details>
           <details>
             <summary>Does it send or store what I type?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
-            <div class="answer"><p>No. It keeps only the last word or two in memory so it can retype them, and until it exits the words whose fix you took back and the last text you transliterated. It writes nothing you type to disk and sends nothing anywhere. The <a href="https://github.com/h0useRus/KeyboardGobloon">source code</a> is open to check.</p></div>
+            <div class="answer"><p>No. It keeps only the last word or two in memory so it can retype them, and until it exits the words whose fix you took back and the last text you transliterated. It writes nothing you type to disk and sends nothing anywhere. Only if you set up an online language model does the text you select and ask it to fix or reword go to that service. The <a href="https://github.com/h0useRus/KeyboardGobloon">source code</a> is open to check.</p></div>
           </details>
           <details>
             <summary>Which languages does it support?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
             <div class="answer"><p>Fixing the last word works between any keyboard layouts installed in Windows. Automatic switching and typo correction work for languages with a language pack: English and Russian come with the app, Spanish, French, German, Polish, Arabic and Persian are a download from the panel.</p><p>With both Arabic and Persian installed, more words are left as typed, because the two share most letters; <span class="key">Pause</span> fixes those. The window for fixing text and prompts still shows the words of an Arabic or Persian line in the wrong order; the text it puts in place is right.</p></div>
+          </details>
+          <details>
+            <summary>How do I use ChatGPT, Claude or Gemini to fix my text?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
+            <div class="answer"><p>With a key from the service, called an API key. Select some text and press <span class="key">Ctrl+Alt+P</span>: the first time, a window asks where the language model should run. Later, open it with <strong>Change the model</strong> on the Home tab.</p><ol><li>Choose <strong>Online, with your own key</strong>, then OpenAI (the maker of ChatGPT), Claude or Gemini.</li><li>Click <strong>Get a key</strong>, make a key on the service's page and paste it into the window.</li><li>Keep the suggested model, or pick another from the list next to it.</li><li>Click <strong>Test and use</strong>. The choice is saved only when the service answers.</li></ol><p>From then on the text you select is sent to that service when you ask for a fix, a new wording or a prompt, and the window shows its name. The key is kept in Windows' Credential Manager; the bin next to it removes it.</p></div>
+          </details>
+          <details>
+            <summary>What does an online model cost?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
+            <div class="answer"><p>Keyboard Gobloon takes nothing; the service charges your account with it for each use. A ChatGPT or Claude subscription does not include this. Gemini has a free tier with a daily limit, but Google may use the text sent on it to improve its products. The model on your own computer is free and sends nothing.</p></div>
+          </details>
+          <details>
+            <summary>Can I use another service, or my own server?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
+            <div class="answer"><p>Yes, any that understands the OpenAI chat format, such as OpenRouter, Ollama, LM Studio or your company's server. Choose <strong>Custom</strong> and enter its address, for example <code>http://localhost:11434/v1</code> for Ollama on this computer, the model's name, and a key if the service needs one. A key is sent only over https, or to your own computer.</p></div>
           </details>
           <details>
             <summary>Can I turn the automatic fixes off?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
@@ -459,7 +472,7 @@ Suggest gift ideas for my dad who is 70.
           </details>
           <details>
             <summary>Why does it not work in some windows?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
-            <div class="answer"><p>Windows does not let a normal program type into windows that run as administrator. An option to run Keyboard Gobloon as administrator is planned.</p></div>
+            <div class="answer"><p>Windows does not let a normal program type into windows that run as administrator. Turn on <strong>Work in administrators' windows too</strong> on the General tab: Windows asks for your permission, and once again after each update. A copy of the small tray program, in Program Files where other programs cannot change it, then runs with administrator rights. The panel, updates and the language model run without them, so the window for fixing text and prompts, and pasting as Markdown, JSON or a file, still do not work there. The switch shows only when your own account is an administrator.</p></div>
           </details>
           <details>
             <summary>Why does Windows SmartScreen warn on the first start?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
