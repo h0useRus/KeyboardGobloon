@@ -38,14 +38,15 @@ requested by the user or the person installing or operating it.
 
 Keyboard Gobloon works on the local computer: it watches the keyboard to fix text typed in the wrong
 layout, and stores its settings and log in `%APPDATA%\KeyboardGobloon`. What you type is never logged,
-stored or sent: the log holds counts and events only. A word whose fix you take back, the last text you
+stored or sent: the log holds counts and events only. Only text you select and ask to have edited can go to
+an online service, and only when you set one up (below). A word whose fix you take back, the last text you
 transliterate, and each program's layout if you turn that on, are remembered in memory until the app exits, never on disk. Words and replacements you add yourself on the *Words* tab are
 kept in the settings file. Links in the *About* tab open in the web browser
 only when you click them. The paste actions read the clipboard only when you press their keys; the
 ones that paste a file write it to `%TEMP%\KeyboardGobloon-paste`, and text in a picture is recognized
 by Windows on the computer.
 
-Network access happens only in three cases, the first two only to this project's GitHub releases:
+Network access happens only in four cases, the first two only to this project's GitHub releases:
 
 - **Updates:** on start (when *Check for a new version on startup and install it* is on, the default)
   and when you press *Check for updates* in the *About* tab, it asks GitHub for the newest release of
@@ -53,12 +54,18 @@ Network access happens only in three cases, the first two only to this project's
   newer. Downloads are checked against the SHA-256 digest GitHub keeps for every release file.
 - **Language packs:** when you press *Get pack* on a keyboard layout in the panel, it reads the list of
   language packs (`packs.json`) and downloads that language's pack (and *Update* a newer version).
-- **The language model:** when you press *Download* for it, on the *Home* tab or in the window that fixes the
-  selected text, it downloads the Gemma 4 model (2.8 GB) from huggingface.co and the program that runs it,
+- **The language model on this computer:** when you press *Download* for it, in the window where you choose the
+  model, on the *Home* tab or in the window that fixes the selected text, it downloads the Gemma 4 model (2.8 GB) from huggingface.co and the program that runs it,
   llama.cpp, from that project's GitHub releases. Both are exact versions, checked against the SHA-256
   written in Keyboard Gobloon's source code. *Delete* on the *Home* tab, or uninstalling, removes them.
+- **A language model online:** only when you choose *Online, with your own key* and set up OpenAI, Claude,
+  Gemini or an address of your own. Then the text you select and ask to have fixed, reworded or made into a
+  prompt goes to that service, with your key and the instructions for the model, and so do a short test
+  request and the request for its list of models. Nothing else is sent, and the window shows which service gets
+  the text. What the service does with it is up to its own terms. Your key is kept in Windows' Credential
+  Manager, not in the settings file; the bin next to it removes it. Uninstalling leaves a saved key there.
 
-The language model runs on this computer while the window with the selected text is open, and 5 or 30 minutes
+The language model on this computer runs while the window with the selected text is open, and 5 or 30 minutes
 longer only when you choose *Keep loaded* on the *Home* tab. The text goes
 to it through an address that only this computer can reach, protected by a key made anew each time, and is
 not logged or stored.

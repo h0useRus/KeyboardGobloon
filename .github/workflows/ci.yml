@@ -52,8 +52,9 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Test
         run: cargo test --workspace
-      # The hook and a word's end stay fast: optimized, with the published packs.
-      - name: Speed
+      # The hook and a word's end stay fast, and a day of typing takes no more memory: optimized,
+      # with the published packs.
+      - name: Speed and memory
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -64,4 +65,4 @@ jobs:
             # Windows' own tar reads zips.
             /c/Windows/System32/tar.exe -xf "target/packs/$code.lng" -C "target/packs/$code"
           done
-          cargo test --release -p kbg-core -p kbg-platform speed_ -- --ignored --nocapture
+          cargo test --release -p kbg-core -p kbg-platform -- speed_ soak_ --ignored --nocapture

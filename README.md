@@ -72,9 +72,10 @@ stores what you type.
 - **One click on the tray icon** opens a small panel with everything on tabs: turn it on or off, your
   layouts and their language packs, hotkeys, excluded programs, looks and updates.
 - **Fix or reword the selected text** (Ctrl+Alt+P): a small window shows it with its mistakes fixed, or
-  rephrased, professional, friendly or shorter; Enter puts it in place. A language model on your own computer
-  does it: one download of 2.9 GB, about 3 GB of memory while it is loaded, and the text never leaves
-  the computer.
+  rephrased, professional, friendly or shorter; Enter puts it in place. You choose the language model: on
+  your own computer (one download of 2.9 GB, about 3 GB of memory while it is loaded, and the text never
+  leaves the computer), or online with your own key for OpenAI, Claude, Gemini or another service (no
+  download, but the text you select is sent there).
 - **Turn a rough prompt into a clear one** for Claude, ChatGPT or Gemini: the Prompt tab of the same window
   sorts your notes into task, facts and limits, in the structure each assistant likes, in your language.
   Pasted text and code stay exactly as they are.

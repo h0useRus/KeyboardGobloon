@@ -19,8 +19,10 @@ mod hotkeys;
 mod languages;
 mod model;
 mod model_view;
+mod online;
 mod paste;
 mod prompt;
+mod setup;
 mod tabs;
 mod tray_icons;
 mod update;
@@ -341,6 +343,7 @@ impl App {
             return;
         }
         let Some(dir) = &self.dir else { return };
+        self.settings.take_model(dir);
         if let Err(e) = self.settings.save(dir) {
             self.set_note(e.to_string());
             return;
@@ -392,6 +395,10 @@ impl App {
                 cpu_tenths: 0,
             };
             return;
+        }
+        // The wizard may be open next to a panel that waits for a download.
+        if let Some(dir) = &self.dir {
+            self.settings.take_model(dir);
         }
         self.app.enabled = kbg_platform::app_enabled();
         let Some(usage) = kbg_platform::app_usage() else {
@@ -642,6 +649,10 @@ fn main() -> eframe::Result {
     // Started by the app for the text hotkey: the popup with the selected text edited.
     if args.iter().any(|a| a == edit::FLAG) {
         return edit::run();
+    }
+    // Started by the panel: choose the language model.
+    if args.iter().any(|a| a == setup::FLAG) {
+        return setup::run();
     }
     // Started by the popup or the panel: download the language model, without a window.
     if args.iter().any(|a| a == download::FLAG) {
