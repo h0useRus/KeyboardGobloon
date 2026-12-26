@@ -33,8 +33,8 @@ It runs in the tray, uses about 3 MB of memory and no CPU while you're not typin
 stores what you type.
 
 - **Languages:** automatic switching and typo fixes need a language pack. English and Russian come with
-  the app; Spanish, French, German and Polish are one click on the Home tab. Pause works between any
-  layouts installed in Windows.
+  the app; Spanish, French, German, Polish, Arabic and Persian are one click on the
+  Home tab. Pause works between any layouts installed in Windows.
 - **Selected text:** Shift+Pause retypes the selection in the other layout, Alt+Pause cycles its case
   (lower, UPPER, Title). Give it keys and another action transliterates it (`привет` ↔ `privet`).
 - **Typos:** a word that is not in the dictionary is fixed as it ends when one slip of a finger
@@ -71,7 +71,7 @@ stores what you type.
   layouts and their language packs, hotkeys, excluded programs, looks and updates.
 - **Fix or reword the selected text** (Ctrl+Alt+P): a small window shows it with its mistakes fixed, or
   rephrased, professional, friendly or shorter; Enter puts it in place. A language model on your own computer
-  does it: one download of 2.9 GB, about 3 GB of memory while the window is open, and the text never leaves
+  does it: one download of 2.9 GB, about 3 GB of memory while it is loaded, and the text never leaves
   the computer.
 - **Turn a rough prompt into a clear one** for Claude, ChatGPT or Gemini: the Prompt tab of the same window
   sorts your notes into task, facts and limits, in the structure each assistant likes, in your language.
