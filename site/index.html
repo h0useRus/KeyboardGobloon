@@ -66,12 +66,12 @@
         {
           "@type": "Question",
           "name": "Is Keyboard Gobloon free?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Yes. It is open source under the MIT license. There is no account, no trial and nothing to buy." }
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. It is open source under the MIT license. There is no account, no trial and nothing to buy. Only an online language model, if you choose one, is paid to its own service." }
         },
         {
           "@type": "Question",
           "name": "Does it send or store what I type?",
-          "acceptedAnswer": { "@type": "Answer", "text": "No. It keeps only the last word or two in memory so it can retype them, and until it exits the words whose fix you took back and the last text you transliterated. It writes nothing you type to disk and sends nothing anywhere." }
+          "acceptedAnswer": { "@type": "Answer", "text": "No. It keeps only the last word or two in memory so it can retype them, and until it exits the words whose fix you took back and the last text you transliterated. It writes nothing you type to disk and sends nothing anywhere. Only if you set up an online language model does the text you select and ask it to fix or reword go to that service." }
         },
         {
           "@type": "Question",
@@ -436,15 +436,27 @@ Suggest gift ideas for my dad who is 70.
         <div class="faq reveal">
           <details>
             <summary>Is Keyboard Gobloon free?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
-            <div class="answer"><p>Yes. It is open source under the MIT license. There is no account, no trial and nothing to buy.</p></div>
+            <div class="answer"><p>Yes. It is open source under the MIT license. There is no account, no trial and nothing to buy. Only an online language model, if you choose one, is paid to its own service.</p></div>
           </details>
           <details>
             <summary>Does it send or store what I type?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
-            <div class="answer"><p>No. It keeps only the last word or two in memory so it can retype them, and until it exits the words whose fix you took back and the last text you transliterated. It writes nothing you type to disk and sends nothing anywhere. The <a href="https://github.com/h0useRus/KeyboardGobloon">source code</a> is open to check.</p></div>
+            <div class="answer"><p>No. It keeps only the last word or two in memory so it can retype them, and until it exits the words whose fix you took back and the last text you transliterated. It writes nothing you type to disk and sends nothing anywhere. Only if you set up an online language model does the text you select and ask it to fix or reword go to that service. The <a href="https://github.com/h0useRus/KeyboardGobloon">source code</a> is open to check.</p></div>
           </details>
           <details>
             <summary>Which languages does it support?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
             <div class="answer"><p>Fixing the last word works between any keyboard layouts installed in Windows. Automatic switching and typo correction work for languages with a language pack: English and Russian come with the app, Spanish, French, German, Polish, Arabic and Persian are a download from the panel.</p><p>With both Arabic and Persian installed, more words are left as typed, because the two share most letters; <span class="key">Pause</span> fixes those. The window for fixing text and prompts still shows the words of an Arabic or Persian line in the wrong order; the text it puts in place is right.</p></div>
+          </details>
+          <details>
+            <summary>How do I use ChatGPT, Claude or Gemini to fix my text?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
+            <div class="answer"><p>With a key from the service, called an API key. Select some text and press <span class="key">Ctrl+Alt+P</span>: the first time, a window asks where the language model should run. Later, open it with <strong>Change the model</strong> on the Home tab.</p><ol><li>Choose <strong>Online, with your own key</strong>, then OpenAI (the maker of ChatGPT), Claude or Gemini.</li><li>Click <strong>Get a key</strong>, make a key on the service's page and paste it into the window.</li><li>Keep the suggested model, or pick another from the list next to it.</li><li>Click <strong>Test and use</strong>. The choice is saved only when the service answers.</li></ol><p>From then on the text you select is sent to that service when you ask for a fix, a new wording or a prompt, and the window shows its name. The key is kept in Windows' Credential Manager; the bin next to it removes it.</p></div>
+          </details>
+          <details>
+            <summary>What does an online model cost?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
+            <div class="answer"><p>Keyboard Gobloon takes nothing; the service charges your account with it for each use. A ChatGPT or Claude subscription does not include this. Gemini has a free tier with a daily limit, but Google may use the text sent on it to improve its products. The model on your own computer is free and sends nothing.</p></div>
+          </details>
+          <details>
+            <summary>Can I use another service, or my own server?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
+            <div class="answer"><p>Yes, any that understands the OpenAI chat format, such as OpenRouter, Ollama, LM Studio or your company's server. Choose <strong>Custom</strong> and enter its address, for example <code>http://localhost:11434/v1</code> for Ollama on this computer, the model's name, and a key if the service needs one. A key is sent only over https, or to your own computer.</p></div>
           </details>
           <details>
             <summary>Can I turn the automatic fixes off?<i class="ph-bold ph-plus" aria-hidden="true"></i></summary>
