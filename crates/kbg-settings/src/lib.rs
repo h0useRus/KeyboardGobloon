@@ -460,15 +460,46 @@ impl Default for Settings {
     }
 }
 
-/// Folder of settings and the log: the exe's folder when it holds a `settings.gob` (portable
+/// Next to the exe of the administrator copy (kbg-platform admin.rs): the folder of the app it
+/// belongs to.
+pub const HOME_FILE: &str = "home.txt";
+
+/// The home of the administrator copy in `folder`; `None` when it is none.
+pub fn home_of(folder: &Path) -> Option<PathBuf> {
+    let home = std::fs::read_to_string(folder.join(HOME_FILE)).ok()?;
+    Some(PathBuf::from(home.trim()))
+}
+
+fn exe_dir() -> Option<PathBuf> {
+    Some(std::env::current_exe().ok()?.parent()?.to_path_buf())
+}
+
+/// This process's own folder when it is the administrator copy.
+pub fn admin_copy_dir() -> Option<&'static Path> {
+    static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
+    DIR.get_or_init(|| exe_dir().filter(|dir| home_of(dir).is_some()))
+        .as_deref()
+}
+
+/// The app's folder, with the panel, languages and packs: the exe's, for the administrator copy
+/// that of the app it belongs to.
+pub fn home_dir() -> Option<&'static Path> {
+    static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
+    DIR.get_or_init(|| match admin_copy_dir() {
+        Some(copy) => home_of(copy),
+        None => exe_dir(),
+    })
+    .as_deref()
+}
+
+/// Folder of settings and the log: the app's folder when it holds a `settings.gob` (portable
 /// copy), else `default` (the user's application data, from the platform).
 pub fn data_dir(default: impl FnOnce() -> Option<PathBuf>) -> Option<&'static Path> {
     static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
     DIR.get_or_init(|| {
-        let local = std::env::current_exe()
-            .ok()
-            .and_then(|exe| exe.parent().map(Path::to_path_buf))
-            .filter(|dir| dir.join(FILE).is_file());
+        let local = home_dir()
+            .filter(|dir| dir.join(FILE).is_file())
+            .map(Path::to_path_buf);
         local.or_else(default)
     })
     .as_deref()

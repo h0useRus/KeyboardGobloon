@@ -10,10 +10,11 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicU8, AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, sync_channel};
 use std::sync::{PoisonError, RwLock};
+use std::time::{Duration, Instant};
 
 use gob_i18n::I18n;
 use kbg_core::{Command, Engine, Input, Layouts, Modes};
-use kbg_platform::{SystemLayouts, TrayEvent, TrayMenu};
+use kbg_platform::{AdminCopy, AdminStep, SystemLayouts, TrayEvent, TrayMenu};
 use kbg_settings::{Exclusions, Hotkeys, PasteAs, Settings, Words};
 
 pub const APP_NAME: &str = "Keyboard Gobloon";
@@ -97,9 +98,7 @@ fn tray_lines(source: &str) -> String {
 
 /// The texts of the tray's menu; dropped once it has them.
 fn i18n(settings: &Settings) -> I18n {
-    let lang_dir = std::env::current_exe()
-        .ok()
-        .and_then(|exe| exe.parent().map(|dir| dir.join("lang")));
+    let lang_dir = kbg_settings::home_dir().map(|dir| dir.join("lang"));
     let sources = LANGUAGES.map(|(code, source)| (code, tray_lines(source)));
     let sources = sources.each_ref().map(|(code, lines)| (*code, &**lines));
     let mut i18n = I18n::new(&sources, lang_dir.as_deref());
@@ -128,9 +127,10 @@ fn set_lock_overlay(settings: &Settings) {
     kbg_platform::set_lock_overlay(settings.lock_overlay, settings.lock_overlay_corner);
 }
 
-/// `--wait-pid <pid>` (an update restarted the app): waits, at most 15 s, for the copy it
-/// replaces to exit, so the single-instance check does not see it.
-fn wait_for_previous() {
+/// Whether this is the only running copy. `--wait-pid <pid>` (an update restarted the app):
+/// waits first, at most 15 s, for the copy it replaces to exit.
+fn claim_instance() -> bool {
+    const WAIT: Duration = Duration::from_secs(15);
     let args: Vec<String> = std::env::args().collect();
     if let Some(pid) = args
         .iter()
@@ -138,20 +138,64 @@ fn wait_for_previous() {
         .and_then(|i| args.get(i + 1))
         .and_then(|p| p.parse::<u32>().ok())
     {
-        kbg_platform::wait_for_process(pid, std::time::Duration::from_secs(15));
+        let start = Instant::now();
+        kbg_platform::wait_for_process(pid, WAIT);
+        // One with administrator rights may not be waited for: its mutex shows when it is gone.
+        while start.elapsed() < WAIT {
+            if kbg_platform::claim_instance() {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
     }
+    kbg_platform::claim_instance()
+}
+
+/// Starts the administrator copy instead of this one when the user switched that on; true when it
+/// runs. After an update Windows asks for the new version's copy first.
+fn hand_over() -> bool {
+    let Some(home) = kbg_settings::home_dir() else {
+        return false;
+    };
+    if kbg_settings::admin_copy_dir().is_some() {
+        return false;
+    }
+    let copy = kbg_platform::admin_copy(home);
+    if copy == AdminCopy::None {
+        return false;
+    }
+    // The copy must find the place free.
+    kbg_platform::release_instance();
+    let started = match copy {
+        AdminCopy::Current => kbg_platform::start_admin_copy(),
+        // Starts it, too. Refused: this copy runs, without administrator rights.
+        _ => kbg_platform::run_admin_step(AdminStep::On, home),
+    };
+    let start = Instant::now();
+    while started && start.elapsed() < Duration::from_secs(5) {
+        if kbg_platform::instance_running() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    // It did not come: this copy goes on, unless another one runs by now.
+    !kbg_platform::claim_instance()
 }
 
 /// Starts the settings panel with `args`.
 fn start_panel(args: &[String]) {
-    let Some(exe) = std::env::current_exe()
-        .ok()
-        .and_then(|exe| exe.parent().map(|dir| dir.join(SETTINGS_EXE)))
-    else {
+    let Some(exe) = kbg_settings::home_dir().map(|dir| dir.join(SETTINGS_EXE)) else {
         return;
     };
     kbg_platform::allow_foreground();
-    if let Err(e) = std::process::Command::new(&exe).args(args).spawn() {
+    // Never with administrator rights: any program of the user can change that exe.
+    let started = if kbg_settings::admin_copy_dir().is_some() {
+        kbg_platform::start_as_user(&exe, args)
+    } else {
+        let start = std::process::Command::new(&exe).args(args).spawn();
+        start.map(drop).map_err(|e| e.to_string())
+    };
+    if let Err(e) = started {
         log::error!("{} could not be started: {e}", exe.display());
     }
 }
@@ -268,11 +312,18 @@ fn run_engine(rx: Receiver<Input>) {
 }
 
 fn main() {
-    wait_for_previous();
-    if !kbg_platform::claim_instance() {
+    if let Some(step) = AdminStep::asked() {
+        logfile::init();
+        let done = kbg_settings::home_dir().is_some_and(|h| kbg_platform::run_admin_step(step, h));
+        std::process::exit(i32::from(!done));
+    }
+    if !claim_instance() {
         return;
     }
     logfile::init();
+    if hand_over() {
+        return;
+    }
     let settings = load_settings();
     logfile::set_debug(settings.debug_log);
     // The panel's exe looks for a new version without a window: no HTTP client in this process.

@@ -24,6 +24,17 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             app.set_note(app.i18n.tr("status-autostart-failed"));
         }
     }
+    if app.admin_possible {
+        ui.add_space(gob_ui::SPACE_XS);
+        let mut admin = app.admin;
+        if ui
+            .add(gob_ui::switch(&mut admin, app.i18n.tr("general-admin")))
+            .on_hover_text(app.i18n.tr("general-admin-tip"))
+            .changed()
+        {
+            app.set_admin(admin);
+        }
+    }
     ui.add_space(gob_ui::SPACE_XS);
     changed |= ui
         .add(gob_ui::switch(

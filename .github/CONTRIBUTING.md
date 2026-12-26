@@ -25,7 +25,8 @@ telling how it works with their layouts and programs.
    same folder, restart Keyboard Gobloon and repeat the problem. It holds counts and events, never the text you type.
 2. **Your layouts:** the keyboard layouts installed in Windows (e.g. "English (US)", "Russian - Mnemonic").
 3. **The program you typed in:** Notepad, a browser, Word, a terminal… Some programs, and windows running as
-   administrator, handle typed text their own way.
+   administrator (which need *Work in administrators' windows too* on the General tab), handle typed text their own way.
+   With that switch on the log is in `%ProgramFiles%\Keyboard Gobloon Administrator`.
 
 Plus the version (bottom right of the panel) and the steps.
 

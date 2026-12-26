@@ -65,6 +65,8 @@ stores what you type.
   keyboard switches to the layout you last used there.
 - **The language at the text cursor**, off until you turn it on (the General tab): when the layout changes,
   its letters or flag show there for a moment.
+- **Works in administrators' windows too**, off until you turn it on (the General tab): Windows asks you, then
+  a protected copy of the tray program runs with administrator rights.
 - **Caps Lock and Num Lock on screen:** a padlock icon shows for a moment whether you just
   turned them on (closed) or off (open) (bottom right, or any corner you pick).
 - **One click on the tray icon** opens a small panel with everything on tabs: turn it on or off, your
@@ -83,7 +85,7 @@ stores what you type.
 
 Windows 10 / 11 (x64): download the installer or the portable zip from the
 [latest release](https://github.com/h0useRus/KeyboardGobloon/releases/latest). The installer needs no
-administrator rights.
+administrator rights; Windows asks for them only if you turn on *Work in administrators' windows too*.
 
 Builds are not code-signed yet, so Windows SmartScreen may warn on the first start:
 *More info → Run anyway*.

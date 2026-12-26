@@ -112,6 +112,40 @@ pub fn claim_instance() -> bool {
     true
 }
 
+pub fn release_instance() {}
+
+pub fn instance_running() -> bool {
+    false
+}
+
+pub fn admin_possible() -> bool {
+    false
+}
+
+pub fn admin_copy(_home: &Path) -> crate::AdminCopy {
+    crate::AdminCopy::None
+}
+
+pub fn admin_folder() -> Option<PathBuf> {
+    None
+}
+
+pub fn request_admin(_exe: &Path, _step: crate::AdminStep, _wait: bool) -> bool {
+    false
+}
+
+pub fn run_admin_step(_step: crate::AdminStep, _home: &Path) -> bool {
+    false
+}
+
+pub fn start_admin_copy() -> bool {
+    false
+}
+
+pub fn start_as_user(_exe: &Path, _args: &[String]) -> Result<(), String> {
+    Err("needs Windows".into())
+}
+
 pub fn free_space(_dir: &std::path::Path) -> Option<u64> {
     None
 }

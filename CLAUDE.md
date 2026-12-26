@@ -75,7 +75,13 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   assets/icon/lock/*.png decoded by `png` and box-scaled) at the settings' corner of the screen in front for 1.5 s,
   then a 200 ms fade (timers only while shown); only a changed state shows it. Example `lock_overlay` shows every
   state (screenshot it); the panel posts `KeyboardGobloon.lock-preview` when a corner is picked.
-  instance.rs = named mutex; update.rs = updates' Windows parts (installed copy = unins000.exe next to the exe,
+  admin.rs = running with administrator rights (General tab, only for users with a split token): `--admin-on` (UAC) copies the tray exe
+  alone to `%ProgramFiles%\Keyboard Gobloon Administrator\<SID>\` with `home.txt` (the app's own folder; `kbg_settings::home_dir`,
+  `admin_copy_dir`) and a scheduled task with HighestAvailable; the app starts that task instead of itself (`hand_over`), and asks
+  again when the exe changed (an update). Rules: nothing the user's programs can change is run by the copy (the panel starts through
+  `start_as_user`, Explorer's token), and it writes only to its own folder (log, unpacked packs); a new message to the tray window goes
+  into tray.rs `accept_messages`. `--admin-off`, `--admin-remove` (uninstaller) take both away.
+  instance.rs = named mutex, open to both levels of rights (`shared_mutex`); update.rs = updates' Windows parts (installed copy = unins000.exe next to the exe,
   silent installer /UPDATE=1, quit_app = WM_CLOSE to the tray window + its pid, wait_for_process, the panel's mutex
   `KeyboardGobloon.panel` the installer waits for)
 - crates/kbg-settings  settings.gob model (TOML, broken values fall back to defaults; an unreadable file is copied to `settings.broken.gob` before a save), `Hotkey` (modifiers + VK, written
@@ -219,7 +225,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
 - No synthetic typing or clicks into other windows for checks: focus may be anywhere. Ask the user to type in
   Notepad / browser / terminal and report.
 - App matrix for input changes: Notepad, Word, Chrome/Edge, Firefox, VS Code, Windows Terminal, Telegram, an elevated
-  window (UIPI blocks SendInput there unless we run elevated).
+  window (UIPI blocks SendInput there unless the administrator copy runs).
 
 ## Commands
 - cargo build / cargo run -p keyboard-gobloon

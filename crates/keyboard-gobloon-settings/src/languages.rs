@@ -113,7 +113,10 @@ impl Languages {
     }
 
     fn rescan(&mut self) {
-        self.archives = lng::archives(&lng::roots(self.data.as_deref()), |_, _| {});
+        self.archives = lng::archives(
+            &lng::roots(self.data.as_deref(), kbg_settings::home_dir()),
+            |_, _| {},
+        );
     }
 
     fn downloads(&self) -> Option<PathBuf> {

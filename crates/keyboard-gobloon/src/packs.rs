@@ -1,7 +1,7 @@
 //! Language packs for auto-switching (`kbg_core::lng`): of the `.lng` files, only the languages
 //! of installed layouts are unpacked into `packs\<code>\` in the data folder (again when the
 //! version changes), and their files are mapped, not read. Folders of packs that are gone are
-//! removed.
+//! removed. The administrator copy unpacks into its own folder.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -54,7 +54,10 @@ fn remove_orphans(data: &Path, archives: &[Archive]) {
 /// Nothing may have the unpacked packs mapped.
 pub fn detector(installed: &[LayoutId]) -> Option<Detector> {
     let data = crate::data_dir()?;
-    let archives = lng::archives(&lng::roots(Some(data)), |path, e| {
+    let roots = lng::roots(Some(data), kbg_settings::home_dir());
+    // With administrator rights nothing is written where any program could lead it elsewhere.
+    let data = kbg_settings::admin_copy_dir().unwrap_or(data);
+    let archives = lng::archives(&roots, |path, e| {
         log::warn!("language pack {}: {e}", path.display())
     });
     remove_orphans(data, &archives);

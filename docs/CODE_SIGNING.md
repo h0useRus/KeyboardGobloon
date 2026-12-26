@@ -66,4 +66,11 @@ not logged or stored.
 The background app itself never connects anywhere: the panel's program does all of it, also the check on
 start (`KeyboardGobloonSettings.exe --update`, without a window).
 
+Administrator rights are used only when you turn on *Work in administrators' windows too* on the *General* tab.
+Windows asks you, then a copy of `KeyboardGobloon.exe` goes to
+`%ProgramFiles%\Keyboard Gobloon Administrator`, which only administrators can change, with a scheduled task
+that starts it with these rights. It keeps its log there. Your settings, with your replacements, stay in your own
+folder and apply in administrators' windows too. The panel, updates, downloads and the language model never
+get the rights. Turning the switch off, or uninstalling, removes the copy and the task.
+
 No personal data, telemetry or usage statistics are collected or sent.
