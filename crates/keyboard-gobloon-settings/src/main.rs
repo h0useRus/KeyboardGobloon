@@ -164,6 +164,11 @@ fn set_fonts(ctx: &egui::Context) {
     ctx.set_fonts(fonts);
 }
 
+fn admin_on() -> bool {
+    kbg_settings::home_dir()
+        .is_some_and(|home| kbg_platform::admin_copy(home) == kbg_platform::AdminCopy::Current)
+}
+
 /// KeyboardGobloon.exe, next to this exe.
 pub fn app_exe() -> Option<PathBuf> {
     std::env::current_exe()
@@ -219,6 +224,10 @@ pub struct App {
     pub logo: egui::TextureHandle,
     pub tray_icons: tray_icons::Previews,
     pub autostart: bool,
+    /// The app runs with administrator rights: its protected copy is there and current.
+    pub admin: bool,
+    /// The user can switch that on.
+    pub admin_possible: bool,
     pub recorder: hotkeys::Recorder,
     pub languages: languages::Languages,
     /// `None`: no data folder.
@@ -295,6 +304,8 @@ impl App {
             logo,
             tray_icons: tray_icons::Previews::default(),
             autostart: kbg_platform::autostart(),
+            admin: admin_on(),
+            admin_possible: demo || kbg_platform::admin_possible(),
             recorder: hotkeys::Recorder::default(),
             languages,
             download,
@@ -335,6 +346,25 @@ impl App {
             return;
         }
         kbg_platform::notify_app();
+    }
+
+    /// Windows asks for administrator rights; with them the app's exe makes or removes its protected
+    /// copy and starts again.
+    pub fn set_admin(&mut self, on: bool) {
+        if self.demo {
+            self.admin = on;
+            return;
+        }
+        let step = if on {
+            kbg_platform::AdminStep::On
+        } else {
+            kbg_platform::AdminStep::Off
+        };
+        let done = app_exe().is_some_and(|exe| kbg_platform::request_admin(&exe, step, true));
+        self.admin = admin_on();
+        if !done {
+            self.set_note(self.i18n.tr("status-admin-failed"));
+        }
     }
 
     /// A short note in the footer (a pack downloaded, something that failed).

@@ -18,15 +18,13 @@ pub struct Archive {
     pub manifest: Manifest,
 }
 
-/// `<data>\packs` (downloaded) and `packs` next to the exe (bundled); once when they are one.
-pub fn roots(data: Option<&Path>) -> Vec<PathBuf> {
-    let bundled = std::env::current_exe()
-        .ok()
-        .and_then(|exe| exe.parent().map(|dir| dir.join(FOLDER)));
-    let mut roots: Vec<PathBuf> = data
-        .map(|d| d.join(FOLDER))
+/// `<data>\packs` (downloaded) and `packs` in the app's folder `home` (bundled); once when they
+/// are one.
+pub fn roots(data: Option<&Path>, home: Option<&Path>) -> Vec<PathBuf> {
+    let mut roots: Vec<PathBuf> = [data, home]
         .into_iter()
-        .chain(bundled)
+        .flatten()
+        .map(|dir| dir.join(FOLDER))
         .collect();
     roots.dedup();
     roots

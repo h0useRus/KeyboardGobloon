@@ -14,7 +14,7 @@ use windows::Win32::System::Memory::{
     GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock,
 };
 use windows::Win32::System::Ole::CF_UNICODETEXT;
-use windows::Win32::System::Threading::{CreateMutexW, ReleaseMutex, WaitForSingleObject};
+use windows::Win32::System::Threading::{ReleaseMutex, WaitForSingleObject};
 
 use std::os::windows::ffi::OsStrExt;
 
@@ -280,7 +280,8 @@ impl PasteLock {
     fn take() -> Option<Self> {
         // SAFETY: plain kernel object calls; the handle is closed on drop.
         unsafe {
-            let mutex = CreateMutexW(None, false, w!("Local\\KeyboardGobloon.paste")).ok()?;
+            let (mutex, _) =
+                super::instance::shared_mutex(w!("Local\\KeyboardGobloon.paste")).ok()?;
             // A paste that hangs longer than this is not waited for.
             let wait = WaitForSingleObject(mutex, 5000);
             if wait == WAIT_OBJECT_0 || wait == WAIT_ABANDONED {

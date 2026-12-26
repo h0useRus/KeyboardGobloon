@@ -15,6 +15,8 @@ tab-about = About
 
 # General tab
 general-autostart = Start with Windows
+general-admin = Work in administrators' windows too
+general-admin-tip = Windows keeps normal programs from typing into programs that run as administrator, such as an administrator's terminal. This runs Keyboard Gobloon's tray program with administrator rights, from a copy in Program Files that other programs cannot change. Windows asks you now, and once after each update. The window for fixing text and prompts, and pasting as Markdown, JSON or a file, still do not work there.
 general-auto-switch = Fix words typed in the wrong layout
 general-auto-switch-tip = When a word ends, Keyboard Gobloon retypes it in the right layout and switches to it. Pause right after undoes it. Works for languages with a language pack.
 general-fix-typos = Fix typos as you type
@@ -139,6 +141,7 @@ update-debug = Debug builds do not update themselves
 update-install-error = Could not install the update: { $error }
 
 # Notes in the footer
+status-admin-failed = Administrator rights were not changed.
 status-autostart-failed = Could not change starting with Windows.
 status-accent-failed = Could not read Windows' accent colour.
 status-pack-downloaded = { $name } downloaded.

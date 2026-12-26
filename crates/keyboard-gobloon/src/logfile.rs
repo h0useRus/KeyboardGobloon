@@ -1,5 +1,6 @@
 //! Technical log `KeyboardGobloon.log` next to the settings (`data_dir`). By default only errors
 //! and crashes (panics) go there; `debug_log = true` in settings.gob adds events and timings.
+//! With administrator rights it lies in the administrator copy's folder.
 //! Debug builds log everything next to their exe (`target/debug`), never in the data folder.
 //! The file is made at the first line written, so a normal run touches the disk not at all; the
 //! previous run's log is kept as `KeyboardGobloon.old.log`. Messages are English, not translated,
@@ -62,7 +63,12 @@ impl Log for FileLog {
 
 fn path() -> Option<PathBuf> {
     let dir = if cfg!(debug_assertions) {
-        std::env::current_exe().ok()?.parent()?.to_path_buf()
+        kbg_settings::home_dir()?.to_path_buf()
+    } else if kbg_platform::AdminStep::asked().is_some() {
+        kbg_platform::admin_folder()?
+    } else if let Some(copy) = kbg_settings::admin_copy_dir() {
+        // Not into a folder that any program could lead elsewhere.
+        copy.to_path_buf()
     } else {
         crate::data_dir()?.to_path_buf()
     };
