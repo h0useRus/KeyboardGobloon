@@ -211,7 +211,7 @@ fn right_text_stays() {
                 *list
                     .entry(format!("{word} -> {}", text.trim_end()))
                     .or_insert(0) += 1;
-                engine.keep_typed();
+                engine.keep_typed(&keyboard);
             }
             hit += usize::from(!clean);
         }
@@ -368,7 +368,7 @@ fn slips_are_fixed() {
                 && let Some(before) = keyboard.strokes(home, words[before])
             {
                 type_word(&mut engine, &keyboard, &before);
-                engine.keep_typed();
+                engine.keep_typed(&keyboard);
                 keyboard.current.set(home);
             }
             let commands = type_word(&mut engine, &keyboard, &slip);
@@ -427,7 +427,7 @@ fn sentence_capitals() {
                     continue;
                 };
                 let fixed = !type_word(&mut engine, &keyboard, &keys).is_empty();
-                engine.keep_typed();
+                engine.keep_typed(&keyboard);
                 if first {
                     firsts += 1;
                     caught += usize::from(fixed);

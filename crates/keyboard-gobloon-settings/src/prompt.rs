@@ -109,6 +109,12 @@ fn other_language(text: &str) -> Option<(&'static str, &'static str)> {
     {
         return Some(("uk", "Ukrainian"));
     }
+    if text.contains(|c: char| "پچژگکی".contains(c)) {
+        return Some(("fa", "Persian"));
+    }
+    if text.contains(|c: char| ('ء'..='ي').contains(&c)) {
+        return Some(("ar", "Arabic"));
+    }
     let low = text.to_lowercase();
     let count = |list: &[&str]| {
         low.split(|c: char| !c.is_alphabetic())
@@ -614,6 +620,14 @@ mod tests {
         let mail = "schreib mail an vermieter heizung kaputt seit montag bis freitag";
         assert_eq!(other_language(mail), Some(("de", "German")));
         assert_eq!(other_language("write my mail to the landlord"), None);
+        assert_eq!(
+            other_language("اكتب رسالة إلى المدير"),
+            Some(("ar", "Arabic"))
+        );
+        assert_eq!(
+            other_language("یک نامه به مدیر بنویس"),
+            Some(("fa", "Persian"))
+        );
         assert_eq!(
             other_language("napisz mail do szefa że nie przyjdę"),
             Some(("pl", "Polish"))

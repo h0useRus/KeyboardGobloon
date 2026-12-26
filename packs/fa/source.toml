@@ -1,0 +1,12 @@
+# Persian pack for kbg-pack-builder. words.txt comes from tools/pack-words.py.
+code = "fa"
+name = "فارسی"
+version = 1
+# Persian, Persian (Standard)
+layouts = ["00000429", "00050429"]
+license = "CC-BY-SA-4.0"
+attribution = "Word forms: Lilak, Persian Spell Checking Dictionary by Mostafa Sedaghat Joo (Apache-2.0, via wooorm/dictionaries). Frequencies: wordfreq by Robyn Speer (CC BY-SA 4.0), including OpenSubtitles, Wikipedia."
+# The last one joins the parts of a word without connecting their letters (می‌خواهم).
+alphabet = "ءآأؤئابپتثجچحخدذرزژسشصضطظعغفقکگلمنهۀةوی\u200C"
+words = ["words.txt"]
+license_files = ["LICENSE.txt", "LICENSE-HUNSPELL.txt"]
