@@ -1,0 +1,8 @@
+# Local only (gitignored): a [patch] to the gobloon-common-ui clone next to this repo, on while
+# `patch.toml.off` is renamed to `patch.toml` (CLAUDE.md, Layout).
+include = [{ path = "patch.toml", optional = true }]
+
+# The C++ runtime inside the exes: Windows does not come with VCRUNTIME140.dll, and without it
+# neither would start.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

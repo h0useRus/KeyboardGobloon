@@ -8,7 +8,8 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
 ## Layout
 - gob-i18n (Fluent) and gob-ui (egui widgets) come from h0useRus/gobloon-common-ui `main` branch, never a tag (as
   the other Gobloon apps): CI and releases run `cargo update -p gob-ui -p gob-i18n` first. To change them, clone it to
-  `..\gobloon-common-ui` and rename the gitignored `.cargo/config.toml.off` to `config.toml` (a `[patch]` to its crates)
+  `..\gobloon-common-ui` and rename the gitignored `.cargo/patch.toml.off` to `patch.toml` (a `[patch]` to its crates,
+  included by the committed `.cargo/config.toml`, which also builds the C++ runtime into the exes)
   and back when done; don't commit the Cargo.lock it changes.
   The app passes its embedded languages (`keyboard-gobloon` main.rs `LANGUAGES`: `lang/en.ftl`, `lang/ru.ftl`);
   more `lang/*.ftl` load from `<exe>/lang/`.
@@ -202,7 +203,8 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   SignPath signing on main when SIGNPATH_API_TOKEN is set. The installer and zip bundle en.lng + ru.lng from the GitHub
   release `packs`, which packs.yml rebuilds (all languages + packs.json, files replaced in place) when packs/, the pack
   tools or kbg-pack-builder change; the panel's Get pack buttons download the other languages from it. CI (ci.yml): commit messages, fmt, cargo-machete,
-  clippy -D warnings, tests on work branches and PRs. Workflows: least `permissions` per job, third-party actions
+  clippy -D warnings, tests, speed (the ignored `speed_` tests: the hook, a key, a word's end) on work branches and PRs;
+  release.yml refuses exes that need the Visual C++ runtime. Workflows: least `permissions` per job, third-party actions
   pinned to a commit SHA (`# vX.Y.Z` comment; GitHub's own `actions/*` by tag), user-typed values (branch names,
   inputs) through `env:`, never pasted into a script.
 - Discord: the same channels as Joystick Gobloon (secrets DISCORD_WEBHOOK, DISCORD_WEBHOOK_ALPHA hold the same
