@@ -4,7 +4,7 @@
 //! everything as it was. Nothing is replaced unseen.
 
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -14,7 +14,9 @@ use gob_ui::{Reveal, RevealFrom, icon as glyph};
 use kbg_platform::{Pasted, ScreenRect};
 use kbg_settings::Settings;
 
+use crate::download::{self, Download};
 use crate::model::{Answer, Model, State};
+use crate::model_view;
 
 /// The command line flag.
 pub const FLAG: &str = "--edit";
@@ -157,17 +159,23 @@ fn changes<'a>(before: &str, after: &'a str) -> Vec<(&'a str, bool)> {
 }
 
 /// Why there is nothing to show.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum Problem {
     NothingSelected,
     TooLong,
+    /// Windows lacks a library the engine needs.
+    NoRuntime,
+    /// Not downloaded yet: offered here.
     NoModel,
+    CannotStart,
 }
 
 struct Popup {
     i18n: I18n,
     source: String,
     problem: Option<Problem>,
+    dir: Option<PathBuf>,
+    download: Option<Download>,
     model: Option<Model>,
     style: Style,
     /// Finished answers stay for a switch back; an unfinished one ends with a switch away.
@@ -192,6 +200,48 @@ impl Popup {
             .filter(|a| a.state() == State::Done)
             .map(|a| as_in_source(&self.source, &a.text()))
             .filter(|t| !t.trim().is_empty())
+    }
+
+    /// Loads the model and starts with the first style.
+    fn begin(&mut self, ctx: &egui::Context) {
+        self.model = self.dir.as_deref().and_then(Model::start);
+        self.problem = self.model.is_none().then_some(Problem::CannotStart);
+        self.choose(Style::Fix, ctx);
+    }
+
+    /// The model's download: the offer, then how far it is.
+    fn offer(&mut self, ui: &mut egui::Ui) {
+        let Some(download) = &mut self.download else {
+            return;
+        };
+        let state = download.state();
+        if state == download::State::Ready {
+            self.begin(ui.ctx());
+            return;
+        }
+        ui.ctx().request_repaint_after(Download::EVERY);
+        let size = download::gigabytes(download::TOTAL);
+        ui.label(self.i18n.trf("edit-offer", &[("size", size.into())]));
+        ui.label(RichText::new(self.i18n.tr("model-get-tip")).small().weak());
+        ui.add_space(gob_ui::SPACE_S);
+        model_view::progress(ui, &self.i18n, &state);
+        let running = matches!(state, download::State::Running { .. });
+        if running || state == download::State::Checking {
+            let text = RichText::new(self.i18n.tr("edit-offer-closing"));
+            ui.label(text.small().weak());
+        }
+        ui.add_space(gob_ui::SPACE_S);
+        if let Some((g, text)) = model_view::button(&self.i18n, &state)
+            && ui
+                .add(egui::Button::new(format!("{g}  {text}")).corner_radius(gob_ui::RADIUS))
+                .clicked()
+        {
+            if running {
+                download.pause();
+            } else {
+                download.start();
+            }
+        }
     }
 
     fn choose(&mut self, style: Style, ctx: &egui::Context) {
@@ -274,19 +324,22 @@ impl Popup {
     }
 
     /// The result, or how far it is.
-    fn body(&self, ui: &mut egui::Ui) {
+    fn body(&mut self, ui: &mut egui::Ui) {
+        if self.problem == Some(Problem::NoModel) {
+            self.offer(ui);
+            return;
+        }
         let weak = |ui: &mut egui::Ui, key: &str| {
             ui.label(RichText::new(self.i18n.tr(key)).weak());
         };
         if let Some(problem) = self.problem {
-            weak(
-                ui,
-                match problem {
-                    Problem::NothingSelected => "edit-nothing-selected",
-                    Problem::TooLong => "edit-too-long",
-                    Problem::NoModel => "edit-no-model",
-                },
-            );
+            match problem {
+                Problem::NothingSelected => weak(ui, "edit-nothing-selected"),
+                Problem::TooLong => weak(ui, "edit-too-long"),
+                Problem::CannotStart => weak(ui, "edit-cannot-start"),
+                Problem::NoRuntime => model_view::no_runtime(ui, &self.i18n),
+                Problem::NoModel => {}
+            }
             return;
         }
         let Some(answer) = self.answers.get(&self.style) else {
@@ -447,16 +500,23 @@ pub fn run() -> eframe::Result {
     let dir = kbg_settings::data_dir(kbg_platform::default_data_dir).map(Path::to_path_buf);
     let settings = dir.as_deref().map(Settings::load).unwrap_or_default();
     let source = sample.clone().or_else(selection).unwrap_or_default();
+    let mut download = dir.clone().map(Download::new);
+    let ready = download
+        .as_mut()
+        .is_some_and(|d| d.state() == download::State::Ready);
     let (model, problem) = if source.is_empty() {
         (None, Some(Problem::NothingSelected))
     } else if source.chars().count() > MAX_CHARS {
         (None, Some(Problem::TooLong))
+    } else if !kbg_platform::cpp_runtime() {
+        (None, Some(Problem::NoRuntime))
+    } else if !ready {
+        (None, Some(Problem::NoModel))
     } else {
         // Loading while the window opens.
-        match Model::start(dir.as_deref()) {
-            Some(model) => (Some(model), None),
-            None => (None, Some(Problem::NoModel)),
-        }
+        let model = dir.as_deref().and_then(Model::start);
+        let problem = model.is_none().then_some(Problem::CannotStart);
+        (model, problem)
     };
     let caret = caret.join().ok().flatten();
     let at = crate::anchor().or_else(|| caret.is_none().then(kbg_platform::cursor));
@@ -495,6 +555,8 @@ pub fn run() -> eframe::Result {
                 i18n,
                 source,
                 problem,
+                dir,
+                download,
                 model,
                 style: Style::Fix,
                 answers: HashMap::new(),

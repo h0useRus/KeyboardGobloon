@@ -96,6 +96,25 @@ about-issues = Сообщить о проблеме
 about-releases = Выпуски
 about-license = Бесплатно и с открытым кодом, лицензия MIT.
 
+# The language model's download (the popup and the Home tab)
+model-title = Языковая модель
+model-sub = Исправляет выделенный текст ({ $keys })
+model-sub-no-keys = Клавиши для неё задаются на вкладке «Клавиши»
+model-get = Скачать ({ $size } ГБ)
+model-get-tip = Скачивает модель Gemma 4 с huggingface.co и её движок llama.cpp с github.com
+model-continue = Продолжить
+model-pause = Пауза
+model-running = Скачивается: { $have } из { $size } ГБ
+model-paused = На паузе: { $have } из { $size } ГБ
+model-checking = Проверяю файлы…
+model-ready = Готова к работе
+model-no-space = На диске мало места: нужно { $size } ГБ и небольшой запас.
+model-failed = Загрузка остановилась: { $error }
+model-delete = Удалить языковую модель
+model-deleted = Языковая модель удалена.
+model-no-runtime = Языковой модели нужны библиотеки Microsoft Visual C++, а их на этом компьютере нет. Установите их и попробуйте ещё раз.
+model-runtime-get = Скачать с сайта Microsoft
+
 # Updates (About tab)
 update-check = Проверить обновления
 update-channel-release = Только релизы
@@ -179,7 +198,9 @@ edit-working = Обрабатываю…
 edit-no-mistakes = Ошибок не найдено.
 edit-nothing-selected = Сначала выделите текст, потом нажмите клавиши ещё раз.
 edit-too-long = Текст слишком длинный. Выделите примерно до 6000 символов.
-edit-no-model = Языковой модели на этом компьютере ещё нет.
+edit-offer = Для исправлений нужна языковая модель. Она работает на этом компьютере: ваш текст никуда не отправляется. Скачать её нужно один раз ({ $size } ГБ); пока это окно открыто, она занимает около 3 ГБ памяти.
+edit-offer-closing = Окно можно закрыть: загрузка продолжится.
+edit-cannot-start = Языковая модель не запустилась. Попробуйте ещё раз или удалите её на вкладке «Главная» и скачайте заново.
 edit-failed = Не получилось. Выберите стиль ещё раз, чтобы повторить.
 edit-private = Остаётся на этом компьютере
 edit-replace = Заменить

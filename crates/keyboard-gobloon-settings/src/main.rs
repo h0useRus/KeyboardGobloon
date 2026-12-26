@@ -9,12 +9,14 @@
 
 mod about_view;
 mod apps_view;
+mod download;
 mod edit;
 mod general_view;
 mod home_view;
 mod hotkeys;
 mod languages;
 mod model;
+mod model_view;
 mod paste;
 mod tabs;
 mod tray_icons;
@@ -216,6 +218,8 @@ pub struct App {
     pub autostart: bool,
     pub recorder: hotkeys::Recorder,
     pub languages: languages::Languages,
+    /// `None`: no data folder.
+    pub download: Option<download::Download>,
     pub updater: update::Updater,
     pub app: AppState,
     /// Made-up state, no app and nothing saved (KEYBOARD_GOBLOON_DEMO=1, for screenshots).
@@ -279,6 +283,7 @@ impl App {
             kbg_platform::cloak(w, true);
         }
         let languages = languages::Languages::new(dir.clone());
+        let download = dir.clone().map(download::Download::new);
         let mut app = Self {
             i18n,
             settings,
@@ -289,6 +294,7 @@ impl App {
             autostart: kbg_platform::autostart(),
             recorder: hotkeys::Recorder::default(),
             languages,
+            download,
             updater: update::Updater::new(cc.egui_ctx.clone()),
             app: AppState::default(),
             demo,
@@ -603,6 +609,11 @@ fn main() -> eframe::Result {
     // Started by the app for the text hotkey: the popup with the selected text edited.
     if args.iter().any(|a| a == edit::FLAG) {
         return edit::run();
+    }
+    // Started by the popup or the panel: download the language model, without a window.
+    if args.iter().any(|a| a == download::FLAG) {
+        download::run();
+        return Ok(());
     }
     // Started by the app on start: look for a new version and install it, without a window.
     if std::env::args().any(|a| a == update::HEADLESS) {

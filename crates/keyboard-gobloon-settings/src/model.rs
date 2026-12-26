@@ -6,7 +6,7 @@
 use std::hash::{BuildHasher, RandomState};
 use std::io::{BufRead, BufReader};
 use std::net::TcpListener;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -16,38 +16,12 @@ use eframe::egui;
 use kbg_platform::Helper;
 use serde_json::{Value, json};
 
-const MODEL: &str = "gemma-4-E2B-it-Q4_0.gguf";
+use crate::download;
+
 /// How long the model may take to load (a slow disk, a busy computer).
 const LOAD_WAIT: Duration = Duration::from_secs(90);
 /// Tokens for the text and its result together.
 const CONTEXT: &str = "8192";
-
-/// The engine's program and the model's file.
-struct Files {
-    engine: PathBuf,
-    model: PathBuf,
-}
-
-impl Files {
-    /// In the data folder; debug builds also take the ones of tools/prompt-eval in target/ai.
-    fn find(dir: Option<&Path>) -> Option<Self> {
-        let installed = dir.map(|d| Self {
-            engine: d.join("ai/engine/llama-server.exe"),
-            model: d.join("ai").join(MODEL),
-        });
-        let dev = cfg!(debug_assertions).then(|| {
-            let ai = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/ai");
-            Self {
-                engine: ai.join("cpu/llama-server.exe"),
-                model: ai.join("models/gemma/m.gguf"),
-            }
-        });
-        [installed, dev]
-            .into_iter()
-            .flatten()
-            .find(|f| f.engine.is_file() && f.model.is_file())
-    }
-}
 
 /// The running engine.
 pub struct Model {
@@ -98,9 +72,8 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 impl Model {
-    /// Starts loading the model; `None` when it is not on this computer or does not start.
-    pub fn start(dir: Option<&Path>) -> Option<Self> {
-        let files = Files::find(dir)?;
+    /// Starts loading the downloaded model of the data folder `dir`; `None` when that fails.
+    pub fn start(dir: &Path) -> Option<Self> {
         // A free port: the listener is gone before the engine takes it.
         let port = TcpListener::bind("127.0.0.1:0")
             .and_then(|l| l.local_addr())
@@ -110,10 +83,10 @@ impl Model {
         // its keys from the system's random numbers.
         let random = || RandomState::new().hash_one(port);
         let key = format!("{:016x}{:016x}", random(), random());
-        let mut command = Command::new(&files.engine);
+        let mut command = Command::new(download::engine(dir));
         command
             .arg("-m")
-            .arg(&files.model)
+            .arg(download::model(dir))
             .args(["--host", "127.0.0.1", "--port", &port.to_string()])
             .args(["-c", CONTEXT, "-np", "1", "-ngl", "0"])
             .args(["--no-ui", "--no-slots", "--offline"])

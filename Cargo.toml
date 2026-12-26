@@ -30,6 +30,10 @@ zip = { version = "9", default-features = false }
 # Language packs: word forms as a finite state transducer, read straight from the mapped file.
 fst = "0.4"
 
+# Debug builds check the 2.8 GB model too: minutes when not optimized.
+[profile.dev.package.sha2]
+opt-level = 3
+
 [profile.release]
 lto = true
 codegen-units = 1

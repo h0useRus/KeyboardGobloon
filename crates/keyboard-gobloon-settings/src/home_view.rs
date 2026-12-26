@@ -1,12 +1,14 @@
 //! The Home tab, cards as Monitor Gobloon's screen cards: Keyboard Gobloon itself (on/off, what it
-//! fixes), then one card per keyboard layout with its language pack (get, update, delete).
+//! fixes), one card per keyboard layout with its language pack (get, update, delete), then the
+//! language model for the selected text.
 
 use eframe::egui::{self, RichText, Vec2};
 use gob_ui::icon as glyph;
 use kbg_core::{LayoutId, Layouts};
 use kbg_settings::Action;
 
-use crate::App;
+use crate::download::State;
+use crate::{App, model_view};
 
 pub fn show(app: &mut App, ui: &mut egui::Ui) {
     if app.app.enabled.is_none() {
@@ -23,6 +25,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         ui.add_space(gob_ui::SPACE_S);
         card(ui, true, |ui| layout_card(app, ui, layout));
     }
+    ui.add_space(gob_ui::SPACE_S);
+    card(ui, true, |ui| model_card(app, ui));
 }
 
 /// A card; a resting one (off) on the panel's own colour, as Monitor's sleeping screens.
@@ -245,6 +249,70 @@ fn layout_card(app: &mut App, ui: &mut egui::Ui, layout: LayoutId) {
         app.languages.update_pack(layout, &ctx);
     }
     if delete && let Some(note) = app.languages.delete(layout, &app.i18n) {
+        app.set_note(note);
+    }
+}
+
+/// The language model that fixes and rewords the selected text: get, pause, delete.
+fn model_card(app: &mut App, ui: &mut egui::Ui) {
+    let Some(download) = &mut app.download else {
+        return;
+    };
+    let state = download.state();
+    let sub = match app.settings.hotkeys.get(Action::EditText) {
+        Some(keys) => app
+            .i18n
+            .trf("model-sub", &[("keys", keys.to_string().into())]),
+        None => app.i18n.tr("model-sub-no-keys"),
+    };
+    let runtime = kbg_platform::cpp_runtime();
+    let (mut press, mut delete) = (false, false);
+    head(
+        ui,
+        glyph::SPARKLE,
+        &app.i18n.tr("model-title"),
+        &sub,
+        |ui| {
+            if let Some((g, text)) = model_view::button(&app.i18n, &state) {
+                press = big_button(ui, runtime && !app.demo, g, &text)
+                    .on_hover_text(app.i18n.tr("model-get-tip"))
+                    .clicked();
+            }
+            if matches!(state, State::Ready | State::Missing { have: 1.., .. }) {
+                delete =
+                    gob_ui::icon_button(ui, !app.demo, glyph::TRASH, &app.i18n.tr("model-delete"))
+                        .clicked();
+            }
+        },
+    );
+    if state == State::Ready {
+        status(
+            ui,
+            glyph::CHECK_CIRCLE,
+            &app.i18n.tr("model-ready"),
+            gob_ui::accent(ui),
+        );
+    } else if runtime {
+        model_view::progress(ui, &app.i18n, &state);
+    } else {
+        model_view::no_runtime(ui, &app.i18n);
+    }
+    if matches!(state, State::Running { .. } | State::Checking) {
+        ui.ctx()
+            .request_repaint_after(crate::download::Download::EVERY);
+    }
+    if press {
+        if matches!(state, State::Running { .. }) {
+            download.pause();
+        } else {
+            download.start();
+        }
+    }
+    if delete {
+        let note = match download.delete() {
+            Ok(()) => app.i18n.tr("model-deleted"),
+            Err(e) => e.to_string(),
+        };
         app.set_note(note);
     }
 }

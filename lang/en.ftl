@@ -96,6 +96,25 @@ about-issues = Report a problem
 about-releases = Releases
 about-license = Free and open source under the MIT license.
 
+# The language model's download (the popup and the Home tab)
+model-title = Language model
+model-sub = Fixes and rewords selected text ({ $keys })
+model-sub-no-keys = Set the keys for it on the Hotkeys tab
+model-get = Download ({ $size } GB)
+model-get-tip = Downloads the Gemma 4 model from huggingface.co and its engine, llama.cpp, from github.com
+model-continue = Continue
+model-pause = Pause
+model-running = Downloading: { $have } of { $size } GB
+model-paused = Paused: { $have } of { $size } GB
+model-checking = Checking the files…
+model-ready = Ready to use
+model-no-space = Not enough free space on the drive: it needs { $size } GB and some room to spare.
+model-failed = The download stopped: { $error }
+model-delete = Delete the language model
+model-deleted = Language model deleted.
+model-no-runtime = The language model needs the Microsoft Visual C++ runtime, which is not on this computer. Install it, then try again.
+model-runtime-get = Download it from Microsoft
+
 # Updates (About tab)
 update-check = Check for updates
 update-channel-release = Releases only
@@ -179,7 +198,9 @@ edit-working = Working on it…
 edit-no-mistakes = No mistakes found.
 edit-nothing-selected = Select some text first, then press the hotkey again.
 edit-too-long = This text is too long. Select up to about 6,000 characters.
-edit-no-model = The language model is not on this computer yet.
+edit-offer = Fixing and rewording need a language model, which runs on this computer: your text is never sent anywhere. It is downloaded once ({ $size } GB) and takes about 3 GB of memory while this window is open.
+edit-offer-closing = You can close this window: the download goes on.
+edit-cannot-start = The language model did not start. Try again, or delete it on the Home tab and download it anew.
 edit-failed = That did not work. Choose the style again to retry.
 edit-private = Stays on this computer
 edit-replace = Replace

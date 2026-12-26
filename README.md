@@ -69,6 +69,10 @@ stores what you type.
   turned them on (closed) or off (open) (bottom right, or any corner you pick).
 - **One click on the tray icon** opens a small panel with everything on tabs: turn it on or off, your
   layouts and their language packs, hotkeys, excluded programs, looks and updates.
+- **Fix or reword the selected text** (Ctrl+Alt+P): a small window shows it with its mistakes fixed, or
+  rephrased, professional, friendly or shorter; Enter puts it in place. A language model on your own computer
+  does it: one download of 2.9 GB, about 3 GB of memory while the window is open, and the text never leaves
+  the computer.
 - **Updates itself** from GitHub releases on start (or from About → Check for updates), final
   releases only or alpha builds too; installed and portable copies alike.
 
@@ -106,7 +110,9 @@ Bug reports, ideas, translations, language pack fixes and code are all welcome. 
 ## Credits
 
 The language packs are built from [SCOWL](http://wordlist.aspell.net/), [OpenCorpora](https://opencorpora.org/),
-[wordfreq](https://github.com/rspeer/wordfreq) and Hunspell dictionaries; each pack carries its data's license.
+[wordfreq](https://github.com/rspeer/wordfreq) and Hunspell dictionaries; each pack carries its data's license. The selected text is fixed by
+[Gemma 4](https://huggingface.co/google/gemma-4-E2B-it) (Apache 2.0) running in
+[llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT); both are downloaded from their own pages.
 
 ## License
 

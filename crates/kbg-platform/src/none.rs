@@ -112,6 +112,14 @@ pub fn claim_instance() -> bool {
     true
 }
 
+pub fn free_space(_dir: &std::path::Path) -> Option<u64> {
+    None
+}
+
+pub fn cpp_runtime() -> bool {
+    true
+}
+
 pub fn default_data_dir() -> Option<PathBuf> {
     std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config/KeyboardGobloon"))
 }
@@ -305,3 +313,5 @@ pub fn quit_app() -> Option<u32> {
 }
 
 pub fn mark_panel() {}
+
+pub fn mark_download() {}

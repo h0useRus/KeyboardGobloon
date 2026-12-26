@@ -242,6 +242,11 @@ impl Updater {
 
 /// The HTTP client for GitHub (updates and language packs), over Windows' own TLS.
 pub(crate) fn agent() -> ureq::Agent {
+    agent_for(Duration::from_secs(20 * 60))
+}
+
+/// [`agent`] whose requests take at most `limit`, their answers included.
+pub(crate) fn agent_for(limit: Duration) -> ureq::Agent {
     let tls = ureq::tls::TlsConfig::builder()
         .provider(ureq::tls::TlsProvider::NativeTls)
         .root_certs(ureq::tls::RootCerts::PlatformVerifier)
@@ -252,7 +257,7 @@ pub(crate) fn agent() -> ureq::Agent {
         // A server that does not answer is given up soon; a slow download gets its time.
         .timeout_connect(Some(Duration::from_secs(30)))
         .timeout_recv_response(Some(Duration::from_secs(30)))
-        .timeout_global(Some(Duration::from_secs(20 * 60)))
+        .timeout_global(Some(limit))
         .build()
         .new_agent()
 }

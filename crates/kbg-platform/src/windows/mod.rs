@@ -46,8 +46,8 @@ pub use selection::{
     transform as transform_selection,
 };
 pub use system::{
-    activate, allow_foreground, autostart, focus_window, front_window, held_keys, set_autostart,
-    system_accent, system_switch_keys,
+    activate, allow_foreground, autostart, cpp_runtime, focus_window, free_space, front_window,
+    held_keys, set_autostart, system_accent, system_switch_keys,
 };
 pub use tray::{
     app_enabled, notify_app, notify_input, notify_panel_closed, notify_recording,
@@ -55,7 +55,8 @@ pub use tray::{
     tray_preview,
 };
 pub use update::{
-    installed_copy, mark_panel, quit_app, run_installer, update_asset, wait_for_process,
+    installed_copy, mark_download, mark_panel, quit_app, run_installer, update_asset,
+    wait_for_process,
 };
 
 /// `%APPDATA%\KeyboardGobloon`.
