@@ -342,6 +342,38 @@ impl PromptTarget {
     }
 }
 
+/// Where the language model for selected text runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AiService {
+    /// On this computer.
+    Local,
+    OpenAi,
+    Claude,
+    Gemini,
+    /// Any address that speaks OpenAI's chat completions format.
+    Custom,
+}
+
+impl AiService {
+    pub const ONLINE: [AiService; 4] = [
+        AiService::OpenAi,
+        AiService::Claude,
+        AiService::Gemini,
+        AiService::Custom,
+    ];
+
+    /// Its product name, the same in every language; none for the other two.
+    pub fn name(self) -> Option<&'static str> {
+        match self {
+            AiService::OpenAi => Some("OpenAI"),
+            AiService::Claude => Some("Claude"),
+            AiService::Gemini => Some("Gemini"),
+            AiService::Local | AiService::Custom => None,
+        }
+    }
+}
+
 /// How the tray icon shows the language.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -411,6 +443,12 @@ pub struct Settings {
     pub tray_icon: TrayIcon,
     /// The last one picked in the window with the selected text.
     pub prompt_target: PromptTarget,
+    /// Where the language model runs; none until the user chose.
+    pub ai_service: Option<AiService>,
+    /// The online model's name.
+    pub ai_model: String,
+    /// The address of a custom service. Its key is never here (kbg-platform secret.rs).
+    pub ai_address: String,
     /// Run the language model on the graphics card.
     pub ai_gpu: bool,
     /// Minutes the language model stays loaded after its window closed; 0 = not at all.
@@ -448,6 +486,9 @@ impl Default for Settings {
             lock_overlay_corner: Corner::default(),
             tray_icon: TrayIcon::default(),
             prompt_target: PromptTarget::default(),
+            ai_service: None,
+            ai_model: String::new(),
+            ai_address: String::new(),
             ai_gpu: false,
             ai_keep: 0,
             check_updates: true,
@@ -577,6 +618,15 @@ impl Settings {
         if let Some(Ok(v)) = field("prompt_target").map(toml::Value::try_into) {
             settings.prompt_target = v;
         }
+        if let Some(Ok(v)) = field("ai_service").map(toml::Value::try_into) {
+            settings.ai_service = Some(v);
+        }
+        if let Some(Ok(v)) = field("ai_model").map(toml::Value::try_into) {
+            settings.ai_model = v;
+        }
+        if let Some(Ok(v)) = field("ai_address").map(toml::Value::try_into) {
+            settings.ai_address = v;
+        }
         if let Some(Ok(v)) = field("ai_gpu").map(toml::Value::try_into) {
             settings.ai_gpu = v;
         }
@@ -650,6 +700,9 @@ mod tests {
             lock_overlay_corner: Corner::TopCenter,
             tray_icon: TrayIcon::FlagKey,
             prompt_target: PromptTarget::ChatGpt,
+            ai_service: Some(AiService::OpenAi),
+            ai_model: "a-model".into(),
+            ai_address: "http://localhost:1/v1".into(),
             ai_gpu: true,
             ai_keep: 5,
             ..Default::default()

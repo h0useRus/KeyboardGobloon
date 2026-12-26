@@ -346,6 +346,16 @@ pub fn quit_app() -> Option<u32> {
     None
 }
 
+pub fn save_secret(_name: &str, _secret: &str) -> Result<(), String> {
+    Err("keys need Windows".into())
+}
+
+pub fn load_secret(_name: &str) -> Option<String> {
+    None
+}
+
+pub fn delete_secret(_name: &str) {}
+
 pub fn mark_panel() {}
 
 pub fn mark_download() {}

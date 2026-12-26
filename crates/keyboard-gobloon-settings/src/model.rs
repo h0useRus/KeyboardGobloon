@@ -1,6 +1,7 @@
-//! The language model on this computer, asked through its engine (engine.rs). It loads with the
-//! window and ends with it, or some minutes later when the user wants that (host.rs), so its
-//! memory is taken only while it is needed. Texts go nowhere else and are never logged.
+//! The language model the user chose. The one on this computer is asked through its engine
+//! (engine.rs): it loads with the window and ends with it, or some minutes later when the user wants
+//! that (host.rs), so its memory is taken only while it is needed, and texts go nowhere else. One of
+//! an online service is asked over the network (online.rs). Texts are never logged.
 
 use std::io::{BufRead, BufReader};
 use std::path::Path;
@@ -14,18 +15,22 @@ use serde_json::{Value, json};
 
 use crate::engine::{Address, Engine};
 use crate::host::{self, Hold};
+use crate::online::{Problem, Service};
 
 /// How long the model may take to load (a slow disk, a busy computer).
 const LOAD_WAIT: Duration = Duration::from_secs(90);
 
-/// The running engine.
-pub struct Model {
-    owner: Arc<Mutex<Owner>>,
-    address: Address,
+pub enum Model {
+    /// The running engine.
+    Local {
+        owner: Arc<Mutex<Owner>>,
+        address: Address,
+    },
+    Online(Service),
 }
 
 /// Who has the engine.
-enum Owner {
+pub enum Owner {
     /// This process: it ends with the window.
     Window(Engine),
     /// The process that keeps it for the next time.
@@ -55,6 +60,7 @@ pub enum State {
 struct Shared {
     text: String,
     state: State,
+    problem: Option<Problem>,
 }
 
 /// An answer as it is written; dropping it stops the writing.
@@ -69,13 +75,26 @@ impl Answer {
     }
 
     pub fn text(&self) -> String {
-        lock(&self.shared).text.clone()
+        without_thoughts(&lock(&self.shared).text).into()
+    }
+
+    /// Why an online service did not answer.
+    pub fn problem(&self) -> Option<Problem> {
+        lock(&self.shared).problem.clone()
     }
 }
 
 impl Drop for Answer {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
+    }
+}
+
+/// Some models of a custom service write down what they think before the answer.
+fn without_thoughts(text: &str) -> &str {
+    match text.trim_start().strip_prefix("<think>") {
+        Some(rest) => rest.split_once("</think>").map_or("", |(_, answer)| answer),
+        None => text,
     }
 }
 
@@ -96,7 +115,7 @@ impl Model {
             let engine = Engine::start(dir, &address, gpu)?;
             (address, Owner::Window(engine))
         };
-        Some(Self {
+        Some(Self::Local {
             owner: Arc::new(Mutex::new(owner)),
             address,
         })
@@ -117,11 +136,42 @@ impl Model {
         let shared = Arc::new(Mutex::new(Shared {
             text: String::new(),
             state: State::Waiting,
+            problem: None,
         }));
         let stop = Arc::new(AtomicBool::new(false));
         let answer = Answer {
             shared: shared.clone(),
             stop: stop.clone(),
+        };
+        let ctx = ctx.clone();
+        let write_piece = {
+            let (shared, ctx) = (shared.clone(), ctx.clone());
+            move |piece: &str| {
+                let mut s = lock(&shared);
+                s.text.push_str(piece);
+                s.state = State::Writing;
+                ctx.request_repaint();
+            }
+        };
+        let chars = text.chars().count();
+        let (owner, address) = match self {
+            Self::Local { owner, address } => (owner.clone(), address),
+            Self::Online(service) => {
+                let service = service.clone();
+                std::thread::spawn(move || {
+                    let end = service.write(&messages, chars, &stop, write_piece);
+                    let mut s = lock(&shared);
+                    s.state = if end.is_ok() {
+                        State::Done
+                    } else {
+                        State::Failed
+                    };
+                    s.problem = end.err();
+                    drop(s);
+                    ctx.request_repaint();
+                });
+                return answer;
+            }
         };
         let request = json!({
             "messages": messages,
@@ -130,24 +180,13 @@ impl Model {
             "top_k": 50,
             "seed": 1,
             // No result is much longer than its text: a model that repeats itself is stopped.
-            "max_tokens": 300 + text.chars().count(),
+            "max_tokens": 300 + chars,
             "chat_template_kwargs": { "enable_thinking": false },
         });
-        let (owner, address, key) = (
-            self.owner.clone(),
-            self.address.url(),
-            format!("Bearer {}", self.address.key),
-        );
-        let ctx = ctx.clone();
+        let (address, key) = (address.url(), format!("Bearer {}", address.key));
         std::thread::spawn(move || {
-            let whole = wait_loaded(&owner, &address, &stop).and_then(|()| {
-                write(&address, &key, &request, &stop, |piece| {
-                    let mut s = lock(&shared);
-                    s.text.push_str(piece);
-                    s.state = State::Writing;
-                    ctx.request_repaint();
-                })
-            });
+            let whole = wait_loaded(&owner, &address, &stop)
+                .and_then(|()| write(&address, &key, &request, &stop, write_piece));
             lock(&shared).state = if whole.is_some() {
                 State::Done
             } else {
@@ -213,4 +252,16 @@ fn write(
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn thoughts_are_not_the_answer() {
+        assert_eq!(without_thoughts("Hello"), "Hello");
+        assert_eq!(without_thoughts("<think>\nhm"), "");
+        assert_eq!(without_thoughts("<think>hm</think>\nHello"), "\nHello");
+    }
 }

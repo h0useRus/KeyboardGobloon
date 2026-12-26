@@ -1,7 +1,6 @@
 //! `KeyboardGobloonSettings.exe --edit`: a popup at the text cursor that offers the selected text
 //! with its mistakes fixed or in other words, as phone keyboards do, or as a prompt made ready for
-//! an AI assistant (prompt.rs), made by the model on this
-//! computer. Enter puts the result in place of the selection, Ctrl+C copies it, Esc leaves
+//! an AI assistant (prompt.rs), made by the language model the user chose (setup.rs). Enter puts the result in place of the selection, Ctrl+C copies it, Esc leaves
 //! everything as it was. Nothing is replaced unseen.
 
 use std::collections::HashMap;
@@ -13,11 +12,12 @@ use eframe::egui::{self, RichText, Vec2, text::LayoutJob};
 use gob_i18n::I18n;
 use gob_ui::{Reveal, RevealFrom, icon as glyph};
 use kbg_platform::{Pasted, ScreenRect};
-use kbg_settings::Settings;
+use kbg_settings::{AiService, Settings};
 
 use crate::download::{self, Download};
 use crate::model::{Answer, Model, State};
 use crate::model_view;
+use crate::online::Service;
 use crate::prompt::{self, Parts, Target};
 
 /// The command line flag.
@@ -200,6 +200,8 @@ struct Popup {
     dir: Option<PathBuf>,
     download: Option<Download>,
     model: Option<Model>,
+    /// The online service the text goes to, by name; none = it stays on this computer.
+    service: Option<String>,
     style: Style,
     /// Whom the prompt is for.
     target_ai: Target,
@@ -445,7 +447,12 @@ impl Popup {
                 return;
             }
             State::Failed => {
-                weak(ui, "edit-failed");
+                match answer.problem() {
+                    Some(problem) => {
+                        ui.label(RichText::new(problem.text(&self.i18n)).weak());
+                    }
+                    None => weak(ui, "edit-failed"),
+                }
                 return;
             }
             State::Writing | State::Done => {}
@@ -505,15 +512,14 @@ impl Popup {
     fn footer(&mut self, ui: &mut egui::Ui) {
         let ready = self.finished().is_some();
         ui.horizontal(|ui| {
-            ui.label(
-                RichText::new(format!(
-                    "{}  {}",
-                    glyph::LOCK_SIMPLE,
-                    self.i18n.tr("edit-private")
-                ))
-                .small()
-                .weak(),
-            );
+            let (g, text) = match &self.service {
+                Some(name) => {
+                    let name = [("service", name.clone().into())];
+                    (glyph::CLOUD, self.i18n.trf("edit-online", &name))
+                }
+                None => (glyph::LOCK_SIMPLE, self.i18n.tr("edit-private")),
+            };
+            ui.label(RichText::new(format!("{g}  {text}")).small().weak());
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let button = |ui: &mut egui::Ui, g: &str, key: &str, tip: &str| {
                     let text = format!("{g}  {}", self.i18n.tr(key));
@@ -612,24 +618,33 @@ pub fn run() -> eframe::Result {
     let sample = cfg!(debug_assertions)
         .then(|| std::env::var("KEYBOARD_GOBLOON_TEXT").ok())
         .flatten();
-    let target = kbg_platform::front_window();
-    let caret = std::thread::spawn(kbg_platform::text_cursor);
     let dir = kbg_settings::data_dir(kbg_platform::default_data_dir).map(Path::to_path_buf);
     let settings = dir.as_deref().map(Settings::load).unwrap_or_default();
+    let mut download = dir.clone().map(Download::new);
+    let state = download.as_mut().map(Download::state);
+    let online = settings.ai_service.filter(|s| *s != AiService::Local);
+    let service = Service::of(&settings);
+    // Nothing chosen yet, or the service's key is gone: the wizard instead. Who has the model on
+    // this computer, or a part of it, from before there was a choice goes on with it.
+    let nothing = matches!(state, Some(download::State::Missing { have: 0, .. }));
+    if online.is_some() && service.is_none() || settings.ai_service.is_none() && nothing {
+        return crate::setup::run();
+    }
+    let target = kbg_platform::front_window();
+    let caret = std::thread::spawn(kbg_platform::text_cursor);
     let source = sample.clone().or_else(selection).unwrap_or_default();
     let style = if std::env::args().any(|a| a == PROMPT) {
         Style::Prompt
     } else {
         Style::Fix
     };
-    let mut download = dir.clone().map(Download::new);
-    let ready = download
-        .as_mut()
-        .is_some_and(|d| d.state() == download::State::Ready);
+    let ready = state == Some(download::State::Ready);
     let (model, problem) = if source.is_empty() {
         (None, Some(Problem::NothingSelected))
     } else if source.chars().count() > MAX_CHARS {
         (None, Some(Problem::TooLong))
+    } else if let Some(service) = service {
+        (Some(Model::Online(service)), None)
     } else if !kbg_platform::cpp_runtime() {
         (None, Some(Problem::NoRuntime))
     } else if !ready {
@@ -673,6 +688,10 @@ pub fn run() -> eframe::Result {
             if let Some(w) = window {
                 kbg_platform::cloak(w, true);
             }
+            let service = online.map(|s| match s.name() {
+                Some(name) => name.to_string(),
+                None => settings.ai_address.clone(),
+            });
             let mut popup = Popup {
                 i18n,
                 source,
@@ -680,6 +699,7 @@ pub fn run() -> eframe::Result {
                 dir,
                 download,
                 model,
+                service,
                 style,
                 target_ai: settings.prompt_target,
                 answers: HashMap::new(),

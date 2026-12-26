@@ -19,8 +19,10 @@ mod hotkeys;
 mod languages;
 mod model;
 mod model_view;
+mod online;
 mod paste;
 mod prompt;
+mod setup;
 mod tabs;
 mod tray_icons;
 mod update;
@@ -642,6 +644,10 @@ fn main() -> eframe::Result {
     // Started by the app for the text hotkey: the popup with the selected text edited.
     if args.iter().any(|a| a == edit::FLAG) {
         return edit::run();
+    }
+    // Started by the panel: choose the language model.
+    if args.iter().any(|a| a == setup::FLAG) {
+        return setup::run();
     }
     // Started by the popup or the panel: download the language model, without a window.
     if args.iter().any(|a| a == download::FLAG) {

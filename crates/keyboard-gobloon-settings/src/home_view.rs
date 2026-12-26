@@ -5,7 +5,7 @@
 use eframe::egui::{self, RichText, Vec2};
 use gob_ui::icon as glyph;
 use kbg_core::{LayoutId, Layouts};
-use kbg_settings::Action;
+use kbg_settings::{Action, AiService};
 
 use crate::download::State;
 use crate::{App, model_view};
@@ -253,26 +253,73 @@ fn layout_card(app: &mut App, ui: &mut egui::Ui, layout: LayoutId) {
     }
 }
 
-/// The language model that fixes and rewords the selected text: get, pause, delete.
-fn model_card(app: &mut App, ui: &mut egui::Ui) {
-    let Some(download) = &mut app.download else {
-        return;
+/// The language model of an online service.
+fn online_card(app: &mut App, ui: &mut egui::Ui, service: AiService, sub: &str) {
+    let mut change = false;
+    head(ui, glyph::SPARKLE, &app.i18n.tr("model-title"), sub, |ui| {
+        change = big_button(
+            ui,
+            !app.demo,
+            glyph::SLIDERS_HORIZONTAL,
+            &app.i18n.tr("model-change"),
+        )
+        .clicked();
+    });
+    let name = match service.name() {
+        Some(name) => name.to_string(),
+        None => app.settings.ai_address.clone(),
     };
-    let state = download.state();
+    let text = app.i18n.trf(
+        "model-online",
+        &[
+            ("service", name.into()),
+            ("model", app.settings.ai_model.clone().into()),
+        ],
+    );
+    let weak = ui.visuals().weak_text_color();
+    status(ui, crate::setup::service_glyph(service), &text, weak);
+    if change {
+        open_setup(app);
+    }
+}
+
+fn open_setup(app: &mut App) {
+    if let Err(e) = crate::setup::open() {
+        app.set_note(e.to_string());
+    }
+}
+
+/// The language model that fixes and rewords the selected text: choose, get, pause, delete.
+fn model_card(app: &mut App, ui: &mut egui::Ui) {
     let sub = match app.settings.hotkeys.get(Action::EditText) {
         Some(keys) => app
             .i18n
             .trf("model-sub", &[("keys", keys.to_string().into())]),
         None => app.i18n.tr("model-sub-no-keys"),
     };
+    if let Some(service) = app.settings.ai_service.filter(|s| *s != AiService::Local) {
+        online_card(app, ui, service, &sub);
+        return;
+    }
+    let Some(download) = &mut app.download else {
+        return;
+    };
+    let state = download.state();
+    let unset =
+        app.settings.ai_service.is_none() && matches!(state, State::Missing { have: 0, .. });
     let runtime = kbg_platform::cpp_runtime();
-    let (mut press, mut delete) = (false, false);
+    let (mut press, mut delete, mut choose) = (false, false, false);
     head(
         ui,
         glyph::SPARKLE,
         &app.i18n.tr("model-title"),
         &sub,
         |ui| {
+            if unset {
+                let text = app.i18n.tr("model-choose");
+                choose = big_button(ui, !app.demo, glyph::SPARKLE, &text).clicked();
+                return;
+            }
             if let Some((g, text)) = model_view::button(&app.i18n, &state) {
                 press = big_button(ui, runtime && !app.demo, g, &text)
                     .on_hover_text(app.i18n.tr("model-get-tip"))
@@ -283,9 +330,13 @@ fn model_card(app: &mut App, ui: &mut egui::Ui) {
                     gob_ui::icon_button(ui, !app.demo, glyph::TRASH, &app.i18n.tr("model-delete"))
                         .clicked();
             }
+            let tip = app.i18n.tr("model-change");
+            choose = gob_ui::icon_button(ui, !app.demo, glyph::SLIDERS_HORIZONTAL, &tip).clicked();
         },
     );
-    if state == State::Ready {
+    if unset {
+        ui.label(RichText::new(app.i18n.tr("model-unset")).small().weak());
+    } else if state == State::Ready {
         status(
             ui,
             glyph::CHECK_CIRCLE,
@@ -316,6 +367,9 @@ fn model_card(app: &mut App, ui: &mut egui::Ui) {
         app.set_note(note);
     } else if state == State::Ready {
         model_options(app, ui);
+    }
+    if choose {
+        open_setup(app);
     }
 }
 
