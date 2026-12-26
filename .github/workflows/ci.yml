@@ -52,3 +52,16 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Test
         run: cargo test --workspace
+      # The hook and a word's end stay fast: optimized, with the published packs.
+      - name: Speed
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for code in en ru; do
+            mkdir -p "target/packs/$code"
+            gh release download packs --repo "$GITHUB_REPOSITORY" -p "$code.lng" -D target/packs --clobber
+            # Windows' own tar reads zips.
+            /c/Windows/System32/tar.exe -xf "target/packs/$code.lng" -C "target/packs/$code"
+          done
+          cargo test --release -p kbg-core -p kbg-platform speed_ -- --ignored --nocapture

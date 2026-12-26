@@ -558,16 +558,8 @@ impl Drop for InputHook {
 mod tests {
     use super::*;
 
-    #[test]
-    fn altgr_types_its_letter_next_to_a_hotkey_with_alt() {
-        const C: u32 = 0x43;
-        const C_SCAN: u32 = 0x2E;
-        set_hotkeys(&Hotkeys {
-            change_case: Some(Hotkey::key(C as u16).alt()),
-            ..Hotkeys::NONE
-        });
-        let (tx, rx) = mpsc::sync_channel(16);
-        let mut state = State {
+    fn state(tx: SyncSender<Input>) -> State {
+        State {
             tx,
             mods: 0,
             altgr: false,
@@ -579,7 +571,46 @@ mod tests {
             last_seen: 0,
             last_key: 0,
             timings: Timings::default(),
-        };
+        }
+    }
+
+    /// Windows drops slow hooks: the roadmap allows 50 µs. CI runs it.
+    #[test]
+    #[ignore = "needs an optimized build"]
+    fn speed_of_the_hook() {
+        let (tx, rx) = mpsc::sync_channel(1024);
+        let mut state = state(tx);
+        let mut times = Vec::new();
+        for i in 0..20_000 {
+            // The letters' row, Q to P.
+            let info = KBDLLHOOKSTRUCT {
+                vkCode: [0x51, 0x57, 0x45, 0x52, 0x54][i % 5],
+                scanCode: 0x10 + (i % 5) as u32,
+                ..Default::default()
+            };
+            for down in [true, false] {
+                let start = std::time::Instant::now();
+                state.key(&info, down);
+                times.push(start.elapsed());
+            }
+            while rx.try_recv().is_ok() {}
+        }
+        times.sort();
+        let p99 = times[times.len() * 99 / 100];
+        println!("the hook {p99:?} (99 of 100 are faster)");
+        assert!(p99 < std::time::Duration::from_micros(50), "{p99:?}");
+    }
+
+    #[test]
+    fn altgr_types_its_letter_next_to_a_hotkey_with_alt() {
+        const C: u32 = 0x43;
+        const C_SCAN: u32 = 0x2E;
+        set_hotkeys(&Hotkeys {
+            change_case: Some(Hotkey::key(C as u16).alt()),
+            ..Hotkeys::NONE
+        });
+        let (tx, rx) = mpsc::sync_channel(16);
+        let mut state = state(tx);
         let mut key = |vk: u32, scan: u32, down: bool| {
             let info = KBDLLHOOKSTRUCT {
                 vkCode: vk,

@@ -8,6 +8,7 @@
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::fs;
+use std::time::{Duration, Instant};
 
 use crate::eval::{load, target};
 use crate::{Command, Detector, Engine, Input, Key, LayoutId, Layouts, Modes, Stroke};
@@ -160,6 +161,54 @@ fn type_word(engine: &mut Engine, keyboard: &Keyboard, strokes: &[Stroke]) -> Ve
         engine.handle(Input::Text(s), keyboard);
     }
     engine.handle(Input::Space, keyboard)
+}
+
+/// The roadmap's limits, several times what it takes on a desktop, as CI's computers are slower.
+/// Needs only the packs; CI runs it.
+#[test]
+#[ignore = "needs the packs, and an optimized build"]
+fn speed_of_a_words_end() {
+    // Right, in the wrong layout, with slips, unknown, code: each takes another way.
+    const TEXT: [(LayoutId, &str); 4] = [
+        (
+            EN,
+            "the keyboard should becuase knowlege wierd internationalization xqzvkjw created_at",
+        ),
+        (EN, "ghbdtn rfr ltkf ghtlghbzntkmcndj cjj,otybt nfv 'nj"),
+        (
+            RU,
+            "привет сообщение предприятие превет клавиатруа здравстуйте йцфыкщзхъ",
+        ),
+        (RU, "руддщ ерщгпре штеуктфешщтфдшяфешщт лунищфкв"),
+    ];
+    let (mut engine, keyboard) = (engine(), Keyboard::new());
+    let (mut keys, mut ends) = (Vec::new(), Vec::new());
+    for _ in 0..200 {
+        for (layout, text) in TEXT {
+            for word in text.split(' ') {
+                keyboard.current.set(layout);
+                engine.handle(Input::Break, &keyboard);
+                for stroke in keyboard.strokes(layout, word).unwrap() {
+                    let start = Instant::now();
+                    engine.handle(Input::Text(stroke), &keyboard);
+                    keys.push(start.elapsed());
+                }
+                let start = Instant::now();
+                engine.handle(Input::Space, &keyboard);
+                ends.push(start.elapsed());
+                // Else a fix taken back once would never be looked for again.
+                engine.handle(Input::Break, &keyboard);
+            }
+        }
+    }
+    let p99 = |list: &mut Vec<Duration>| {
+        list.sort();
+        list[list.len() * 99 / 100]
+    };
+    let (key, end) = (p99(&mut keys), p99(&mut ends));
+    println!("a key {key:?}, a word's end {end:?} (99 of 100 are faster)");
+    assert!(key < Duration::from_micros(20), "a key takes {key:?}");
+    assert!(end < Duration::from_millis(2), "a word's end takes {end:?}");
 }
 
 /// Text typed right, every word in the layout that has its letters: any change is a mistake (which
