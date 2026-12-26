@@ -46,6 +46,8 @@ pub enum Command {
     Transliterate,
     /// Offer the selected text with its mistakes fixed or in other words.
     EditText,
+    /// Offer the selected rough prompt made ready for an AI assistant.
+    OptimizePrompt,
     /// Paste the clipboard as something else ([`PasteAs`]).
     Paste(PasteAs),
 }
@@ -258,6 +260,7 @@ impl Engine {
             Action::ChangeCase => vec![Command::ChangeCase],
             Action::Transliterate => vec![Command::Transliterate],
             Action::EditText => vec![Command::EditText],
+            Action::OptimizePrompt => vec![Command::OptimizePrompt],
             Action::Paste(how) => vec![Command::Paste(how)],
             Action::ConvertLast | Action::FixTypo | Action::ToggleEnabled => Vec::new(),
         }

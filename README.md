@@ -73,12 +73,11 @@ stores what you type.
   rephrased, professional, friendly or shorter; Enter puts it in place. A language model on your own computer
   does it: one download of 2.9 GB, about 3 GB of memory while the window is open, and the text never leaves
   the computer.
+- **Turn a rough prompt into a clear one** for Claude, ChatGPT or Gemini: the Prompt tab of the same window
+  sorts your notes into task, facts and limits, in the structure each assistant likes, in your language.
+  Pasted text and code stay exactly as they are.
 - **Updates itself** from GitHub releases on start (or from About → Check for updates), final
   releases only or alpha builds too; installed and portable copies alike.
-
-## Coming next
-
-- A local AI that turns a rough prompt into a better one for Claude, ChatGPT or Gemini.
 
 ## Getting started
 

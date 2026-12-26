@@ -34,6 +34,8 @@ pub enum Action {
     Transliterate,
     /// Fix the mistakes in the selected text or reword it, with the model on this computer.
     EditText,
+    /// Make the selected rough prompt ready for an AI assistant, with the same model.
+    OptimizePrompt,
     /// Fix the typo in the last word, or put back the word a fix changed.
     FixTypo,
     /// Pause or resume Keyboard Gobloon (the hotkey itself keeps working).
@@ -91,13 +93,14 @@ impl PasteAs {
 }
 
 impl Action {
-    pub const ALL: [Action; 15] = [
+    pub const ALL: [Action; 16] = [
         Action::SwitchLayout,
         Action::ConvertLast,
         Action::ConvertSelection,
         Action::ChangeCase,
         Action::Transliterate,
         Action::EditText,
+        Action::OptimizePrompt,
         Action::FixTypo,
         Action::Paste(PasteAs::Plain),
         Action::Paste(PasteAs::Markdown),
@@ -135,6 +138,9 @@ pub struct Hotkeys {
     pub transliterate: Option<Hotkey>,
     #[serde(with = "hotkey::text")]
     pub edit_text: Option<Hotkey>,
+    /// No keys until the user gives it some: the window of `edit_text` has it on a tab.
+    #[serde(with = "hotkey::text")]
+    pub optimize_prompt: Option<Hotkey>,
     #[serde(with = "hotkey::text")]
     pub toggle_enabled: Option<Hotkey>,
     /// No keys until the user gives it some: typos are fixed as words end.
@@ -188,6 +194,7 @@ impl Hotkeys {
         change_case: None,
         transliterate: None,
         edit_text: None,
+        optimize_prompt: None,
         toggle_enabled: None,
         fix_typo: None,
         paste_plain: None,
@@ -207,6 +214,7 @@ impl Hotkeys {
             Action::ChangeCase => self.change_case,
             Action::Transliterate => self.transliterate,
             Action::EditText => self.edit_text,
+            Action::OptimizePrompt => self.optimize_prompt,
             Action::ToggleEnabled => self.toggle_enabled,
             Action::FixTypo => self.fix_typo,
             Action::Paste(PasteAs::Plain) => self.paste_plain,
@@ -227,6 +235,7 @@ impl Hotkeys {
             Action::ChangeCase => &mut self.change_case,
             Action::Transliterate => &mut self.transliterate,
             Action::EditText => &mut self.edit_text,
+            Action::OptimizePrompt => &mut self.optimize_prompt,
             Action::ToggleEnabled => &mut self.toggle_enabled,
             Action::FixTypo => &mut self.fix_typo,
             Action::Paste(PasteAs::Plain) => &mut self.paste_plain,
@@ -306,6 +315,33 @@ impl Corner {
     }
 }
 
+/// The AI assistant a prompt is made ready for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PromptTarget {
+    #[default]
+    Claude,
+    ChatGpt,
+    Gemini,
+}
+
+impl PromptTarget {
+    pub const ALL: [PromptTarget; 3] = [
+        PromptTarget::Claude,
+        PromptTarget::ChatGpt,
+        PromptTarget::Gemini,
+    ];
+
+    /// Its product name, the same in every language.
+    pub fn name(self) -> &'static str {
+        match self {
+            PromptTarget::Claude => "Claude",
+            PromptTarget::ChatGpt => "ChatGPT",
+            PromptTarget::Gemini => "Gemini",
+        }
+    }
+}
+
 /// How the tray icon shows the language.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -373,6 +409,8 @@ pub struct Settings {
     pub lock_overlay: bool,
     pub lock_overlay_corner: Corner,
     pub tray_icon: TrayIcon,
+    /// The last one picked in the window with the selected text.
+    pub prompt_target: PromptTarget,
     /// Look for a new version on start and install it.
     pub check_updates: bool,
     pub update_channel: UpdateChannel,
@@ -405,6 +443,7 @@ impl Default for Settings {
             lock_overlay: true,
             lock_overlay_corner: Corner::default(),
             tray_icon: TrayIcon::default(),
+            prompt_target: PromptTarget::default(),
             check_updates: true,
             update_channel: UpdateChannel::default(),
             debug_log: false,
@@ -498,6 +537,9 @@ impl Settings {
         if let Some(Ok(v)) = field("tray_icon").map(toml::Value::try_into) {
             settings.tray_icon = v;
         }
+        if let Some(Ok(v)) = field("prompt_target").map(toml::Value::try_into) {
+            settings.prompt_target = v;
+        }
         if let Some(Ok(v)) = field("check_updates").map(toml::Value::try_into) {
             settings.check_updates = v;
         }
@@ -564,6 +606,7 @@ mod tests {
             lock_overlay: false,
             lock_overlay_corner: Corner::TopCenter,
             tray_icon: TrayIcon::FlagKey,
+            prompt_target: PromptTarget::ChatGpt,
             ..Default::default()
         };
         s.hotkeys.switch_layout = Some("RCtrl".parse().unwrap());

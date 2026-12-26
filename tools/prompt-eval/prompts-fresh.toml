@@ -1,0 +1,83 @@
+# Made-up rough prompts, written before the first run on them; used to find general mistakes (prompt.rs, `measure_fresh`).
+[[p]]
+id = "en-refund"
+text = "email to airline they cancelled my flight BA117 on 12 may, i want refund not voucher, they already refused once by phone"
+keep = ["BA117", "12", "refund", "voucher", "phone"]
+[[p]]
+id = "en-git"
+text = "i committed to main by accident, not pushed yet, how move last 2 commits to new branch"
+keep = ["main", "2", "branch", "push"]
+[[p]]
+id = "en-simple"
+text = "how long boil eggs soft"
+keep = ["egg", "soft"]
+short = true
+[[p]]
+id = "en-good"
+text = "Write a 200-word product description for a handmade walnut desk lamp. The audience is people furnishing a home office. Avoid superlatives."
+keep = ["200", "walnut", "home office", "superlatives"]
+[[p]]
+id = "en-lease"
+text = "my tenant wants to leave 3 months early, lease ends in december, i dont want to charge him penalty but i need him to help find replacement, write him message"
+keep = ["3", "December", "penalty", "replacement"]
+[[p]]
+id = "en-json"
+text = "convert this to json array, keys name and age, dont add anything else\n\nTom 31\nAna 27\nLee 44"
+keep = ["name", "age", "Tom 31\nAna 27\nLee 44"]
+[[p]]
+id = "en-text-first"
+text = "The committee met on 4 June and rejected the proposal by 7 votes to 2. A new draft is due by 30 June.\n\nrewrite this for kids of 10"
+keep = ["10", "rejected the proposal by 7 votes to 2", "30 June"]
+[[p]]
+id = "en-gift"
+text = "gift ideas for dad 70, likes fishing and chess, hates gadgets, under 80 dollars"
+keep = ["70", "fishing", "chess", "gadgets", "80"]
+[[p]]
+id = "en-compare"
+text = "compare postgres and mysql for small saas, 2 devs, we know mysql already, table format"
+keep = ["Postgres", "MySQL", "2", "table"]
+[[p]]
+id = "en-follow"
+text = "ignore grammar in my text just tell me if argument is convincing: Remote work saves rent, so every company should close its office."
+keep = ["grammar", "Remote work saves rent, so every company should close its office."]
+[[p]]
+id = "ru-landlord"
+text = "напиши хозяину квартиры что мы съезжаем 15 августа и хотим вернуть залог 40000, он нам должен еще за ремонт крана 3500"
+keep = ["15 августа", "40000", "3500", "залог", "кран"]
+[[p]]
+id = "ru-sql"
+text = "как в postgres найти дубли в таблице users по email без учета регистра и удалить оставив самый старый id"
+keep = ["users", "email", "id", "регистр"]
+[[p]]
+id = "ru-simple"
+text = "сколько варить гречку"
+keep = ["греч"]
+short = true
+[[p]]
+id = "ru-boss"
+text = "сообщение начальнику что я не успеваю отчет к пятнице, заболел ребенок, прошу перенести на среду, без оправданий и коротко"
+keep = ["пятниц", "сред", "реб"]
+[[p]]
+id = "ru-recipe"
+text = "что приготовить из курицы и кабачков, без молочки, духовки нет, на 4 человек за 30 минут"
+keep = ["куриц", "кабачк", "4", "30", "духовк", "молоч"]
+[[p]]
+id = "ru-json"
+text = "объясни почему этот код падает, исправлять не надо\n\nconst a = [1, 2, 3];\nconsole.log(a[3].toFixed(2));"
+keep = ["исправлять", "const a = [1, 2, 3];\nconsole.log(a[3].toFixed(2));"]
+[[p]]
+id = "ru-name"
+text = "придумай название для кофейни возле университета, не на английском, 10 вариантов"
+keep = ["10", "университет", "английск"]
+[[p]]
+id = "ru-translate"
+text = "переведи на английский вежливо: мы не можем принять ваше предложение, но готовы вернуться к разговору осенью"
+keep = ["английск", "вежлив", "мы не можем принять ваше предложение, но готовы вернуться к разговору осенью"]
+[[p]]
+id = "ru-client"
+text = "клиент просит скидку 20% а мы можем дать только 5, ответь ему чтоб не ушел"
+keep = ["20", "5", "скидк"]
+[[p]]
+id = "de-mail"
+text = "schreib mail an vermieter heizung kaputt seit montag, will reparatur bis freitag, höflich"
+keep = ["Montag", "Freitag", "Vermieter"]

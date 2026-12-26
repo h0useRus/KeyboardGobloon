@@ -126,15 +126,22 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   removed when the panel next starts. edit.rs = `--edit` (`Action::EditText`, default Ctrl+Alt+P): a popup at the text
   cursor with the selected text fixed or reworded (edit.toml = what the model is told: fix, rephrase, professional,
   friendly, shorter), changed words marked; Enter pastes it over the selection, Ctrl+C copies, only a whole answer
-  counts. model.rs = the local model for it: llama.cpp's `llama-server.exe` + Gemma 4 E2B (Q4_0, ~2.9 GB while
+  counts. prompt.rs = its Prompt tab (`--edit prompt` =
+  `Action::OptimizePrompt`, no default keys): the model only sorts a rough prompt into Task / Fact / Limit / Answer / Text
+  lines (prompt.toml), `Parts::build` makes the Claude (XML tags), ChatGPT (Markdown headings) or Gemini (short list)
+  version from them, so one answer serves all three (setting `prompt_target`); pasted text comes from the source, what the
+  model dropped is put back in the user's words (`Parts::finished`), lost or made-up numbers are named (`doubtful`).
+  Measure after any change: `KEYBOARD_GOBLOON_DATA=<folder with ai/> cargo test -p keyboard-gobloon-settings measure_ -- --ignored
+  --nocapture --test-threads=1` (known | fresh | last; 2026-12-26: 54/55; read the results too, and write new prompts for a
+  fair number). model.rs = the local model for it: llama.cpp's `llama-server.exe` + Gemma 4 E2B (Q4_0, ~2.9 GB while
   loaded, CPU only) from `<data>/ai/`; a helper process on 127.0.0.1 with a random port and key,
   ends with the popup (kbg-platform `Helper`, a job object). download.rs = its download, asked for in the popup or on Home's
   model card (model_view.rs = what both show): a windowless process `--get-model` (one per folder: `ai/lock`; mutex `KeyboardGobloon.download` for the installer), so it goes on when they
   close; exact versions with size + SHA-256 in the source (change them together with ENGINE_FOLDER / the file names), 64 MB
   range requests, resumes from `<data>/ai/*.part`; a `stop` file pauses it (the installer writes it too), `error` says why it
   gave up; the views follow the files' sizes. The engine needs the Visual C++ runtime (`cpp_runtime`), asked first. Debug builds
-  show `KEYBOARD_GOBLOON_TEXT` instead of a selection. Models and rules are measured by
-  `python -I tools/prompt-eval/eval.py` (quality | text | speed). paste.rs = `--paste <id>` without a window: HTML Format -> Markdown (htmd),
+  show `KEYBOARD_GOBLOON_TEXT` instead of a selection. Models and the text rules are measured by
+  `python -I tools/prompt-eval/eval.py` (quality | text | speed; its templates/ are only for comparing models). paste.rs = `--paste <id>` without a window: HTML Format -> Markdown (htmd),
   JSON / XML (quick-xml) / CSV-TSV tables -> JSON, files in %TEMP%\KeyboardGobloon-paste, DIB/PNG -> png, OCR. Saves on every change and posts
   `KeyboardGobloon.reload` to the app's hidden window (class `KeyboardGobloon.tray`). `KEYBOARD_GOBLOON_DEMO=1` = a
   normal window with a made-up app state, nothing saved; debug builds open the view in `KEYBOARD_GOBLOON_VIEW` =

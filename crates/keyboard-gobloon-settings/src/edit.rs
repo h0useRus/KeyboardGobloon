@@ -1,5 +1,6 @@
 //! `KeyboardGobloonSettings.exe --edit`: a popup at the text cursor that offers the selected text
-//! with its mistakes fixed or in other words, as phone keyboards do, made by the model on this
+//! with its mistakes fixed or in other words, as phone keyboards do, or as a prompt made ready for
+//! an AI assistant (prompt.rs), made by the model on this
 //! computer. Enter puts the result in place of the selection, Ctrl+C copies it, Esc leaves
 //! everything as it was. Nothing is replaced unseen.
 
@@ -17,13 +18,16 @@ use kbg_settings::Settings;
 use crate::download::{self, Download};
 use crate::model::{Answer, Model, State};
 use crate::model_view;
+use crate::prompt::{self, Parts, Target};
 
 /// The command line flag.
 pub const FLAG: &str = "--edit";
+/// After [`FLAG`]: open with the prompt for an AI assistant.
+const PROMPT: &str = "prompt";
 /// Not the panel's title, by which the app finds the panel.
 const TITLE: &str = "Keyboard Gobloon: text";
 const RULES: &str = include_str!("edit.toml");
-const SIZE: Vec2 = Vec2::new(540.0, 280.0);
+const SIZE: Vec2 = Vec2::new(640.0, 360.0);
 /// Between the popup and the line of the text cursor, in points.
 const GAP: f32 = 8.0;
 /// The model takes the text and its result together (model.rs, CONTEXT).
@@ -42,18 +46,21 @@ enum Style {
     Professional,
     Friendly,
     Shorter,
+    /// Not a style: the text is a rough prompt, made ready for an AI assistant.
+    Prompt,
 }
 
 impl Style {
-    const ALL: [Style; 5] = [
+    const ALL: [Style; 6] = [
         Style::Fix,
         Style::Rephrase,
         Style::Professional,
         Style::Friendly,
         Style::Shorter,
+        Style::Prompt,
     ];
 
-    /// Its rule in edit.toml; its name is `edit-<id>` in the translations.
+    /// Its rule in edit.toml (the prompt has prompt.toml); its name is `edit-<id>` in the translations.
     fn id(self) -> &'static str {
         match self {
             Style::Fix => "fix",
@@ -61,6 +68,7 @@ impl Style {
             Style::Professional => "professional",
             Style::Friendly => "friendly",
             Style::Shorter => "shorter",
+            Style::Prompt => PROMPT,
         }
     }
 
@@ -71,12 +79,22 @@ impl Style {
             Style::Professional => glyph::BRIEFCASE,
             Style::Friendly => glyph::SMILEY,
             Style::Shorter => glyph::SCISSORS,
+            Style::Prompt => glyph::ROBOT,
         }
     }
 }
 
+/// How each assistant likes its prompt: tags, headings, a list.
+fn target_glyph(target: Target) -> &'static str {
+    match target {
+        Target::Claude => glyph::CODE,
+        Target::ChatGpt => glyph::HASH,
+        Target::Gemini => glyph::LIST_BULLETS,
+    }
+}
+
 /// Cyrillic letters, none of them only in Ukrainian or Belarusian.
-fn russian(text: &str) -> bool {
+pub fn russian(text: &str) -> bool {
     let cyrillic = |c: char| ('\u{400}'..='\u{4ff}').contains(&c);
     text.chars().any(cyrillic) && !text.to_lowercase().contains(['і', 'ї', 'є', 'ґ', 'ў'])
 }
@@ -99,11 +117,16 @@ fn rule(style: Style, text: &str) -> String {
     .join(" ")
 }
 
-/// The model's `result` with the spaces around and the line ends of the selected `source`.
+/// The model's answer without the tags it was given the text in.
+fn untagged(answer: &str) -> &str {
+    let answer = answer.trim();
+    let answer = answer.strip_prefix("<text>").unwrap_or(answer);
+    answer.strip_suffix("</text>").unwrap_or(answer).trim()
+}
+
+/// The `result` with the spaces around and the line ends of the selected `source`.
 fn as_in_source(source: &str, result: &str) -> String {
     let result = result.trim();
-    let result = result.strip_prefix("<text>").unwrap_or(result);
-    let result = result.strip_suffix("</text>").unwrap_or(result).trim();
     let body = source.trim();
     let start = source.len() - source.trim_start().len();
     let result = result.replace("\r\n", "\n");
@@ -178,6 +201,8 @@ struct Popup {
     download: Option<Download>,
     model: Option<Model>,
     style: Style,
+    /// Whom the prompt is for.
+    target_ai: Target,
     /// Finished answers stay for a switch back; an unfinished one ends with a switch away.
     answers: HashMap<Style, Answer>,
     /// The window to give the result to.
@@ -198,15 +223,54 @@ impl Popup {
         self.answers
             .get(&self.style)
             .filter(|a| a.state() == State::Done)
-            .map(|a| as_in_source(&self.source, &a.text()))
+            .filter(|a| self.style != Style::Prompt || self.parts(a).has_task())
+            .map(|a| as_in_source(&self.source, &self.result_of(a)))
             .filter(|t| !t.trim().is_empty())
     }
 
-    /// Loads the model and starts with the first style.
+    /// The source as the model gets it.
+    fn text(&self) -> String {
+        self.source.trim().replace("\r\n", "\n")
+    }
+
+    /// The sorted prompt in `answer`, as far as it is.
+    fn parts(&self, answer: &Answer) -> Parts {
+        let lines = answer.text();
+        if answer.state() == State::Done {
+            Parts::finished(&self.text(), &lines)
+        } else {
+            Parts::read(&self.text(), &lines)
+        }
+    }
+
+    /// What `answer` to the current style gives.
+    fn result_of(&self, answer: &Answer) -> String {
+        if self.style == Style::Prompt {
+            self.parts(answer)
+                .build(self.target_ai, russian(&self.source))
+        } else {
+            untagged(&answer.text()).into()
+        }
+    }
+
+    /// The same answer serves every assistant; the pick is kept for the next time.
+    fn pick_target(&mut self, target: Target) {
+        if self.target_ai == target {
+            return;
+        }
+        self.target_ai = target;
+        if let Some(dir) = &self.dir {
+            let mut settings = Settings::load(dir);
+            settings.prompt_target = target;
+            let _ = settings.save(dir);
+        }
+    }
+
+    /// Loads the model and starts with the picked style.
     fn begin(&mut self, ctx: &egui::Context) {
         self.model = self.dir.as_deref().and_then(Model::start);
         self.problem = self.model.is_none().then_some(Problem::CannotStart);
-        self.choose(Style::Fix, ctx);
+        self.choose(self.style, ctx);
     }
 
     /// The model's download: the offer, then how far it is.
@@ -254,15 +318,21 @@ impl Popup {
             .is_none_or(|a| a.state() == State::Failed)
             && let Some(model) = &self.model
         {
-            let text = self.source.trim().replace("\r\n", "\n");
-            let answer = model.ask(&rule(style, &text), &text, ctx);
+            let text = self.text();
+            let answer = if style == Style::Prompt {
+                model.ask_messages(prompt::messages(&text, russian(&text)), &text, ctx)
+            } else {
+                model.ask(&rule(style, &text), &text, ctx)
+            };
             self.answers.insert(style, answer);
         }
     }
 
     fn keys(&mut self, ctx: &egui::Context) {
-        let (left, right, enter, copy, esc) = ctx.input(|i| {
+        let (up, down, left, right, enter, copy, esc) = ctx.input(|i| {
             (
+                i.key_pressed(egui::Key::ArrowUp),
+                i.key_pressed(egui::Key::ArrowDown),
                 i.key_pressed(egui::Key::ArrowLeft),
                 i.key_pressed(egui::Key::ArrowRight),
                 i.key_pressed(egui::Key::Enter),
@@ -278,6 +348,11 @@ impl Popup {
             let step = if right { 1 } else { Style::ALL.len() - 1 };
             let next = (at.unwrap_or(0) + step) % Style::ALL.len();
             self.choose(Style::ALL[next], ctx);
+        }
+        if self.style == Style::Prompt && up != down {
+            let at = Target::ALL.iter().position(|&t| t == self.target_ai);
+            let step = if down { 1 } else { Target::ALL.len() - 1 };
+            self.pick_target(Target::ALL[(at.unwrap_or(0) + step) % Target::ALL.len()]);
         }
         if copy {
             self.copy(ctx);
@@ -321,6 +396,20 @@ impl Popup {
                 }
             }
         });
+        if self.style == Style::Prompt && self.problem.is_none() {
+            ui.add_space(gob_ui::SPACE_XS);
+            ui.horizontal(|ui| {
+                ui.visuals_mut().selection.stroke.color = ui.visuals().strong_text_color();
+                ui.set_min_height(gob_ui::TOOLBAR_BUTTON);
+                ui.label(RichText::new(self.i18n.tr("edit-prompt-for")).weak());
+                for target in Target::ALL {
+                    let open = self.target_ai == target;
+                    if gob_ui::tab(ui, open, target_glyph(target), target.name()).clicked() {
+                        self.pick_target(target);
+                    }
+                }
+            });
+        }
     }
 
     /// The result, or how far it is.
@@ -360,7 +449,24 @@ impl Popup {
             }
             State::Writing | State::Done => {}
         }
-        let text = as_in_source(self.source.trim(), &answer.text());
+        let prompt = self.style == Style::Prompt;
+        if prompt && !self.parts(answer).has_task() {
+            weak(
+                ui,
+                if state == State::Done {
+                    "edit-failed"
+                } else {
+                    "edit-working"
+                },
+            );
+            return;
+        }
+        let text = as_in_source(self.source.trim(), &self.result_of(answer));
+        let doubtful = if prompt && state == State::Done {
+            prompt::doubtful(&self.source, &text)
+        } else {
+            Vec::new()
+        };
         let font = egui::TextStyle::Body.resolve(ui.style());
         let plain = ui.visuals().text_color();
         let accent = gob_ui::accent(ui);
@@ -381,6 +487,16 @@ impl Popup {
                 if state == State::Done && self.style == Style::Fix && text == self.source.trim() {
                     ui.add_space(gob_ui::SPACE_S);
                     weak(ui, "edit-no-mistakes");
+                }
+                if !doubtful.is_empty() {
+                    ui.add_space(gob_ui::SPACE_S);
+                    let words = [("words", doubtful.join(", ").into())];
+                    let text = self.i18n.trf("edit-prompt-check", &words);
+                    ui.label(
+                        RichText::new(format!("{}  {text}", glyph::WARNING))
+                            .small()
+                            .color(ui.visuals().warn_fg_color),
+                    );
                 }
             });
     }
@@ -500,6 +616,11 @@ pub fn run() -> eframe::Result {
     let dir = kbg_settings::data_dir(kbg_platform::default_data_dir).map(Path::to_path_buf);
     let settings = dir.as_deref().map(Settings::load).unwrap_or_default();
     let source = sample.clone().or_else(selection).unwrap_or_default();
+    let style = if std::env::args().any(|a| a == PROMPT) {
+        Style::Prompt
+    } else {
+        Style::Fix
+    };
     let mut download = dir.clone().map(Download::new);
     let ready = download
         .as_mut()
@@ -558,7 +679,8 @@ pub fn run() -> eframe::Result {
                 dir,
                 download,
                 model,
-                style: Style::Fix,
+                style,
+                target_ai: settings.prompt_target,
                 answers: HashMap::new(),
                 target,
                 replacing: false,
@@ -568,7 +690,7 @@ pub fn run() -> eframe::Result {
                 window,
                 frames: 0,
             };
-            popup.choose(Style::Fix, &cc.egui_ctx);
+            popup.choose(style, &cc.egui_ctx);
             Ok(Box::new(popup))
         }),
     )?;
@@ -599,7 +721,7 @@ mod tests {
 
     #[test]
     fn every_style_has_a_rule_and_its_language() {
-        for style in Style::ALL {
+        for style in Style::ALL.into_iter().filter(|s| *s != Style::Prompt) {
             let ru = rule(style, "Привет, как дела");
             assert!(ru.ends_with("Russian too."), "{ru}");
             let en = rule(style, "Hello there");
@@ -615,9 +737,9 @@ mod tests {
     fn the_result_fits_where_the_selection_was() {
         assert_eq!(as_in_source("  teh cat \r\n", "the cat"), "  the cat \r\n");
         assert_eq!(as_in_source("a\r\nb", "A\nB"), "A\r\nB");
-        assert_eq!(as_in_source("a", "<text>\nA\n</text>"), "A");
+        assert_eq!(untagged("<text>\nA\n</text>"), "A");
         // A tag of the text itself stays.
-        assert_eq!(as_in_source("<b>a</b>", "<b>A</b>"), "<b>A</b>");
+        assert_eq!(untagged("<b>A</b>"), "<b>A</b>");
     }
 
     #[test]
@@ -650,6 +772,6 @@ mod tests {
         let caret = |x, y| ScreenRect { x, y, w: 1, h: 20 };
         assert_eq!(place(caret(100, 100), work, 1.0), (100.0, 128.0));
         // Above near the bottom, moved left at the right edge.
-        assert_eq!(place(caret(1900, 1000), work, 1.0), (1372.0, 712.0));
+        assert_eq!(place(caret(1900, 1000), work, 1.0), (1272.0, 632.0));
     }
 }

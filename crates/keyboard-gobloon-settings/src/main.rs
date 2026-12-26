@@ -18,6 +18,7 @@ mod languages;
 mod model;
 mod model_view;
 mod paste;
+mod prompt;
 mod tabs;
 mod tray_icons;
 mod update;

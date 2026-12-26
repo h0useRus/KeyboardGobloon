@@ -100,9 +100,18 @@ impl Model {
         })
     }
 
-    /// Asks for `text` edited as `rule` says; the answer grows while the model writes, and `ctx`
-    /// repaints with it.
+    /// Asks for `text` edited as `rule` says.
     pub fn ask(&self, rule: &str, text: &str, ctx: &egui::Context) -> Answer {
+        let messages = json!([
+            { "role": "system", "content": rule },
+            { "role": "user", "content": format!("<text>\n{text}\n</text>") },
+        ]);
+        self.ask_messages(messages, text, ctx)
+    }
+
+    /// Asks `messages` about `text`; the answer grows while the model writes, and `ctx` repaints
+    /// with it.
+    pub fn ask_messages(&self, messages: Value, text: &str, ctx: &egui::Context) -> Answer {
         let shared = Arc::new(Mutex::new(Shared {
             text: String::new(),
             state: State::Waiting,
@@ -113,10 +122,7 @@ impl Model {
             stop: stop.clone(),
         };
         let request = json!({
-            "messages": [
-                { "role": "system", "content": rule },
-                { "role": "user", "content": format!("<text>\n{text}\n</text>") },
-            ],
+            "messages": messages,
             "stream": true,
             "temperature": 0.1,
             "top_k": 50,
