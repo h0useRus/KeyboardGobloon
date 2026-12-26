@@ -17,7 +17,7 @@ use crate::online::{self, Problem, Service};
 /// The command line flag.
 pub const FLAG: &str = "--setup";
 /// Not the panel's title, by which the app finds the panel.
-const TITLE: &str = "Keyboard Gobloon: language model";
+pub const TITLE: &str = "Keyboard Gobloon: language model";
 const SIZE: Vec2 = Vec2::new(560.0, 440.0);
 const FIELD: f32 = 330.0;
 const LABEL: f32 = 90.0;
@@ -169,8 +169,20 @@ impl Setup {
     fn remove_key(&mut self) {
         kbg_platform::delete_secret(&online::secret_name(self.kind, &self.address));
         self.look_for_key();
-        if self.settings.ai_service == Some(self.kind) {
+        // Another custom address has a key of its own: the one in use stays.
+        let used = self.settings.ai_service == Some(self.kind)
+            && (self.kind != AiService::Custom
+                || online::tidy_address(&self.address) == self.settings.ai_address);
+        if used {
             self.save(|s| s.ai_service = None);
+        }
+    }
+
+    fn show_problem(&self, ui: &mut egui::Ui) {
+        if let Some(problem) = &self.problem {
+            let color = ui.visuals().warn_fg_color;
+            let text = format!("{} {problem}", glyph::WARNING);
+            ui.label(RichText::new(text).color(color));
         }
     }
 
@@ -208,9 +220,11 @@ impl Setup {
         }
         let state = self.download.state();
         if state == download::State::Ready {
-            if self.keep_local() {
+            // Once: Back clears the problem, and the choice tries again.
+            if self.problem.is_none() && self.keep_local() {
                 self.page = Page::Done;
             }
+            self.show_problem(ui);
             return;
         }
         ui.ctx().request_repaint_after(Download::EVERY);
@@ -228,12 +242,14 @@ impl Setup {
         if let Some((g, text)) = model_view::button(&self.i18n, &state)
             && button(ui, true, g, &text)
         {
+            self.problem = None;
             if running {
                 self.download.pause();
             } else if self.keep_local() {
                 self.download.start();
             }
         }
+        self.show_problem(ui);
     }
 
     fn online_page(&mut self, ui: &mut egui::Ui) {
@@ -352,11 +368,7 @@ impl Setup {
                 ui.spinner();
             }
         });
-        if let Some(problem) = &self.problem {
-            let color = ui.visuals().warn_fg_color;
-            let text = format!("{} {problem}", glyph::WARNING);
-            ui.label(RichText::new(text).color(color));
-        }
+        self.show_problem(ui);
     }
 
     fn name(&self, kind: AiService) -> String {
@@ -506,6 +518,8 @@ pub fn run() -> eframe::Result {
     let Some(dir) = kbg_settings::data_dir(kbg_platform::default_data_dir) else {
         return Ok(());
     };
+    // The installer waits for this window as for the panel: it is the same exe.
+    kbg_platform::mark_panel();
     let settings = Settings::load(dir);
     let (x, y) = crate::anchor().unwrap_or_else(kbg_platform::cursor);
     let (work, scale) = kbg_platform::work_area_at(x, y);

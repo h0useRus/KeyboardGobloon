@@ -253,10 +253,21 @@ fn layout_card(app: &mut App, ui: &mut egui::Ui, layout: LayoutId) {
     }
 }
 
-/// The language model of an online service.
+/// The language model of an online service, and what is still here of the one on this computer.
 fn online_card(app: &mut App, ui: &mut egui::Ui, service: AiService, sub: &str) {
-    let mut change = false;
+    let local = app.download.as_mut().map(|d| d.state());
+    let running = matches!(local, Some(State::Running { .. }));
+    let here = matches!(local, Some(State::Ready | State::Missing { have: 1.., .. }));
+    let (mut change, mut pause, mut delete) = (false, false, false);
     head(ui, glyph::SPARKLE, &app.i18n.tr("model-title"), sub, |ui| {
+        if running {
+            let tip = app.i18n.tr("model-pause");
+            pause = gob_ui::icon_button(ui, !app.demo, glyph::PAUSE, &tip).clicked();
+        }
+        if here {
+            let tip = app.i18n.tr("model-delete-local");
+            delete = gob_ui::icon_button(ui, !app.demo, glyph::TRASH, &tip).clicked();
+        }
         change = big_button(
             ui,
             !app.demo,
@@ -278,9 +289,33 @@ fn online_card(app: &mut App, ui: &mut egui::Ui, service: AiService, sub: &str) 
     );
     let weak = ui.visuals().weak_text_color();
     status(ui, crate::setup::service_glyph(service), &text, weak);
+    if let Some(state) = &local {
+        model_view::progress(ui, &app.i18n, state);
+        if running || *state == State::Checking {
+            ui.ctx()
+                .request_repaint_after(crate::download::Download::EVERY);
+        }
+    }
+    if pause && let Some(download) = &mut app.download {
+        download.pause();
+    }
+    if delete {
+        delete_model(app);
+    }
     if change {
         open_setup(app);
     }
+}
+
+fn delete_model(app: &mut App) {
+    let Some(download) = &mut app.download else {
+        return;
+    };
+    let note = match download.delete() {
+        Ok(()) => app.i18n.tr("model-deleted"),
+        Err(e) => e.to_string(),
+    };
+    app.set_note(note);
 }
 
 fn open_setup(app: &mut App) {
@@ -360,11 +395,7 @@ fn model_card(app: &mut App, ui: &mut egui::Ui) {
         }
     }
     if delete {
-        let note = match download.delete() {
-            Ok(()) => app.i18n.tr("model-deleted"),
-            Err(e) => e.to_string(),
-        };
-        app.set_note(note);
+        delete_model(app);
     } else if state == State::Ready {
         model_options(app, ui);
     }

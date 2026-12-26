@@ -212,6 +212,10 @@ pub fn held_keys() -> Vec<u16> {
     Vec::new()
 }
 
+pub fn window_open(_title: &str) -> bool {
+    false
+}
+
 pub fn focus_window(_title: &str) -> bool {
     false
 }

@@ -198,12 +198,21 @@ impl Model {
     }
 }
 
+/// For the engine on this computer: never through a proxy from the environment, which would get the text.
+fn agent() -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .proxy(None)
+        .build()
+        .new_agent()
+}
+
 /// Returns once the engine answers; `None` when it ended, took too long or is not needed.
 fn wait_loaded(owner: &Mutex<Owner>, address: &str, stop: &AtomicBool) -> Option<()> {
     let start = Instant::now();
     let url = format!("{address}/health");
+    let agent = agent();
     while start.elapsed() < LOAD_WAIT && !stop.load(Ordering::Relaxed) {
-        if ureq::get(&url).call().is_ok() {
+        if agent.get(&url).call().is_ok() {
             return Some(());
         }
         if !lock(owner).tend() {
@@ -223,7 +232,8 @@ fn write(
     stop: &AtomicBool,
     mut piece: impl FnMut(&str),
 ) -> Option<()> {
-    let response = ureq::post(format!("{address}/v1/chat/completions"))
+    let response = agent()
+        .post(format!("{address}/v1/chat/completions"))
         .header("Authorization", key)
         .header("Content-Type", "application/json")
         .send(request.to_string())

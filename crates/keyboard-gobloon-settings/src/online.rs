@@ -181,6 +181,10 @@ impl Service {
         Ok(())
     }
 
+    fn agent(&self) -> ureq::Agent {
+        agent(on_this_computer(&self.address))
+    }
+
     /// The name and value of every header.
     fn headers(&self) -> Vec<(&'static str, String)> {
         match self.kind {
@@ -246,7 +250,8 @@ impl Service {
         };
         let url = format!("{}/{path}", self.address);
         let send = |extras| -> Result<Result<Body, (u16, String)>, Problem> {
-            let mut request = agent()
+            let mut request = self
+                .agent()
                 .post(&url)
                 .header("Content-Type", "application/json");
             for (name, value) in self.headers() {
@@ -283,7 +288,7 @@ impl Service {
             AiService::Claude => "?limit=1000",
             _ => "",
         };
-        let mut request = agent().get(format!("{}/models{more}", self.address));
+        let mut request = self.agent().get(format!("{}/models{more}", self.address));
         for (name, value) in self.headers() {
             request = request.header(name, value);
         }
@@ -307,12 +312,15 @@ fn answered(response: ureq::http::Response<Body>) -> Result<Body, (u16, String)>
     }
 }
 
-fn agent() -> ureq::Agent {
+/// `local`: for a service on this computer, which a proxy must not see and could not reach.
+fn agent(local: bool) -> ureq::Agent {
     let tls = ureq::tls::TlsConfig::builder()
         .provider(ureq::tls::TlsProvider::NativeTls)
         .root_certs(ureq::tls::RootCerts::PlatformVerifier)
         .build();
-    ureq::Agent::config_builder()
+    let config = ureq::Agent::config_builder();
+    let config = if local { config.proxy(None) } else { config };
+    config
         .tls_config(tls)
         .user_agent(format!("KeyboardGobloon/{}", crate::VERSION))
         // The services say in the answer what is wrong.

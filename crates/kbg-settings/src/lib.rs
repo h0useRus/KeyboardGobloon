@@ -555,6 +555,17 @@ impl Settings {
             .unwrap_or_default()
     }
 
+    /// Takes over which language model is used from the file in `dir`: the wizard, a process of its own,
+    /// may have changed it since. Nothing changes when the file cannot be read.
+    pub fn take_model(&mut self, dir: &Path) {
+        let file = std::fs::read_to_string(dir.join(FILE)).ok();
+        if let Some(now) = file.and_then(|text| toml::from_str::<Self>(&text).ok()) {
+            self.ai_service = now.ai_service;
+            self.ai_model = now.ai_model;
+            self.ai_address = now.ai_address;
+        }
+    }
+
     /// Like [`Settings::load`] from text: a broken table or value is replaced by its default
     /// instead of losing the whole file.
     pub fn parse(text: &str) -> Self {
@@ -814,6 +825,32 @@ auto_switch = false
             h.bound_elsewhere(Action::ConvertLast, Hotkey::key(PAUSE)),
             None
         );
+    }
+
+    #[test]
+    fn the_model_chosen_elsewhere_is_taken_over() {
+        let dir = std::env::temp_dir().join(format!("kbg-model-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let wizard = Settings {
+            ai_service: Some(AiService::Claude),
+            ai_model: "a-model".into(),
+            ..Settings::default()
+        };
+        wizard.save(&dir).unwrap();
+        let mut panel = Settings {
+            fix_typos: false,
+            ..Settings::default()
+        };
+        panel.take_model(&dir);
+        assert_eq!(panel.ai_service, Some(AiService::Claude));
+        assert_eq!(panel.ai_model, "a-model");
+        assert!(!panel.fix_typos);
+        // A broken or missing file changes nothing.
+        std::fs::write(dir.join(FILE), "ai_service = [").unwrap();
+        panel.take_model(&dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+        panel.take_model(&dir);
+        assert_eq!(panel.ai_service, Some(AiService::Claude));
     }
 
     #[test]

@@ -124,6 +124,7 @@ model-keep-tip = After its window closes, the model stays in memory (about 3 GB)
 model-no-space = Not enough free space on the drive: it needs { $size } GB and some room to spare.
 model-failed = The download stopped: { $error }
 model-delete = Delete the language model
+model-delete-local = Delete the language model downloaded to this computer
 model-deleted = Language model deleted.
 model-no-runtime = The language model needs the Microsoft Visual C++ runtime, which is not on this computer. Install it, then try again.
 model-runtime-get = Download it from Microsoft

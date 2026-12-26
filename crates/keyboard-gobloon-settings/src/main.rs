@@ -343,6 +343,7 @@ impl App {
             return;
         }
         let Some(dir) = &self.dir else { return };
+        self.settings.take_model(dir);
         if let Err(e) = self.settings.save(dir) {
             self.set_note(e.to_string());
             return;
@@ -394,6 +395,10 @@ impl App {
                 cpu_tenths: 0,
             };
             return;
+        }
+        // The wizard may be open next to a panel that waits for a download.
+        if let Some(dir) = &self.dir {
+            self.settings.take_model(dir);
         }
         self.app.enabled = kbg_platform::app_enabled();
         let Some(usage) = kbg_platform::app_usage() else {

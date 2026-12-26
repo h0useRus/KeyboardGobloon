@@ -56,7 +56,7 @@ pub use selection::{
 };
 pub use system::{
     activate, allow_foreground, autostart, cpp_runtime, focus_window, free_space, front_window,
-    held_keys, set_autostart, system_accent, system_switch_keys,
+    held_keys, set_autostart, system_accent, system_switch_keys, window_open,
 };
 pub use tray::{
     app_enabled, notify_app, notify_input, notify_panel_closed, notify_recording,
