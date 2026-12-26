@@ -24,9 +24,29 @@ fn main() {
                 "Copyright (c) 2026 Denis Ibragimov. MIT License.",
             )
             .set("ProductVersion", &version);
+        res.set_manifest(MANIFEST);
         res.compile().expect("failed to embed Windows resources");
+        // Loaded at their first use (the language mark, the password check): each DLL takes memory
+        // of its own from the start.
+        if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
+            for dll in ["ole32", "combase", "oleaut32", "oleacc"] {
+                println!("cargo:rustc-link-arg-bins=/DELAYLOAD:{dll}.dll");
+            }
+            println!("cargo:rustc-link-arg-bins=delayimp.lib");
+        }
     }
 }
+
+/// Windows' newer heap (Windows 10 2004 and later) keeps less freed memory.
+const MANIFEST: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <application xmlns="urn:schemas-microsoft-com:asm.v3">
+    <windowsSettings>
+      <heapType xmlns="http://schemas.microsoft.com/SMI/2020/WindowsSettings">SegmentHeap</heapType>
+    </windowsSettings>
+  </application>
+</assembly>
+"#;
 
 /// The version CI sets; else, in a git checkout, the latest release tag and how far this build
 /// is from it (`0.1.0-alpha.4+3.g728daf5`); else the crate version.
