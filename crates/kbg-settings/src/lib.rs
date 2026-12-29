@@ -36,6 +36,10 @@ pub enum Action {
     EditText,
     /// Make the selected rough prompt ready for an AI assistant, with the same model.
     OptimizePrompt,
+    /// Translate the selected text, with the same model.
+    Translate,
+    /// Copy the text in a box drawn on the screen (Windows' own text recognition).
+    ScreenText,
     /// Fix the typo in the last word, or put back the word a fix changed.
     FixTypo,
     /// Pause or resume Keyboard Gobloon (the hotkey itself keeps working).
@@ -93,7 +97,7 @@ impl PasteAs {
 }
 
 impl Action {
-    pub const ALL: [Action; 16] = [
+    pub const ALL: [Action; 18] = [
         Action::SwitchLayout,
         Action::ConvertLast,
         Action::ConvertSelection,
@@ -101,6 +105,8 @@ impl Action {
         Action::Transliterate,
         Action::EditText,
         Action::OptimizePrompt,
+        Action::Translate,
+        Action::ScreenText,
         Action::FixTypo,
         Action::Paste(PasteAs::Plain),
         Action::Paste(PasteAs::Markdown),
@@ -141,6 +147,12 @@ pub struct Hotkeys {
     /// No keys until the user gives it some: the window of `edit_text` has it on a tab.
     #[serde(with = "hotkey::text")]
     pub optimize_prompt: Option<Hotkey>,
+    /// No keys until the user gives it some: a tab of the same window.
+    #[serde(with = "hotkey::text")]
+    pub translate: Option<Hotkey>,
+    /// No keys until the user gives it some.
+    #[serde(with = "hotkey::text")]
+    pub screen_text: Option<Hotkey>,
     #[serde(with = "hotkey::text")]
     pub toggle_enabled: Option<Hotkey>,
     /// No keys until the user gives it some: typos are fixed as words end.
@@ -195,6 +207,8 @@ impl Hotkeys {
         transliterate: None,
         edit_text: None,
         optimize_prompt: None,
+        translate: None,
+        screen_text: None,
         toggle_enabled: None,
         fix_typo: None,
         paste_plain: None,
@@ -215,6 +229,8 @@ impl Hotkeys {
             Action::Transliterate => self.transliterate,
             Action::EditText => self.edit_text,
             Action::OptimizePrompt => self.optimize_prompt,
+            Action::Translate => self.translate,
+            Action::ScreenText => self.screen_text,
             Action::ToggleEnabled => self.toggle_enabled,
             Action::FixTypo => self.fix_typo,
             Action::Paste(PasteAs::Plain) => self.paste_plain,
@@ -236,6 +252,8 @@ impl Hotkeys {
             Action::Transliterate => &mut self.transliterate,
             Action::EditText => &mut self.edit_text,
             Action::OptimizePrompt => &mut self.optimize_prompt,
+            Action::Translate => &mut self.translate,
+            Action::ScreenText => &mut self.screen_text,
             Action::ToggleEnabled => &mut self.toggle_enabled,
             Action::FixTypo => &mut self.fix_typo,
             Action::Paste(PasteAs::Plain) => &mut self.paste_plain,
@@ -342,6 +360,52 @@ impl PromptTarget {
     }
 }
 
+/// A language to translate into: those with a language pack.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    #[default]
+    En,
+    Ru,
+    Es,
+    Fr,
+    De,
+    Pl,
+    Ar,
+    Fa,
+}
+
+impl Language {
+    pub const ALL: [Language; 8] = [
+        Language::En,
+        Language::Ru,
+        Language::Es,
+        Language::Fr,
+        Language::De,
+        Language::Pl,
+        Language::Ar,
+        Language::Fa,
+    ];
+
+    /// Its code, as in settings.gob; its name is `language-<id>` in the translations.
+    pub fn id(self) -> &'static str {
+        match self {
+            Language::En => "en",
+            Language::Ru => "ru",
+            Language::Es => "es",
+            Language::Fr => "fr",
+            Language::De => "de",
+            Language::Pl => "pl",
+            Language::Ar => "ar",
+            Language::Fa => "fa",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|l| l.id() == id)
+    }
+}
+
 /// Where the language model for selected text runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -443,6 +507,11 @@ pub struct Settings {
     pub tray_icon: TrayIcon,
     /// The last one picked in the window with the selected text.
     pub prompt_target: PromptTarget,
+    /// Selected text is translated into this language, the last one picked...
+    pub translate_to: Language,
+    /// ...and text that is in it already into this one; none = the user's own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub translate_back: Option<Language>,
     /// Where the language model runs; none until the user chose.
     pub ai_service: Option<AiService>,
     /// The online model's name.
@@ -486,6 +555,8 @@ impl Default for Settings {
             lock_overlay_corner: Corner::default(),
             tray_icon: TrayIcon::default(),
             prompt_target: PromptTarget::default(),
+            translate_to: Language::default(),
+            translate_back: None,
             ai_service: None,
             ai_model: String::new(),
             ai_address: String::new(),
@@ -629,6 +700,12 @@ impl Settings {
         if let Some(Ok(v)) = field("prompt_target").map(toml::Value::try_into) {
             settings.prompt_target = v;
         }
+        if let Some(Ok(v)) = field("translate_to").map(toml::Value::try_into) {
+            settings.translate_to = v;
+        }
+        if let Some(Ok(v)) = field("translate_back").map(toml::Value::try_into) {
+            settings.translate_back = Some(v);
+        }
         if let Some(Ok(v)) = field("ai_service").map(toml::Value::try_into) {
             settings.ai_service = Some(v);
         }
@@ -711,6 +788,8 @@ mod tests {
             lock_overlay_corner: Corner::TopCenter,
             tray_icon: TrayIcon::FlagKey,
             prompt_target: PromptTarget::ChatGpt,
+            translate_to: Language::De,
+            translate_back: Some(Language::Fa),
             ai_service: Some(AiService::OpenAi),
             ai_model: "a-model".into(),
             ai_address: "http://localhost:1/v1".into(),

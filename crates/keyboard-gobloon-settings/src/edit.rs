@@ -12,22 +12,26 @@ use eframe::egui::{self, RichText, Vec2, text::LayoutJob};
 use gob_i18n::I18n;
 use gob_ui::{Reveal, RevealFrom, icon as glyph};
 use kbg_platform::{Pasted, ScreenRect};
-use kbg_settings::{AiService, Settings};
+use kbg_settings::{AiService, Language, Settings};
 
 use crate::download::{self, Download};
 use crate::model::{Answer, Model, State};
 use crate::model_view;
 use crate::online::Service;
 use crate::prompt::{self, Parts, Target};
+use crate::rtl;
+use crate::translate;
 
 /// The command line flag.
 pub const FLAG: &str = "--edit";
 /// After [`FLAG`]: open with the prompt for an AI assistant.
 const PROMPT: &str = "prompt";
+/// After [`FLAG`]: open with the translation.
+const TRANSLATE: &str = "translate";
 /// Not the panel's title, by which the app finds the panel.
 const TITLE: &str = "Keyboard Gobloon: text";
 const RULES: &str = include_str!("edit.toml");
-const SIZE: Vec2 = Vec2::new(640.0, 360.0);
+const SIZE: Vec2 = Vec2::new(760.0, 360.0);
 /// Between the popup and the line of the text cursor, in points.
 const GAP: f32 = 8.0;
 /// The model takes the text and its result together (model.rs, CONTEXT).
@@ -46,17 +50,20 @@ enum Style {
     Professional,
     Friendly,
     Shorter,
+    /// Not a style either: the text in another language (translate.rs).
+    Translate,
     /// Not a style: the text is a rough prompt, made ready for an AI assistant.
     Prompt,
 }
 
 impl Style {
-    const ALL: [Style; 6] = [
+    const ALL: [Style; 7] = [
         Style::Fix,
         Style::Rephrase,
         Style::Professional,
         Style::Friendly,
         Style::Shorter,
+        Style::Translate,
         Style::Prompt,
     ];
 
@@ -68,6 +75,7 @@ impl Style {
             Style::Professional => "professional",
             Style::Friendly => "friendly",
             Style::Shorter => "shorter",
+            Style::Translate => TRANSLATE,
             Style::Prompt => PROMPT,
         }
     }
@@ -79,6 +87,7 @@ impl Style {
             Style::Professional => glyph::BRIEFCASE,
             Style::Friendly => glyph::SMILEY,
             Style::Shorter => glyph::SCISSORS,
+            Style::Translate => glyph::TRANSLATE,
             Style::Prompt => glyph::ROBOT,
         }
     }
@@ -205,6 +214,8 @@ struct Popup {
     style: Style,
     /// Whom the prompt is for.
     target_ai: Target,
+    /// The language of the translation.
+    language: Language,
     /// Finished answers stay for a switch back; an unfinished one ends with a switch away.
     answers: HashMap<Style, Answer>,
     /// The window to give the result to.
@@ -268,6 +279,21 @@ impl Popup {
         }
     }
 
+    /// Translates into `language` instead; the pick is kept for the next text like this one.
+    fn pick_language(&mut self, language: Language, ctx: &egui::Context) {
+        if self.language == language {
+            return;
+        }
+        self.language = language;
+        if let Some(dir) = &self.dir {
+            let mut settings = Settings::load(dir);
+            translate::remember(&mut settings, &self.source, language);
+            let _ = settings.save(dir);
+        }
+        self.answers.remove(&Style::Translate);
+        self.choose(Style::Translate, ctx);
+    }
+
     /// Loads the model and starts with the picked style.
     fn begin(&mut self, ctx: &egui::Context) {
         let load = |dir: &Path| Model::start(dir, &Settings::load(dir));
@@ -324,6 +350,8 @@ impl Popup {
             let text = self.text();
             let answer = if style == Style::Prompt {
                 model.ask_messages(prompt::messages(&text, russian(&text)), &text, ctx)
+            } else if style == Style::Translate {
+                model.ask(&translate::rule(RULES, self.language), &text, ctx)
             } else {
                 model.ask(&rule(style, &text), &text, ctx)
             };
@@ -356,6 +384,12 @@ impl Popup {
             let at = Target::ALL.iter().position(|&t| t == self.target_ai);
             let step = if down { 1 } else { Target::ALL.len() - 1 };
             self.pick_target(Target::ALL[(at.unwrap_or(0) + step) % Target::ALL.len()]);
+        }
+        if self.style == Style::Translate && self.problem.is_none() && up != down {
+            let at = Language::ALL.iter().position(|&l| l == self.language);
+            let step = if down { 1 } else { Language::ALL.len() - 1 };
+            let next = (at.unwrap_or(0) + step) % Language::ALL.len();
+            self.pick_language(Language::ALL[next], ctx);
         }
         if copy {
             self.copy(ctx);
@@ -413,6 +447,28 @@ impl Popup {
                 }
             });
         }
+        if self.style == Style::Translate && self.problem.is_none() {
+            self.languages(ui);
+        }
+    }
+
+    /// The language of the translation.
+    fn languages(&mut self, ui: &mut egui::Ui) {
+        let name = |l: Language| self.i18n.tr(&format!("language-{}", l.id()));
+        let mut picked = self.language;
+        ui.add_space(gob_ui::SPACE_XS);
+        ui.horizontal(|ui| {
+            ui.set_min_height(gob_ui::TOOLBAR_BUTTON);
+            ui.label(RichText::new(self.i18n.tr("edit-translate-into")).weak());
+            egui::ComboBox::from_id_salt("translate-into")
+                .selected_text(name(picked))
+                .show_ui(ui, |ui| {
+                    for language in Language::ALL {
+                        ui.selectable_value(&mut picked, language, name(language));
+                    }
+                });
+        });
+        self.pick_language(picked, ui.ctx());
     }
 
     /// The result, or how far it is.
@@ -470,10 +526,11 @@ impl Popup {
             return;
         }
         let text = as_in_source(self.source.trim(), &self.result_of(answer));
-        let doubtful = if prompt && state == State::Done {
-            prompt::doubtful(&self.source, &text)
-        } else {
-            Vec::new()
+        let doubtful = match self.style {
+            _ if state != State::Done => Vec::new(),
+            Style::Prompt => prompt::doubtful(&self.source, &text),
+            Style::Translate => translate::doubtful(&self.source, &text),
+            _ => Vec::new(),
         };
         let font = egui::TextStyle::Body.resolve(ui.style());
         let plain = ui.visuals().text_color();
@@ -491,7 +548,13 @@ impl Popup {
         egui::ScrollArea::vertical()
             .auto_shrink(false)
             .show(ui, |ui| {
-                ui.add(egui::Label::new(job).wrap());
+                if text.lines().any(rtl::is_rtl) {
+                    for line in text.lines() {
+                        right_to_left(ui, line, &font, plain);
+                    }
+                } else {
+                    ui.add(egui::Label::new(job).wrap());
+                }
                 if state == State::Done && self.style == Style::Fix && text == self.source.trim() {
                     ui.add_space(gob_ui::SPACE_S);
                     weak(ui, "edit-no-mistakes");
@@ -499,7 +562,14 @@ impl Popup {
                 if !doubtful.is_empty() {
                     ui.add_space(gob_ui::SPACE_S);
                     let words = [("words", doubtful.join(", ").into())];
-                    let text = self.i18n.trf("edit-prompt-check", &words);
+                    let text = self.i18n.trf(
+                        if prompt {
+                            "edit-prompt-check"
+                        } else {
+                            "edit-translate-check"
+                        },
+                        &words,
+                    );
                     ui.label(
                         RichText::new(format!("{}  {text}", glyph::WARNING))
                             .small()
@@ -584,6 +654,25 @@ impl eframe::App for Popup {
     }
 }
 
+/// One line of a text with Arabic or Persian in it, as it is read. Not to be selected with the
+/// mouse: its words stand in another order than in the text.
+fn right_to_left(ui: &mut egui::Ui, line: &str, font: &egui::FontId, color: egui::Color32) {
+    if !rtl::is_rtl(line) {
+        ui.add(egui::Label::new(line).wrap());
+        return;
+    }
+    let measure = |t: &str| {
+        let galley = ui.painter().layout_no_wrap(t.into(), font.clone(), color);
+        galley.size().x
+    };
+    let shown = rtl::lines(line, ui.available_width(), measure);
+    ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| {
+        for part in shown {
+            ui.add(egui::Label::new(part).extend().selectable(false));
+        }
+    });
+}
+
 /// The selected text of the program in front.
 fn selection() -> Option<String> {
     let mut selected = None;
@@ -635,6 +724,8 @@ pub fn run() -> eframe::Result {
     let source = sample.clone().or_else(selection).unwrap_or_default();
     let style = if std::env::args().any(|a| a == PROMPT) {
         Style::Prompt
+    } else if std::env::args().any(|a| a == TRANSLATE) {
+        Style::Translate
     } else {
         Style::Fix
     };
@@ -692,6 +783,7 @@ pub fn run() -> eframe::Result {
                 Some(name) => name.to_string(),
                 None => settings.ai_address.clone(),
             });
+            let language = translate::target(&settings, &source);
             let mut popup = Popup {
                 i18n,
                 source,
@@ -702,6 +794,7 @@ pub fn run() -> eframe::Result {
                 service,
                 style,
                 target_ai: settings.prompt_target,
+                language,
                 answers: HashMap::new(),
                 target,
                 replacing: false,
@@ -742,7 +835,10 @@ mod tests {
 
     #[test]
     fn every_style_has_a_rule_and_its_language() {
-        for style in Style::ALL.into_iter().filter(|s| *s != Style::Prompt) {
+        for style in Style::ALL
+            .into_iter()
+            .filter(|s| !matches!(s, Style::Prompt | Style::Translate))
+        {
             let ru = rule(style, "Привет, как дела");
             assert!(ru.ends_with("Russian too."), "{ru}");
             let en = rule(style, "Hello there");
@@ -793,6 +889,6 @@ mod tests {
         let caret = |x, y| ScreenRect { x, y, w: 1, h: 20 };
         assert_eq!(place(caret(100, 100), work, 1.0), (100.0, 128.0));
         // Above near the bottom, moved left at the right edge.
-        assert_eq!(place(caret(1900, 1000), work, 1.0), (1272.0, 632.0));
+        assert_eq!(place(caret(1900, 1000), work, 1.0), (1152.0, 632.0));
     }
 }

@@ -48,6 +48,10 @@ pub enum Command {
     EditText,
     /// Offer the selected rough prompt made ready for an AI assistant.
     OptimizePrompt,
+    /// Offer the selected text in another language.
+    Translate,
+    /// Let the user draw a box on the screen and copy the text in it.
+    ScreenText,
     /// Paste the clipboard as something else ([`PasteAs`]).
     Paste(PasteAs),
 }
@@ -299,6 +303,8 @@ impl Engine {
             Action::Transliterate => vec![Command::Transliterate],
             Action::EditText => vec![Command::EditText],
             Action::OptimizePrompt => vec![Command::OptimizePrompt],
+            Action::Translate => vec![Command::Translate],
+            Action::ScreenText => vec![Command::ScreenText],
             Action::Paste(how) => vec![Command::Paste(how)],
             Action::ConvertLast | Action::FixTypo | Action::ToggleEnabled => Vec::new(),
         }

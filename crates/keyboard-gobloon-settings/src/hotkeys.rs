@@ -32,6 +32,8 @@ fn action_key(action: Action) -> &'static str {
         Action::Transliterate => "action-transliterate",
         Action::EditText => "action-edit-text",
         Action::OptimizePrompt => "action-optimize-prompt",
+        Action::Translate => "action-translate",
+        Action::ScreenText => "action-screen-text",
         Action::FixTypo => "action-fix-typo",
         Action::ToggleEnabled => "action-toggle-enabled",
         Action::Paste(PasteAs::Plain) => "action-paste-plain",
