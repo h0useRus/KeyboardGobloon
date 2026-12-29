@@ -15,6 +15,7 @@ mod overlay;
 mod panel;
 mod password;
 mod programs;
+mod region;
 mod secret;
 mod selection;
 mod system;
@@ -49,6 +50,7 @@ pub use panel::{
 };
 pub use password::PasswordFields;
 pub use programs::configure as set_program_layouts;
+pub use region::{pick_screen_part, show_notice};
 pub use secret::{delete as delete_secret, load as load_secret, save as save_secret};
 pub use selection::{
     clipboard_html, clipboard_image, clipboard_text, copy_text, paste, paste_plain,

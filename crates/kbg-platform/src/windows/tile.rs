@@ -197,7 +197,7 @@ fn present(window: HWND, picture: &Picture, x: i32, y: i32) -> bool {
 ///
 /// # Safety
 /// `dc` must be a valid memory DC; the caller deletes the bitmap.
-unsafe fn dib(
+pub(super) unsafe fn dib(
     dc: HDC,
     width: i32,
     height: i32,

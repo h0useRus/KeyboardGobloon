@@ -44,7 +44,8 @@ transliterate, and each program's layout if you turn that on, are remembered in 
 kept in the settings file. Links in the *About* tab open in the web browser
 only when you click them. The paste actions read the clipboard only when you press their keys; the
 ones that paste a file write it to `%TEMP%\KeyboardGobloon-paste`, and text in a picture is recognized
-by Windows on the computer.
+by Windows on the computer. *Copy the text in a part of the screen* takes a picture of the screens only when you
+press its keys; it stays in memory until you have drawn the box, and is never saved or sent.
 
 Network access happens only in four cases, the first two only to this project's GitHub releases:
 

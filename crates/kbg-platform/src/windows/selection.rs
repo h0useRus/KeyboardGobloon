@@ -88,24 +88,27 @@ impl Clipboard {
         }
     }
 
-    fn set_text(&self, text: &str) {
+    fn set_text(&self, text: &str) -> bool {
         let units: Vec<u16> = text.encode_utf16().chain([0]).collect();
         // SAFETY: the clipboard is open; the memory is filled before it is handed over, and
         // belongs to the clipboard afterwards.
         unsafe {
             let _ = EmptyClipboard();
             let Ok(memory) = GlobalAlloc(GMEM_MOVEABLE, units.len() * 2) else {
-                return;
+                return false;
             };
             let ptr = GlobalLock(memory) as *mut u16;
             if ptr.is_null() {
-                return;
+                return false;
             }
             std::ptr::copy_nonoverlapping(units.as_ptr(), ptr, units.len());
             let _ = GlobalUnlock(memory);
-            let _ = SetClipboardData(u32::from(CF_UNICODETEXT.0), Some(HANDLE(memory.0)));
+            if SetClipboardData(u32::from(CF_UNICODETEXT.0), Some(HANDLE(memory.0))).is_err() {
+                return false;
+            }
         }
         self.keep_private();
+        true
     }
 
     /// Keeps what we put there out of the clipboard history (Win+V) and its cloud sync: it is a
@@ -173,11 +176,9 @@ pub fn paste_plain() {
     paste(|| clipboard_text().map(Pasted::Text), false);
 }
 
-/// Puts `text` on the clipboard.
-pub fn copy_text(text: &str) {
-    if let Some(clipboard) = Clipboard::open() {
-        clipboard.set_text(text);
-    }
+/// Puts `text` on the clipboard; false when another program holds it.
+pub fn copy_text(text: &str) -> bool {
+    Clipboard::open().is_some_and(|clipboard| clipboard.set_text(text))
 }
 
 /// The clipboard's text.
@@ -253,7 +254,9 @@ fn paste_now(content: impl FnOnce() -> Option<Pasted>) {
             log::info!("clipboard too large to keep: the pasted content stays on it");
         }
         match &content {
-            Pasted::Text(text) => clipboard.set_text(text),
+            Pasted::Text(text) => {
+                clipboard.set_text(text);
+            }
             Pasted::Files(files) => clipboard.set_files(files),
         }
         saved
@@ -454,7 +457,9 @@ pub fn transform(change: impl FnOnce(&str) -> Option<String>) {
     }
     if let Some(clipboard) = Clipboard::open() {
         match &saved {
-            Some(text) => clipboard.set_text(text),
+            Some(text) => {
+                clipboard.set_text(text);
+            }
             None => log::info!("clipboard held no text before: the copied selection stays on it"),
         }
     }

@@ -143,6 +143,11 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   lines (prompt.toml), `Parts::build` makes the Claude (XML tags), ChatGPT (Markdown headings) or Gemini (short list)
   version from them, so one answer serves all three (setting `prompt_target`); pasted text comes from the source, what the
   model dropped is put back in the user's words (`Parts::finished`), lost or made-up numbers are named (`doubtful`).
+  translate.rs = its Translate tab (`--edit translate` = `Action::Translate`, no default keys; 8 languages, `kbg_settings::Language`): goes into
+  `translate_to`, text already in it into `translate_back` or the user's own (`remember` keeps a pick for that direction); rules `translate*` in
+  edit.toml, never `common` (it keeps the language); `doubtful` names numbers that differ; measured by `measure_translations` with
+  tools/prompt-eval/translate.toml (2026-12-29: 45/48; weak: idioms, Arabic grammar). rtl.rs = Arabic and Persian lines
+  turned for showing (egui puts words left to right).
   setup.rs = `--setup`: a normal window (it stays open while the user gets a key in the browser) where the user chooses the model
   (setting `ai_service`, none until chosen; the popup opens it then): on this computer, or online.rs = OpenAI, Claude, Gemini or a custom address
   (`ai_model`, `ai_address`) with the user's key: Claude over its own Messages API, the others over chat completions; saved only after a test
@@ -161,10 +166,14 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   gave up; the views follow the files' sizes. The engine needs the Visual C++ runtime (`cpp_runtime`), asked first. Debug builds
   show `KEYBOARD_GOBLOON_TEXT` instead of a selection. Models and the text rules are measured by
   `python -I tools/prompt-eval/eval.py` (quality | text | speed; its templates/ are only for comparing models). paste.rs = `--paste <id>` without a window: HTML Format -> Markdown (htmd),
-  JSON / XML (quick-xml) / CSV-TSV tables -> JSON, files in %TEMP%\KeyboardGobloon-paste, DIB/PNG -> png, OCR. Saves on every change and posts
+  JSON / XML (quick-xml) / CSV-TSV tables -> JSON, files in %TEMP%\KeyboardGobloon-paste, DIB/PNG -> png, OCR. screen_text.rs = `--screen-text` (`Action::ScreenText`, no default keys): kbg-platform
+  region.rs freezes all screens, the user draws a box, ocr.rs reads it (one installed engine per script, the reading with enough letters of its
+  own wins; small text again at twice the size), the text goes to the clipboard and a tile says so. Saves on every change and posts
   `KeyboardGobloon.reload` to the app's hidden window (class `KeyboardGobloon.tray`). `KEYBOARD_GOBLOON_DEMO=1` = a
   normal window with a made-up app state, nothing saved; debug builds open the view in `KEYBOARD_GOBLOON_VIEW` =
-  home | hotkeys | words | general | apps | about (screenshots: PrintWindow, never clicks)
+  home | hotkeys | words | general | apps | about (screenshots: PrintWindow, never clicks). gob-ui `StarPrompt` = the box
+  asking for a GitHub star when the panel is activated, a week after the first use; "Next time" = a week later, opening the page = never again. It keeps that in `star.gob` in the data folder, never in settings.gob
+  (screenshot: the demo with `KEYBOARD_GOBLOON_VIEW=star`)
 
 ## Rules
 - **No AI attribution, ever** (the user's top rule): no "Co-Authored-By: Claude", no "Generated with Claude Code",

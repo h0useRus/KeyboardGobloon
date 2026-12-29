@@ -62,9 +62,8 @@ fn split(source: &str) -> (&str, &str) {
     (source, "")
 }
 
-/// The language of a prompt that is neither Russian nor English, by its commonest words. The
-/// examples would pull it into English.
-fn other_language(text: &str) -> Option<(&'static str, &'static str)> {
+/// How many of the commonest words of each language with Latin letters `text` has, and of English.
+pub fn common_words(text: &str) -> ([(&'static str, &'static str, usize); 4], usize) {
     const WORDS: [(&str, &str, &[&str]); 4] = [
         (
             "de",
@@ -103,6 +102,21 @@ fn other_language(text: &str) -> Option<(&'static str, &'static str)> {
         "the", "is", "to", "of", "for", "my", "i", "and", "in", "it", "with", "how", "what", "me",
         "not", "this", "on",
     ];
+    let low = text.to_lowercase();
+    let count = |list: &[&str]| {
+        low.split(|c: char| !c.is_alphabetic())
+            .filter(|w| list.contains(w))
+            .count()
+    };
+    (
+        WORDS.map(|(code, name, list)| (code, name, count(list))),
+        count(ENGLISH),
+    )
+}
+
+/// The language of a prompt that is neither Russian nor English, by its commonest words. The
+/// examples would pull it into English.
+fn other_language(text: &str) -> Option<(&'static str, &'static str)> {
     if text
         .to_lowercase()
         .contains(|c: char| ('а'..='ґ').contains(&c))
@@ -115,17 +129,9 @@ fn other_language(text: &str) -> Option<(&'static str, &'static str)> {
     if text.contains(|c: char| ('ء'..='ي').contains(&c)) {
         return Some(("ar", "Arabic"));
     }
-    let low = text.to_lowercase();
-    let count = |list: &[&str]| {
-        low.split(|c: char| !c.is_alphabetic())
-            .filter(|w| list.contains(w))
-            .count()
-    };
-    let (language, most) = WORDS
-        .iter()
-        .map(|(code, name, list)| ((*code, *name), count(list)))
-        .max_by_key(|(_, n)| *n)?;
-    (most >= 2 && most > count(ENGLISH)).then_some(language)
+    let (languages, english) = common_words(text);
+    let (code, name, most) = languages.into_iter().max_by_key(|l| l.2)?;
+    (most >= 2 && most > english).then_some((code, name))
 }
 
 /// What the model is asked for the rough prompt `source` (with `\n` line ends).
@@ -485,6 +491,11 @@ fn exact(text: &str) -> BTreeSet<String> {
         })
         .map(str::to_lowercase)
         .collect()
+}
+
+/// Whether `word` names a day or a month, which a translation says in other letters.
+pub fn is_date(word: &str) -> bool {
+    DATES.iter().any(|d| word.starts_with(d))
 }
 
 /// The numbers the model may write as words.
