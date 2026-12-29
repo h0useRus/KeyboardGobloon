@@ -8,7 +8,7 @@ use kbg_settings::UpdateChannel;
 use crate::update::UpdateState;
 use crate::{APP_NAME, App, VERSION};
 
-const REPO_URL: &str = "https://github.com/h0useRus/KeyboardGobloon";
+pub const REPO_URL: &str = "https://github.com/h0useRus/KeyboardGobloon";
 const SITE_URL: &str = "https://h0userus.github.io/keyboard-gobloon/";
 pub const DONATE_URL: &str = "https://www.paypal.com/paypalme/h0userus";
 /// The author's name is not translated.

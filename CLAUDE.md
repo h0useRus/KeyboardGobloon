@@ -171,7 +171,9 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   own wins; small text again at twice the size), the text goes to the clipboard and a tile says so. Saves on every change and posts
   `KeyboardGobloon.reload` to the app's hidden window (class `KeyboardGobloon.tray`). `KEYBOARD_GOBLOON_DEMO=1` = a
   normal window with a made-up app state, nothing saved; debug builds open the view in `KEYBOARD_GOBLOON_VIEW` =
-  home | hotkeys | words | general | apps | about (screenshots: PrintWindow, never clicks)
+  home | hotkeys | words | general | apps | about (screenshots: PrintWindow, never clicks). gob-ui `StarPrompt` = the box
+  asking for a GitHub star when the panel is activated, a week after the first use; "Next time" = a week later, opening the page = never again. It keeps that in `star.gob` in the data folder, never in settings.gob
+  (screenshot: the demo with `KEYBOARD_GOBLOON_VIEW=star`)
 
 ## Rules
 - **No AI attribution, ever** (the user's top rule): no "Co-Authored-By: Claude", no "Generated with Claude Code",
