@@ -18,14 +18,17 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
 };
-use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, VK_ESCAPE};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    GetAsyncKeyState, ReleaseCapture, SetCapture, VK_ESCAPE,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, FindWindowW, GetMessageW,
-    GetSystemMetrics, IDC_CROSS, LoadCursorW, MSG, PM_REMOVE, PeekMessageW, PostMessageW,
-    RegisterClassW, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
-    SW_SHOW, SetForegroundWindow, ShowWindow, WA_INACTIVE, WM_ACTIVATE, WM_APP, WM_ERASEBKGND,
-    WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_PAINT, WM_RBUTTONUP, WNDCLASSW,
-    WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, FindWindowW,
+    GetForegroundWindow, GetMessageW, GetSystemMetrics, IDC_CROSS, KillTimer, LoadCursorW, MSG,
+    PM_REMOVE, PeekMessageW, PostMessageW, PostQuitMessage, RegisterClassW, SM_CXVIRTUALSCREEN,
+    SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SW_SHOW, SetForegroundWindow,
+    SetTimer, ShowWindow, WA_INACTIVE, WM_ACTIVATE, WM_APP, WM_CLOSE, WM_DESTROY, WM_ERASEBKGND,
+    WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_PAINT, WM_RBUTTONUP, WM_TIMER,
+    WNDCLASSW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 use windows::core::{PCWSTR, w};
 
@@ -51,6 +54,8 @@ const RADIUS: f32 = 12.0;
 const GAP: f32 = 8.0;
 const NOTICE_MS: u32 = 1800;
 /// The tile's fade and a little more.
+const ESC_TIMER: usize = 1;
+const ESC_EVERY_MS: u32 = 30;
 const FADE_WAIT: Duration = Duration::from_millis(400);
 
 /// A bitmap in memory with its own DC.
@@ -216,6 +221,11 @@ fn run(x: i32, y: i32, w: i32, h: i32, before: isize) -> Option<Ending> {
         .ok()?;
         let _ = ShowWindow(window, SW_SHOW);
         let _ = SetForegroundWindow(window);
+        if GetForegroundWindow() != window {
+            // Windows kept the other program in front: Esc goes there, so it is looked for here
+            // until a click brings this window to the front.
+            SetTimer(Some(window), ESC_TIMER, ESC_EVERY_MS, None);
+        }
         let mut msg = MSG::default();
         let mut ending = None;
         while GetMessageW(&mut msg, None, 0, 0).0 > 0 {
@@ -277,7 +287,16 @@ unsafe extern "system" fn window_proc(
                     Ending::Picked.post(window);
                 }
             }
-            WM_RBUTTONUP => Ending::Cancelled.post(window),
+            // Alt+F4 too: the window goes only after the loop has ended.
+            WM_RBUTTONUP | WM_CLOSE => Ending::Cancelled.post(window),
+            WM_TIMER => {
+                if GetForegroundWindow() == window {
+                    let _ = KillTimer(Some(window), ESC_TIMER);
+                } else if GetAsyncKeyState(i32::from(VK_ESCAPE.0)) < 0 {
+                    Ending::Cancelled.post(window);
+                }
+            }
+            WM_DESTROY => PostQuitMessage(0),
             WM_KEYDOWN if wparam.0 == usize::from(VK_ESCAPE.0) => Ending::Cancelled.post(window),
             WM_ACTIVATE if (wparam.0 & 0xffff) as u32 == WA_INACTIVE => Ending::Left.post(window),
             WM_ERASEBKGND => return LRESULT(1),

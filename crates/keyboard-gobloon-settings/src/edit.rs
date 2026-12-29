@@ -40,6 +40,8 @@ const MAX_CHARS: usize = 6000;
 const MAX_COMPARED: usize = 1500;
 /// How long the program gets to come back to the front before the result is pasted.
 const RETURN_WAIT: Duration = Duration::from_secs(1);
+/// After a language was picked, before the text is sent.
+const PICK_WAIT: Duration = Duration::from_millis(400);
 /// VK_RETURN
 const ENTER: u16 = 0x0D;
 
@@ -216,6 +218,8 @@ struct Popup {
     target_ai: Target,
     /// The language of the translation.
     language: Language,
+    /// Picked just now: translated and kept from then on.
+    language_due: Option<Instant>,
     /// Finished answers stay for a switch back; an unfinished one ends with a switch away.
     answers: HashMap<Style, Answer>,
     /// The window to give the result to.
@@ -280,18 +284,36 @@ impl Popup {
     }
 
     /// Translates into `language` instead; the pick is kept for the next text like this one.
+    /// Asked and saved a moment later, so stepping through the list with the keys sends only the last one.
     fn pick_language(&mut self, language: Language, ctx: &egui::Context) {
         if self.language == language {
             return;
         }
         self.language = language;
+        self.answers.remove(&Style::Translate);
+        self.language_due = Some(Instant::now() + PICK_WAIT);
+        ctx.request_repaint_after(PICK_WAIT);
+    }
+
+    /// Goes on with the picked language once no other followed.
+    fn translate_when_picked(&mut self, ctx: &egui::Context) {
+        let Some(due) = self.language_due else {
+            return;
+        };
+        let left = due.saturating_duration_since(Instant::now());
+        if !left.is_zero() {
+            ctx.request_repaint_after(left);
+            return;
+        }
+        self.language_due = None;
         if let Some(dir) = &self.dir {
             let mut settings = Settings::load(dir);
-            translate::remember(&mut settings, &self.source, language);
+            translate::remember(&mut settings, &self.source, self.language);
             let _ = settings.save(dir);
         }
-        self.answers.remove(&Style::Translate);
-        self.choose(Style::Translate, ctx);
+        if self.style == Style::Translate {
+            self.choose(Style::Translate, ctx);
+        }
     }
 
     /// Loads the model and starts with the picked style.
@@ -371,7 +393,8 @@ impl Popup {
                 i.key_pressed(egui::Key::Escape),
             )
         });
-        if esc {
+        // With the list of languages open, Esc closes only that.
+        if esc && !egui::Popup::is_any_open(ctx) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
         if self.problem.is_none() && left != right {
@@ -401,8 +424,10 @@ impl Popup {
 
     fn copy(&self, ctx: &egui::Context) {
         if let Some(text) = self.finished() {
-            kbg_platform::copy_text(&text);
-            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            // Busy: the window stays, to try again.
+            if kbg_platform::copy_text(&text) {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
         }
     }
 
@@ -535,25 +560,20 @@ impl Popup {
         let font = egui::TextStyle::Body.resolve(ui.style());
         let plain = ui.visuals().text_color();
         let accent = gob_ui::accent(ui);
-        let mut job = LayoutJob::default();
         let compared = if state == State::Done && self.style == Style::Fix {
             changes(&self.source, &text)
         } else {
             vec![(text.as_str(), false)]
         };
-        for (piece, new) in &compared {
-            let color = if *new { accent } else { plain };
-            job.append(piece, 0.0, egui::TextFormat::simple(font.clone(), color));
-        }
         egui::ScrollArea::vertical()
             .auto_shrink(false)
             .show(ui, |ui| {
                 if text.lines().any(rtl::is_rtl) {
-                    for line in text.lines() {
-                        right_to_left(ui, line, &font, plain);
+                    for line in by_line(&compared) {
+                        right_to_left(ui, &line, &font, [plain, accent]);
                     }
                 } else {
-                    ui.add(egui::Label::new(job).wrap());
+                    ui.add(egui::Label::new(marked(&compared, &font, [plain, accent])).wrap());
                 }
                 if state == State::Done && self.style == Style::Fix && text == self.source.trim() {
                     ui.add_space(gob_ui::SPACE_S);
@@ -621,6 +641,7 @@ impl eframe::App for Popup {
             _ => {}
         }
         self.keys(&ctx);
+        self.translate_when_picked(&ctx);
         let frame = egui::Frame::central_panel(root.style())
             .inner_margin(egui::Margin::same(gob_ui::SPACE_M as i8));
         self.reveal.frame(&ctx).show(root, |root| {
@@ -654,21 +675,67 @@ impl eframe::App for Popup {
     }
 }
 
+/// `pieces` in the first colour, the new ones in the second.
+fn marked<T: AsRef<str>>(
+    pieces: &[rtl::Word<T>],
+    font: &egui::FontId,
+    [plain, accent]: [egui::Color32; 2],
+) -> LayoutJob {
+    let mut job = LayoutJob::default();
+    for (piece, new) in pieces {
+        let color = if *new { accent } else { plain };
+        let format = egui::TextFormat::simple(font.clone(), color);
+        job.append(piece.as_ref(), 0.0, format);
+    }
+    job
+}
+
+/// `pieces` split where the lines end, without the line ends.
+fn by_line<'a>(pieces: &[rtl::Word<&'a str>]) -> Vec<Vec<rtl::Word<&'a str>>> {
+    let mut lines = vec![Vec::new()];
+    for (piece, new) in pieces {
+        for (i, part) in piece.split('\n').enumerate() {
+            if i > 0 {
+                lines.push(Vec::new());
+            }
+            if let Some(line) = lines.last_mut() {
+                line.push((part.trim_end_matches('\r'), *new));
+            }
+        }
+    }
+    lines
+}
+
 /// One line of a text with Arabic or Persian in it, as it is read. Not to be selected with the
 /// mouse: its words stand in another order than in the text.
-fn right_to_left(ui: &mut egui::Ui, line: &str, font: &egui::FontId, color: egui::Color32) {
-    if !rtl::is_rtl(line) {
-        ui.add(egui::Label::new(line).wrap());
+fn right_to_left(
+    ui: &mut egui::Ui,
+    line: &[rtl::Word<&str>],
+    font: &egui::FontId,
+    colors: [egui::Color32; 2],
+) {
+    let whole: String = line.iter().map(|p| p.0).collect();
+    if !rtl::is_rtl(&whole) {
+        ui.add(egui::Label::new(marked(line, font, colors)).wrap());
         return;
     }
     let measure = |t: &str| {
-        let galley = ui.painter().layout_no_wrap(t.into(), font.clone(), color);
+        let galley = ui
+            .painter()
+            .layout_no_wrap(t.into(), font.clone(), colors[0]);
         galley.size().x
     };
-    let shown = rtl::lines(line, ui.available_width(), measure);
+    let words: Vec<rtl::Word<&str>> = line
+        .iter()
+        .flat_map(|(piece, new)| piece.split_whitespace().map(|w| (w, *new)))
+        .collect();
+    let shown = rtl::lines(&words, ui.available_width(), measure);
     ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| {
-        for part in shown {
-            ui.add(egui::Label::new(part).extend().selectable(false));
+        for mut part in shown {
+            let last = part.len().saturating_sub(1);
+            part.iter_mut().take(last).for_each(|w| w.0.push(' '));
+            let job = marked(&part, font, colors);
+            ui.add(egui::Label::new(job).extend().selectable(false));
         }
     });
 }
@@ -795,6 +862,7 @@ pub fn run() -> eframe::Result {
                 style,
                 target_ai: settings.prompt_target,
                 language,
+                language_due: None,
                 answers: HashMap::new(),
                 target,
                 replacing: false,
@@ -857,6 +925,19 @@ mod tests {
         assert_eq!(untagged("<text>\nA\n</text>"), "A");
         // A tag of the text itself stays.
         assert_eq!(untagged("<b>A</b>"), "<b>A</b>");
+    }
+
+    #[test]
+    fn marked_pieces_are_split_at_the_line_ends() {
+        let lines = by_line(&changes("a b\nc", "a x\r\nc d"));
+        let text = |l: &[(&str, bool)]| l.iter().map(|p| p.0).collect::<String>();
+        assert_eq!(lines.len(), 2);
+        assert_eq!(
+            (text(&lines[0]), text(&lines[1])),
+            ("a x".into(), "c d".into())
+        );
+        assert!(lines[0].contains(&("x", true)) && lines[1].contains(&("d", true)));
+        assert_eq!(by_line(&[("a\n\nb", false)]).len(), 3);
     }
 
     #[test]

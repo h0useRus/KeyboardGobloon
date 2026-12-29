@@ -278,5 +278,6 @@ edit-copy = Copy
 # The text in a part of the screen
 screen-text-hint = Draw a box around the text. Esc cancels.
 screen-text-copied = Copied: { $text }
+screen-text-busy = Another program is using the clipboard. Try again.
 screen-text-none = No text found there.
 screen-text-failed = The text could not be read: { $problem }

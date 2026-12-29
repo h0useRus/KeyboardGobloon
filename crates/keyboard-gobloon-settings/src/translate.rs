@@ -8,7 +8,7 @@ use kbg_settings::{Language, Settings};
 
 use crate::prompt;
 
-/// The language of `text` by its letters and commonest words; `None` without any letters.
+/// The language of `text` by its letters and commonest words; `None` when they do not tell.
 pub fn language_of(text: &str) -> Option<&'static str> {
     let words = |of: fn(char) -> bool| {
         text.split(|c: char| !c.is_alphabetic())
@@ -61,12 +61,25 @@ pub fn language_of(text: &str) -> Option<&'static str> {
         .max_by_key(|(_, score)| *score)?;
     // One word alone may be English too (`do`, `die`): it needs a letter English does not have.
     let least = if text.is_ascii() { 2 } else { 1 };
-    Some(if best.1 >= least && best.1 > english {
-        best.0
+    let sure = low
+        .split(|c: char| !c.is_alphabetic())
+        .filter(|w| ENGLISH.contains(w))
+        .count();
+    if best.1 >= least && best.1 > english.max(sure) {
+        Some(best.0)
     } else {
-        "en"
-    })
+        // Italian and Swedish are neither.
+        (sure > 0).then_some("en")
+    }
 }
+
+/// English words that are no common word of another language, as `in`, `to` or `me` are.
+const ENGLISH: [&str; 40] = [
+    "the", "is", "of", "for", "my", "and", "it", "with", "how", "what", "not", "this", "you",
+    "are", "we", "have", "please", "thanks", "thank", "was", "be", "can", "will", "that", "your",
+    "from", "at", "hello", "where", "when", "there", "they", "he", "she", "don", "would", "could",
+    "about", "his", "our",
+];
 
 fn is_latin(c: char) -> bool {
     c.is_ascii_alphabetic() || ('\u{c0}'..='\u{17f}').contains(&c) && c.is_alphabetic()
@@ -166,7 +179,6 @@ mod tests {
                 "Votre compte sera fermé le 30 juin à moins que vous ne répondiez.",
                 "fr",
             ),
-            ("Do better", "en"),
             ("Dziękuję", "pl"),
             ("Très bien", "fr"),
             ("We met at the Café Müller near my office today", "en"),
@@ -175,7 +187,15 @@ mod tests {
         ] {
             assert_eq!(language_of(text), Some(code), "{text}");
         }
-        assert_eq!(language_of("12:30, 5 %"), None);
+        for unknown in [
+            "12:30, 5 %",
+            "Dove sei? Ci vediamo domani",
+            "Sono in ritardo",
+            "Hola amigo, gracias",
+            "Do better",
+        ] {
+            assert_eq!(language_of(unknown), None, "{unknown}");
+        }
     }
 
     #[test]
@@ -196,6 +216,12 @@ mod tests {
         // Picked for a Russian text.
         remember(&mut s, "Где отчёт?", Language::Fr);
         assert_eq!(choose(&s, ru, "Как дела?"), Language::Fr);
+        // Nobody knows which language that is: into the picked one, and a pick is kept.
+        let mut fresh = Settings::default();
+        let hola = "Hola amigo, gracias";
+        assert_eq!(choose(&fresh, Some(Language::En), hola), Language::En);
+        remember(&mut fresh, hola, Language::Ru);
+        assert_eq!(choose(&fresh, ru, hola), Language::Ru);
         // The text's own language is nothing to remember.
         let before = s.clone();
         remember(&mut s, "Где отчёт?", Language::Ru);

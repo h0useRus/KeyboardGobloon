@@ -146,7 +146,7 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   translate.rs = its Translate tab (`--edit translate` = `Action::Translate`, no default keys; 8 languages, `kbg_settings::Language`): goes into
   `translate_to`, text already in it into `translate_back` or the user's own (`remember` keeps a pick for that direction); rules `translate*` in
   edit.toml, never `common` (it keeps the language); `doubtful` names numbers that differ; measured by `measure_translations` with
-  tools/prompt-eval/translate.toml (2026-12-29: 46/48; weak: idioms, Arabic grammar). rtl.rs = Arabic and Persian lines
+  tools/prompt-eval/translate.toml (2026-12-29: 45/48; weak: idioms, Arabic grammar). rtl.rs = Arabic and Persian lines
   turned for showing (egui puts words left to right).
   setup.rs = `--setup`: a normal window (it stays open while the user gets a key in the browser) where the user chooses the model
   (setting `ai_service`, none until chosen; the popup opens it then): on this computer, or online.rs = OpenAI, Claude, Gemini or a custom address

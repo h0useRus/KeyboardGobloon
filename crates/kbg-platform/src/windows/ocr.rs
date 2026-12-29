@@ -8,11 +8,34 @@ use windows::Media::Ocr::OcrEngine;
 use windows::Security::Cryptography::CryptographicBuffer;
 use windows::Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize};
 
-/// Languages in letters of their own; the engines of all others read Latin ones.
-const OWN_LETTERS: [&str; 9] = ["ru", "uk", "bg", "be", "ar", "el", "ja", "ko", "zh"];
+/// Which letters are a language's own.
+type Letters = fn(char) -> bool;
+
+/// The letters of the language `tag` when they are not Latin; the engines of all others read
+/// each other's texts.
+fn own_letters(tag: &str) -> Option<Letters> {
+    let main = tag.split('-').next().unwrap_or_default();
+    match main {
+        "ru" | "uk" | "bg" | "be" | "mk" => Some(|c| ('\u{400}'..='\u{52f}').contains(&c)),
+        // Serbian is written in both.
+        _ if tag.contains("-Cyrl") => Some(|c| ('\u{400}'..='\u{52f}').contains(&c)),
+        "el" => Some(|c| ('\u{370}'..='\u{3ff}').contains(&c)),
+        "ar" => Some(|c| ('\u{600}'..='\u{6ff}').contains(&c)),
+        "ja" | "ko" | "zh" => Some(is_east_asian),
+        _ => None,
+    }
+}
+
+fn is_east_asian(c: char) -> bool {
+    ('\u{2e80}'..='\u{d7ff}').contains(&c) || ('\u{f900}'..='\u{ffef}').contains(&c)
+}
+
 /// This share of a reading in those letters makes it the right one. English read by the Russian
 /// engine has some too (`уои`), Russian about computers has many Latin ones.
 const SHARE: f32 = 0.3;
+/// A reading must have this much more of its own letters than one in a language the user has
+/// higher on the list: Russian and Ukrainian engines read each other's texts, with mistakes.
+const CLEARLY: f32 = 0.1;
 /// Lines lower than this (pixels) are read again at twice the size.
 const SMALL: f32 = 18.0;
 /// The engine finds nothing in a picture lower or narrower than about 40 pixels.
@@ -42,8 +65,10 @@ pub fn recognize_text(width: u32, height: u32, bgra: &[u8]) -> Result<String, St
     let reading = read(&picture)?;
     let small = reading.line_height > 0.0 && reading.line_height < SMALL || reading.text.is_empty();
     if small && picture.width * 2 <= max && picture.height * 2 <= max {
-        let larger = read(&doubled(&picture))?;
-        if !larger.text.is_empty() {
+        // The first reading stays when this one fails.
+        if let Ok(larger) = read(&doubled(&picture))
+            && !larger.text.is_empty()
+        {
             return Ok(larger.text);
         }
     }
@@ -69,53 +94,78 @@ fn read(picture: &Bitmap) -> Result<Reading, String> {
         BitmapAlphaMode::Premultiplied,
     )
     .map_err(error)?;
-    let mut best: Option<(f32, Reading)> = None;
+    let mut readings = Vec::new();
+    let mut problem = "no language for text recognition is installed".to_string();
+    // A damaged language does not stop the others.
     for (own, engine) in engines().map_err(error)? {
-        let reading = read_with(&engine, &bitmap).map_err(error)?;
-        let share = if own { own_share(&reading.text) } else { SHARE };
-        // The first of equals: engines come in the order of the user's languages.
-        if share >= SHARE && best.as_ref().is_none_or(|(s, _)| share > *s) || best.is_none() {
-            best = Some((share, reading));
+        match read_with(&engine, &bitmap) {
+            Ok(reading) => {
+                let share = own.map_or(SHARE, |own| own_share(&reading.text, own));
+                readings.push((share, reading));
+            }
+            Err(e) => problem = error(e),
         }
     }
-    best.map(|(_, r)| r)
-        .ok_or_else(|| "no language for text recognition is installed".into())
+    let shares: Vec<f32> = readings.iter().map(|r| r.0).collect();
+    match best(&shares) {
+        Some(i) => Ok(readings.swap_remove(i).1),
+        None => Err(problem),
+    }
+}
+
+/// Which reading to take, by their shares (in the order of the user's languages; Latin ones have
+/// [`SHARE`]).
+fn best(shares: &[f32]) -> Option<usize> {
+    let mut best: Option<usize> = None;
+    for (i, &share) in shares.iter().enumerate() {
+        let better = |b: usize| {
+            let before = shares[b];
+            // Against Latin letters the limit alone decides.
+            let clearly = if before > SHARE { CLEARLY } else { 0.0 };
+            share >= SHARE && share > before + clearly
+        };
+        if best.is_none_or(better) {
+            best = Some(i);
+        }
+    }
+    best
 }
 
 /// One engine for each script or language that could be meant, and whether it has letters of its
 /// own. Of those for Latin letters only the user's first: they read each other's texts.
-fn engines() -> windows::core::Result<Vec<(bool, OcrEngine)>> {
+fn engines() -> windows::core::Result<Vec<(Option<Letters>, OcrEngine)>> {
     let mut tags: Vec<String> = Vec::new();
-    if let Ok(engine) = OcrEngine::TryCreateFromUserProfileLanguages() {
-        tags.push(engine.RecognizerLanguage()?.LanguageTag()?.to_string());
-    }
+    let first = OcrEngine::TryCreateFromUserProfileLanguages()
+        .and_then(|e| e.RecognizerLanguage())
+        .and_then(|l| l.LanguageTag());
+    tags.extend(first.ok().map(|t| t.to_string()));
     for language in OcrEngine::AvailableRecognizerLanguages()? {
         tags.push(language.LanguageTag()?.to_string());
     }
-    wanted(&tags)
+    let create = |tag: &str| {
+        let language = Language::CreateLanguage(&tag.into())?;
+        OcrEngine::TryCreateFromLanguage(&language)
+    };
+    let engines = wanted(&tags)
         .into_iter()
-        .map(|(own, tag)| {
-            let language = Language::CreateLanguage(&tag.into())?;
-            Ok((own, OcrEngine::TryCreateFromLanguage(&language)?))
-        })
-        .collect()
+        .filter_map(|tag| Some((own_letters(tag), create(tag).ok()?)));
+    Ok(engines.collect())
 }
 
-fn wanted(tags: &[String]) -> Vec<(bool, &str)> {
+fn wanted(tags: &[String]) -> Vec<&str> {
     let mut seen = Vec::new();
     let mut out = Vec::new();
     for tag in tags {
         let main = tag.split('-').next().unwrap_or_default();
-        let own = OWN_LETTERS.contains(&main);
-        // Chinese has two scripts.
-        let kind = match (own, main) {
-            (true, "zh") => tag.as_str(),
-            (true, _) => main,
-            (false, _) => "latin",
+        let kind = match own_letters(tag) {
+            // Chinese has two scripts.
+            Some(_) if main == "zh" => tag.as_str(),
+            Some(_) => main,
+            None => "latin",
         };
         if !seen.contains(&kind) {
             seen.push(kind);
-            out.push((own, tag.as_str()));
+            out.push(tag.as_str());
         }
     }
     out
@@ -130,7 +180,7 @@ fn read_with(engine: &OcrEngine, bitmap: &SoftwareBitmap) -> windows::core::Resu
             height = height.max(word.BoundingRect()?.Height);
         }
         heights += height;
-        lines.push(line.Text()?.to_string());
+        lines.push(without_gaps(&line.Text()?.to_string()));
     }
     Ok(Reading {
         line_height: heights / lines.len().max(1) as f32,
@@ -138,13 +188,28 @@ fn read_with(engine: &OcrEngine, bitmap: &SoftwareBitmap) -> windows::core::Resu
     })
 }
 
-/// How many of the letters in `text` are not Latin.
-fn own_share(text: &str) -> f32 {
+/// Chinese and Japanese have no spaces; the engine puts one after each character.
+fn without_gaps(line: &str) -> String {
+    let joined = |c: Option<char>| {
+        c.is_some_and(|c| is_east_asian(c) && !('\u{ac00}'..='\u{d7ff}').contains(&c))
+    };
+    let mut out = String::with_capacity(line.len());
+    let mut chars = line.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c != ' ' || !joined(out.chars().next_back()) || !joined(chars.peek().copied()) {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// How many of the letters in `text` are the language's `own`.
+fn own_share(text: &str, own_letter: Letters) -> f32 {
     let letters = text.chars().filter(|c| c.is_alphabetic());
     let (mut own, mut all) = (0, 0);
     for c in letters {
         all += 1;
-        own += usize::from(c >= '\u{370}');
+        own += usize::from(own_letter(c));
     }
     own as f32 / all.max(1) as f32
 }
@@ -209,20 +274,49 @@ mod tests {
 
     #[test]
     fn one_engine_for_each_script() {
-        let tags = ["en-GB", "en-US", "ru", "de-DE", "zh-Hans", "zh-Hant"].map(String::from);
+        let tags = [
+            "en-GB",
+            "en-US",
+            "ru",
+            "de-DE",
+            "sr-Latn-RS",
+            "sr-Cyrl-RS",
+            "zh-Hans",
+            "zh-Hant",
+        ]
+        .map(String::from);
         assert_eq!(
             wanted(&tags),
-            [
-                (false, "en-GB"),
-                (true, "ru"),
-                (true, "zh-Hans"),
-                (true, "zh-Hant")
-            ]
+            ["en-GB", "ru", "sr-Cyrl-RS", "zh-Hans", "zh-Hant"]
         );
     }
 
     #[test]
+    fn the_right_reading_is_taken() {
+        assert_eq!(best(&[]), None);
+        // English first: its text, then a Russian one.
+        assert_eq!(best(&[SHARE, 0.1]), Some(0));
+        assert_eq!(best(&[SHARE, 0.35]), Some(1));
+        // Russian first, an English text.
+        assert_eq!(best(&[0.1, SHARE]), Some(1));
+        // Russian, then Ukrainian with a little more of its letters by mistake.
+        assert_eq!(best(&[SHARE, 0.80, 0.85]), Some(1));
+        assert_eq!(best(&[0.80, 0.85, SHARE]), Some(0));
+        // Greek letters are not Russian ones.
+        assert_eq!(own_share("Ωραίο", own_letters("ru").unwrap()), 0.0);
+    }
+
+    #[test]
+    fn japanese_and_chinese_lose_their_gaps() {
+        assert_eq!(without_gaps("日 本 語 の 文 字 。"), "日本語の文字。");
+        assert_eq!(without_gaps("Windows 11 の 設 定"), "Windows 11 の設定");
+        assert_eq!(without_gaps("한국어 글자"), "한국어 글자");
+        assert_eq!(without_gaps("Счёт за март"), "Счёт за март");
+    }
+
+    #[test]
     fn the_share_tells_russian_from_english_read_as_russian() {
+        let own_share = |t: &str| own_share(t, own_letters("ru").unwrap());
         // Real readings of the Russian engine.
         assert!(own_share("Could уои send the payment Ьу Friday, 15:30?") < SHARE);
         assert!(own_share("Обновите Windows и 0ffice до версии 24Н2.") > SHARE);

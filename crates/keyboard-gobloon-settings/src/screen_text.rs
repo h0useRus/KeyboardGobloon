@@ -23,8 +23,11 @@ pub fn run() {
     let (w, h) = (part.place.w as u32, part.place.h as u32);
     let notice = match kbg_platform::recognize_text(w, h, &part.bgra) {
         Ok(text) if !text.trim().is_empty() => {
-            kbg_platform::copy_text(&text.replace('\n', "\r\n"));
-            i18n.trf("screen-text-copied", &[("text", start(&text).into())])
+            if kbg_platform::copy_text(&text.replace('\n', "\r\n")) {
+                i18n.trf("screen-text-copied", &[("text", start(&text).into())])
+            } else {
+                i18n.tr("screen-text-busy")
+            }
         }
         Ok(_) => i18n.tr("screen-text-none"),
         // Windows has no language for it, or the box is too large.

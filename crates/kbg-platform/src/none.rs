@@ -90,7 +90,9 @@ pub fn paste_plain() {}
 
 pub fn paste(_content: impl FnOnce() -> Option<crate::Pasted> + Send + 'static, _wait: bool) {}
 
-pub fn copy_text(_text: &str) {}
+pub fn copy_text(_text: &str) -> bool {
+    false
+}
 
 pub fn clipboard_text() -> Option<String> {
     None

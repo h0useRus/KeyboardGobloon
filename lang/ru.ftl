@@ -278,5 +278,6 @@ edit-copy = Копировать
 # The text in a part of the screen
 screen-text-hint = Обведите текст рамкой. Esc — отмена.
 screen-text-copied = Скопировано: { $text }
+screen-text-busy = Буфер обмена занят другой программой. Попробуйте ещё раз.
 screen-text-none = Текст здесь не найден.
 screen-text-failed = Не удалось прочитать текст: { $problem }
