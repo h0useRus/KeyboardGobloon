@@ -84,6 +84,14 @@ stores what you type.
 - **Turn a rough prompt into a clear one** for Claude, ChatGPT or Gemini: the Prompt tab of the same window
   sorts your notes into task, facts and limits, in the structure each assistant likes, in your language.
   Pasted text and code stay exactly as they are.
+- **Translate the selected text**, on the Translate tab of the same window: English, Russian, Spanish,
+  French, German, Polish, Arabic and Persian. It goes into the language you picked last, and text already in
+  that one into your own, so a pair of languages works both ways. Numbers that do not match the original are
+  pointed out.
+- **Copy text from the screen**, off until you give it keys on the Hotkeys tab: the screen freezes, you draw a
+  box around text in a picture, a video or a window that does not let you select it, and it is on the
+  clipboard. Windows' own text recognition reads it, in the languages installed in Windows; nothing is sent
+  anywhere.
 - **Updates itself** from GitHub releases on start (or from About → Check for updates), final
   releases only or alpha builds too; installed and portable copies alike.
 

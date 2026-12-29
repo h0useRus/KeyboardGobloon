@@ -90,7 +90,9 @@ pub fn paste_plain() {}
 
 pub fn paste(_content: impl FnOnce() -> Option<crate::Pasted> + Send + 'static, _wait: bool) {}
 
-pub fn copy_text(_text: &str) {}
+pub fn copy_text(_text: &str) -> bool {
+    false
+}
 
 pub fn clipboard_text() -> Option<String> {
     None
@@ -103,6 +105,12 @@ pub fn clipboard_html() -> Option<String> {
 pub fn clipboard_image() -> Option<crate::ClipboardImage> {
     None
 }
+
+pub fn pick_screen_part(_hint: &str) -> Option<crate::ScreenPart> {
+    None
+}
+
+pub fn show_notice(_text: &str, _near: ScreenRect) {}
 
 pub fn recognize_text(_width: u32, _height: u32, _bgra: &[u8]) -> Result<String, String> {
     Err("text recognition needs Windows".into())

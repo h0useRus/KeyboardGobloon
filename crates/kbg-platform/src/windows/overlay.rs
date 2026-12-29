@@ -26,7 +26,7 @@ const RADIUS: f32 = 12.0;
 const MARGIN: f32 = 24.0;
 
 /// Joystick Gobloon's overlay background (#1b1d22 at 80 %).
-const BACKGROUND: (f32, f32, f32, f32) = (27.0 / 255.0, 29.0 / 255.0, 34.0 / 255.0, 0.8);
+pub(super) const BACKGROUND: (f32, f32, f32, f32) = (27.0 / 255.0, 29.0 / 255.0, 34.0 / 255.0, 0.8);
 
 const CAPS_ON: &[u8] = include_bytes!("../../../../assets/icon/lock/caps-on.png");
 const CAPS_OFF: &[u8] = include_bytes!("../../../../assets/icon/lock/caps-off.png");
@@ -200,7 +200,7 @@ fn icon_pixels(png_bytes: &[u8], size: usize) -> Option<Vec<[f32; 4]>> {
 }
 
 /// How much of the pixel (`x`, `y`) a rounded rectangle of `w` x `h` at the origin covers.
-fn rounded(x: f32, y: f32, w: f32, h: f32, r: f32) -> f32 {
+pub(super) fn rounded(x: f32, y: f32, w: f32, h: f32, r: f32) -> f32 {
     let qx = (x - w / 2.0).abs() - (w / 2.0 - r);
     let qy = (y - h / 2.0).abs() - (h / 2.0 - r);
     let outside = qx.max(0.0).hypot(qy.max(0.0));

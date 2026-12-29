@@ -298,6 +298,8 @@ fn run_engine(rx: Receiver<Input>) {
                 // The popup and the model run in the panel's exe.
                 Command::EditText => start_panel(&["--edit".into()]),
                 Command::OptimizePrompt => start_panel(&["--edit".into(), "prompt".into()]),
+                Command::Translate => start_panel(&["--edit".into(), "translate".into()]),
+                Command::ScreenText => start_panel(&["--screen-text".into()]),
                 Command::ChangeCase => kbg_platform::transform_selection(|text| {
                     let changed = kbg_core::cycle_case(text);
                     (changed != text).then_some(changed)

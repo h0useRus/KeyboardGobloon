@@ -73,6 +73,14 @@ pub enum ClipboardImage {
     Dib(Vec<u8>),
 }
 
+/// A part of the screen the user drew a box around.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ScreenPart {
+    pub place: ScreenRect,
+    /// Its pixels: opaque BGRA rows from the top, `place.w` x `place.h`.
+    pub bgra: Vec<u8>,
+}
+
 /// What a process uses.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Usage {

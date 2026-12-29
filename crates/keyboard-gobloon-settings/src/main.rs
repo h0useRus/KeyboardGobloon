@@ -22,8 +22,11 @@ mod model_view;
 mod online;
 mod paste;
 mod prompt;
+mod rtl;
+mod screen_text;
 mod setup;
 mod tabs;
+mod translate;
 mod tray_icons;
 mod update;
 mod words_view;
@@ -644,6 +647,11 @@ fn main() -> eframe::Result {
         if let Some(how) = args.get(i + 1) {
             paste::run(how);
         }
+        return Ok(());
+    }
+    // Started by the app for its hotkey: copy the text in a box drawn on the screen.
+    if args.iter().any(|a| a == screen_text::FLAG) {
+        screen_text::run();
         return Ok(());
     }
     // Started by the app for the text hotkey: the popup with the selected text edited.
