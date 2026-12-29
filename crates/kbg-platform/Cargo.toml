@@ -16,6 +16,7 @@ png = "0.18"
 windows = { workspace = true, features = [
     # Paste the text in a picture: Windows' own text recognition.
     "Foundation_Collections",
+    "Globalization",
     "Graphics_Imaging",
     "Media_Ocr",
     "Security_Cryptography",
