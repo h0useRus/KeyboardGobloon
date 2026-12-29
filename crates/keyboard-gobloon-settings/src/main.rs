@@ -258,6 +258,8 @@ pub struct App {
     /// The panel stays see-through until its content is laid out and fitted, then slides in
     /// from the taskbar: starting up and the first resize are not seen.
     reveal: Reveal,
+    /// The box asking for a star on GitHub.
+    star: gob_ui::StarPrompt,
     /// The window, hidden from view (cloaked) until the entrance starts.
     window: Option<isize>,
 }
@@ -277,6 +279,18 @@ fn start_view() -> View {
         Some("about") => View::About,
         _ => View::Home,
     }
+}
+
+/// Asks for a star on GitHub. The demo never does, except for a screenshot: debug builds show the
+/// box at once with `KEYBOARD_GOBLOON_VIEW=star`.
+fn star_prompt(demo: bool, dir: Option<PathBuf>) -> gob_ui::StarPrompt {
+    if !demo {
+        return gob_ui::StarPrompt::new(dir);
+    }
+    if cfg!(debug_assertions) && std::env::var("KEYBOARD_GOBLOON_VIEW").is_ok_and(|v| v == "star") {
+        return gob_ui::StarPrompt::preview();
+    }
+    gob_ui::StarPrompt::new(None)
 }
 
 impl App {
@@ -301,7 +315,9 @@ impl App {
         }
         let languages = languages::Languages::new(dir.clone());
         let download = dir.clone().map(download::Download::new);
+        let star = star_prompt(demo, dir.clone());
         let mut app = Self {
+            star,
             i18n,
             settings,
             dir,
@@ -538,6 +554,18 @@ impl App {
         }
     }
 
+    /// Once the entrance is over: asks for a star on GitHub, a week after the first use.
+    fn ask_for_star(&mut self, ctx: &egui::Context) {
+        let texts = gob_ui::StarTexts {
+            title: &self.i18n.tr("star-title"),
+            text: &self.i18n.tr("star-text"),
+            star: &self.i18n.tr("star-open"),
+            later: &self.i18n.tr("star-later"),
+        };
+        // Above the footer.
+        self.star.show(ctx, 28.0, about_view::REPO_URL, &texts);
+    }
+
     /// Closes the panel. On losing the focus, the tray is told first: the click on its icon
     /// that took the focus must find the panel closing, or the tray opens it again.
     fn close(&mut self, ctx: &egui::Context, focus_lost: bool) {
@@ -593,7 +621,8 @@ impl eframe::App for App {
 
         let frame = egui::Frame::central_panel(root.style())
             .inner_margin(egui::Margin::same(gob_ui::SPACE_M as i8));
-        self.reveal.frame(&ctx).show(root, |root| {
+        let entrance = self.reveal.frame(&ctx);
+        entrance.show(root, |root| {
             egui::CentralPanel::default().frame(frame).show(root, |ui| {
                 self.header(ui);
                 ui.add_space(gob_ui::SPACE_XS);
@@ -608,6 +637,9 @@ impl eframe::App for App {
         });
         let fitted = self.fit_content(&ctx);
         self.reveal_when_ready(&ctx, fitted);
+        if entrance.progress() >= 1.0 {
+            self.ask_for_star(&ctx);
+        }
     }
 
     /// See-through until the content paints itself (see `reveal`).

@@ -100,6 +100,10 @@ about-source = Исходный код
 about-issues = Сообщить о проблеме
 about-releases = Выпуски
 about-license = Бесплатно и с открытым кодом, лицензия MIT.
+star-title = Нравится Keyboard Gobloon?
+star-text = Звезда на GitHub помогает другим найти программу. Кнопка Star справа вверху на странице.
+star-open = Поставить звезду
+star-later = В другой раз
 
 # The language model's download (the popup and the Home tab)
 model-title = Языковая модель

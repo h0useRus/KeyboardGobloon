@@ -100,6 +100,10 @@ about-source = Source code
 about-issues = Report a problem
 about-releases = Releases
 about-license = Free and open source under the MIT license.
+star-title = Do you like Keyboard Gobloon?
+star-text = A star on GitHub helps other people find it. The Star button is at the top right of the page.
+star-open = Star on GitHub
+star-later = Next time
 
 # The language model's download (the popup and the Home tab)
 model-title = Language model
