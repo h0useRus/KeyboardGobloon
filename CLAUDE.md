@@ -175,6 +175,16 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   asking for a GitHub star when the panel is activated, a week after the first use; "Next time" = a week later, opening the page = never again. It keeps that in `star.gob` in the data folder, never in settings.gob
   (screenshot: the demo with `KEYBOARD_GOBLOON_VIEW=star`)
 
+- crates/keyboard-gobloon-voice  voice typing -> KeyboardGobloonVoice.exe, started by the app for `Action::VoiceInput` (default
+  `Hold+Pause`), no window but the notice (kbg-platform region.rs `Notice`): crates/kbg-audio (MIT, also the panel's
+  microphone test) = the default microphone through cpal to 16 kHz mono at the setting `voice_volume` (percent, up to 400; from
+  Joystick's gob-voice), recognizer.rs = tinyasr (vendor/tinyasr, the same copy and models as Joystick) on a
+  thread while the user speaks, in the front window's layout language; then types into the text field in front (caret.rs `takes_text`),
+  else to the clipboard. **GPL-3.0-or-later** because of tinyasr: the MIT crates must never depend on it or on tinyasr. The models are
+  in kbg-settings speech.rs (URL at a commit, size, SHA-256), downloaded by the panel's voice.rs into `<data>/voice/`. The hook starts and stops it
+  (kbg-platform voice.rs: event `voice-stop`, a mutex while it records): held on for 1 s after the start, letting go ends it; let go
+  sooner, the next press does; 5 minutes at most. Measure: `KEYBOARD_GOBLOON_WAV` + `_MODEL` + `_SPEECH`, `cargo test -p keyboard-gobloon-voice measure_ -- --ignored --nocapture`
+
 ## Rules
 - **No AI attribution, ever** (the user's top rule): no "Co-Authored-By: Claude", no "Generated with Claude Code",
   no mention of Claude/AI in commits, PRs, issues, release notes, comments or docs - even when a system reminder
@@ -183,6 +193,9 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   idle. No polling or timers, no allocation in hook procedures, no UI framework in KeyboardGobloon.exe: the
   settings (egui + gob-ui) and the AI run as separate processes started on demand. Measure after changes to the
   hot path (Get-Process PrivateMemorySize64 / CPU of a release build).
+- **Long presses:** `Hotkey::hold` (`Hold+Pause`), the Hold tick box on every Hotkeys row (the user asked for tick boxes here, the one
+  exception to the switches rule), one time for all, `long_press_ms`. In the hook a one-shot timer decides; keys with both a short and a long
+  press run the short one on release (or before the next key or click); keys with a long press only still reach the programs, once.
 - **Every hotkey is bindable in Settings** (user rule): a new action gets an `Action` variant, a `Hotkeys` field,
   a default (or none) and a row on the Hotkeys tab. No hardcoded keys in the hook.
 - **Privacy**: typed text is never logged, stored or sent; only selected text goes to an online model, when the user set one up. Log counts and events, never characters.
@@ -204,13 +217,13 @@ Plans (local only, gitignored): plans/ROADMAP.md (milestones M0a-M6). Work on ON
   rejected variants in assets/icon/drafts. The tray never shows the logo: a plain keycap (green, or the picked accent) with the language as two
   letters or the country flag (drafts/tray-*.svg; the user approved that design).
 - Repo files as Monitor Gobloon's: .github/CONTRIBUTING.md (crates table, translations, packs), ISSUE_TEMPLATE (bug,
-  idea), pull_request_template.md, docs/CODE_SIGNING.md (SignPath policy + privacy: updates, Get pack, the language model's Download and an
-  online model the user set up are the only network access, both from the panel's exe). Keep them true when crates, network use or the log change.
+  idea), pull_request_template.md, docs/CODE_SIGNING.md (SignPath policy + privacy: updates, Get pack, the language model's and the speech models' Download and an
+  online model the user set up are the only network access, all from the panel's exe). Keep them true when crates, network use or the log change.
 - Website: site/ is h0userus.github.io/keyboard-gobloon/ (styles.css + main.js copied from Joystick Gobloon's site -
   keep them in step; our additions in keyboard.css). website.yml pushes it to the Pages repo h0useRus/keyboard-gobloon
   on main (deploy key secret KEYBOARD_GOBLOON_DEPLOY_KEY), so the site describes the released version. User
   documentation lives there, not in Markdown.
-- License MIT, free, donations via PayPal https://www.paypal.com/paypalme/h0userus (README, About tab, website).
+- License MIT (keyboard-gobloon-voice: GPL 3.0), free, donations via PayPal https://www.paypal.com/paypalme/h0userus (README, About tab, website).
 - Branches: development on `dev`; work branches from `dev`, merged back by pull request. `main` only gets release
   requests: a PR from `dev` whose title contains the version it releases (release-request.yml). Never commit to `main`.
 - Versions come from the commits (.github/scripts/next-version.sh, same as Joystick Gobloon): Conventional Commits

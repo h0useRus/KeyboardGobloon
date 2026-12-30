@@ -1,0 +1,23 @@
+[package]
+name = "keyboard-gobloon-voice"
+version.workspace = true
+edition.workspace = true
+# Not MIT as the other crates: tinyasr is under the GPL. A program of its own, so they stay MIT.
+license = "GPL-3.0-or-later"
+description = "Voice typing for Keyboard Gobloon: records speech, writes it down on this computer and types it"
+
+[[bin]]
+name = "KeyboardGobloonVoice"
+path = "src/main.rs"
+
+[dependencies]
+kbg-audio.workspace = true
+kbg-core.workspace = true
+kbg-platform.workspace = true
+kbg-settings.workspace = true
+gob-i18n.workspace = true
+flate2.workspace = true
+tinyasr.workspace = true
+
+[build-dependencies]
+winresource = "0.1"

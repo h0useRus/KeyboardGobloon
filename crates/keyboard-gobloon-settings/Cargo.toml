@@ -10,6 +10,7 @@ name = "KeyboardGobloonSettings"
 path = "src/main.rs"
 
 [dependencies]
+kbg-audio.workspace = true
 kbg-core.workspace = true
 kbg-platform.workspace = true
 kbg-settings.workspace = true
@@ -23,6 +24,8 @@ serde.workspace = true
 # Paste as JSON keeps the order of names and every digit of a number.
 serde_json = { version = "1", features = ["arbitrary_precision", "preserve_order"] }
 sha2 = "0.11"
+# The speech models are .gz files.
+flate2.workspace = true
 ureq = { version = "3", default-features = false, features = ["native-tls-no-default"] }
 # Paste as Markdown, JSON or a .png file (--paste, without a window).
 htmd = "0.8"

@@ -22,11 +22,14 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         .id_salt(app.view as u8)
         .auto_shrink([false, false])
         .show(ui, |ui| {
+            if app.view != View::Home {
+                // Its switch is not seen here.
+                app.voice.stop_test();
+            }
             match app.view {
                 View::Home => crate::home_view::show(app, ui),
                 View::Hotkeys => {
-                    if let Some(note) = app.recorder.show(ui, &app.i18n, &mut app.settings.hotkeys)
-                    {
+                    if let Some(note) = app.recorder.show(ui, &app.i18n, &mut app.settings) {
                         app.save();
                         if let Some(note) = note {
                             app.set_note(note);

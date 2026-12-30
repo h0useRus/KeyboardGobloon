@@ -1,0 +1,9 @@
+[package]
+name = "kbg-audio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The microphone for voice typing and the panel's microphone test"
+
+[dependencies]
+cpal = "0.18"

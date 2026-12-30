@@ -11,7 +11,7 @@ notes say so. Once it works, these files are signed.
 Final releases of Keyboard Gobloon published on the
 [Releases page](https://github.com/h0useRus/KeyboardGobloon/releases):
 
-- `KeyboardGobloon.exe` and `KeyboardGobloonSettings.exe` (in the installer and in the portable zip);
+- `KeyboardGobloon.exe`, `KeyboardGobloonSettings.exe` and `KeyboardGobloonVoice.exe` (in the installer and in the portable zip);
 - the installer `KeyboardGobloon-<version>-setup.exe`.
 
 Pre-release (alpha) builds are not signed. Language packs (`.lng` files) are data, not programs: they are not
@@ -47,7 +47,14 @@ ones that paste a file write it to `%TEMP%\KeyboardGobloon-paste`, and text in a
 by Windows on the computer. *Copy the text in a part of the screen* takes a picture of the screens only when you
 press its keys; it stays in memory until you have drawn the box, and is never saved or sent.
 
-Network access happens only in four cases, the first two only to this project's GitHub releases:
+Voice typing opens the microphone only when you hold its keys (*Pause* for 3 seconds unless you change it) and
+closes it when you let go or press them again, after 5 minutes at the latest; a notice on the screen says that it
+listens. The panel opens it only while you have *Test the microphone* switched on, to show how loud it is; nothing is
+kept. The sound stays in memory, is written down on this computer by a program of its own
+(`KeyboardGobloonVoice.exe`), and is never saved or sent. The text goes into the text field in front, or to
+the clipboard.
+
+Network access happens only in five cases, the first two only to this project's GitHub releases:
 
 - **Updates:** on start (when *Check for a new version on startup and install it* is on, the default)
   and when you press *Check for updates* in the *About* tab, it asks GitHub for the newest release of
@@ -59,6 +66,10 @@ Network access happens only in four cases, the first two only to this project's 
   model, on the *Home* tab or in the window that fixes the selected text, it downloads the Gemma 4 model (2.8 GB) from huggingface.co and the program that runs it,
   llama.cpp, from that project's GitHub releases. Both are exact versions, checked against the SHA-256
   written in Keyboard Gobloon's source code. *Delete* on the *Home* tab, or uninstalling, removes them.
+- **Speech models:** when you press *Download* under *Voice typing* on the *Home* tab, it downloads the models for
+  your keyboard layouts' languages (about 33 MB each) from the GitHub repository of tinyasr, the speech recognizer.
+  They are exact versions, checked against the SHA-256 in Keyboard Gobloon's source code. The bin next to them, or
+  uninstalling, removes them.
 - **A language model online:** only when you choose *Online, with your own key* and set up OpenAI, Claude,
   Gemini or an address of your own. Then the text you select and ask to have fixed, reworded or made into a
   prompt goes to that service, with your key and the instructions for the model, and so do a short test

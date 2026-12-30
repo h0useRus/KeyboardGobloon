@@ -4,6 +4,7 @@
 
 mod exclusions;
 mod hotkey;
+pub mod speech;
 mod words;
 
 use std::path::{Path, PathBuf};
@@ -40,6 +41,8 @@ pub enum Action {
     Translate,
     /// Copy the text in a box drawn on the screen (Windows' own text recognition).
     ScreenText,
+    /// Record speech and type what was said (a program of its own, on this computer).
+    VoiceInput,
     /// Fix the typo in the last word, or put back the word a fix changed.
     FixTypo,
     /// Pause or resume Keyboard Gobloon (the hotkey itself keeps working).
@@ -97,7 +100,7 @@ impl PasteAs {
 }
 
 impl Action {
-    pub const ALL: [Action; 18] = [
+    pub const ALL: [Action; 19] = [
         Action::SwitchLayout,
         Action::ConvertLast,
         Action::ConvertSelection,
@@ -107,6 +110,7 @@ impl Action {
         Action::OptimizePrompt,
         Action::Translate,
         Action::ScreenText,
+        Action::VoiceInput,
         Action::FixTypo,
         Action::Paste(PasteAs::Plain),
         Action::Paste(PasteAs::Markdown),
@@ -153,6 +157,9 @@ pub struct Hotkeys {
     /// No keys until the user gives it some.
     #[serde(with = "hotkey::text")]
     pub screen_text: Option<Hotkey>,
+    /// The voice hotkey: by default a long press of the key that converts the last word.
+    #[serde(with = "hotkey::text")]
+    pub voice_input: Option<Hotkey>,
     #[serde(with = "hotkey::text")]
     pub toggle_enabled: Option<Hotkey>,
     /// No keys until the user gives it some: typos are fixed as words end.
@@ -177,6 +184,8 @@ pub struct Hotkeys {
 
 /// VK_PAUSE
 const PAUSE: u16 = 0x13;
+/// The long presses offered in the settings window, in milliseconds.
+pub const LONG_PRESSES: [u32; 7] = [500, 750, 1000, 1500, 2000, 3000, 5000];
 /// The V key.
 const V: u16 = 0x56;
 /// The P key.
@@ -190,6 +199,7 @@ impl Default for Hotkeys {
             convert_selection: Some(Hotkey::key(PAUSE).shift()),
             change_case: Some(Hotkey::key(PAUSE).alt()),
             edit_text: Some(Hotkey::key(P).ctrl().alt()),
+            voice_input: Some(Hotkey::key(PAUSE).held(true)),
             toggle_enabled: None,
             paste_plain: Some(Hotkey::key(V).ctrl().alt()),
             ..Self::NONE
@@ -209,6 +219,7 @@ impl Hotkeys {
         optimize_prompt: None,
         translate: None,
         screen_text: None,
+        voice_input: None,
         toggle_enabled: None,
         fix_typo: None,
         paste_plain: None,
@@ -231,6 +242,7 @@ impl Hotkeys {
             Action::OptimizePrompt => self.optimize_prompt,
             Action::Translate => self.translate,
             Action::ScreenText => self.screen_text,
+            Action::VoiceInput => self.voice_input,
             Action::ToggleEnabled => self.toggle_enabled,
             Action::FixTypo => self.fix_typo,
             Action::Paste(PasteAs::Plain) => self.paste_plain,
@@ -254,6 +266,7 @@ impl Hotkeys {
             Action::OptimizePrompt => &mut self.optimize_prompt,
             Action::Translate => &mut self.translate,
             Action::ScreenText => &mut self.screen_text,
+            Action::VoiceInput => &mut self.voice_input,
             Action::ToggleEnabled => &mut self.toggle_enabled,
             Action::FixTypo => &mut self.fix_typo,
             Action::Paste(PasteAs::Plain) => &mut self.paste_plain,
@@ -269,7 +282,11 @@ impl Hotkeys {
     /// A file from before an action existed gets that action's default keys: when another
     /// action holds them already, the new action stays without keys instead.
     fn drop_clashing_defaults(&mut self) {
-        for action in [Action::Paste(PasteAs::Plain), Action::EditText] {
+        for action in [
+            Action::Paste(PasteAs::Plain),
+            Action::EditText,
+            Action::VoiceInput,
+        ] {
             if let Some(hotkey) = self.get(action)
                 && self.bound_elsewhere(action, hotkey).is_some()
             {
@@ -529,6 +546,10 @@ pub struct Settings {
     /// `debug_log = true` at the top of settings.gob (before the first `[table]`) by hand.
     #[serde(skip_serializing_if = "is_false")]
     pub debug_log: bool,
+    /// How long the keys of a long press (`Hold+Pause`) are held, in milliseconds.
+    pub long_press_ms: u32,
+    /// The microphone's volume for voice typing in percent, 0 to 400; 100 = as recorded.
+    pub voice_volume: u32,
     /// Where words are not fixed by themselves.
     pub exclusions: Exclusions,
     pub words: Words,
@@ -565,6 +586,8 @@ impl Default for Settings {
             check_updates: true,
             update_channel: UpdateChannel::default(),
             debug_log: false,
+            long_press_ms: 3000,
+            voice_volume: 100,
             exclusions: Exclusions::default(),
             words: Words::default(),
             hotkeys: Hotkeys::default(),
@@ -642,6 +665,9 @@ impl Settings {
     pub fn parse(text: &str) -> Self {
         let mut settings = Self::parse_values(text);
         settings.hotkeys.drop_clashing_defaults();
+        // Shorter, every press would be a long one.
+        settings.long_press_ms = settings.long_press_ms.clamp(300, 10_000);
+        settings.voice_volume = settings.voice_volume.min(400);
         // 0.1.0-alpha.14 had only a switch for the flag.
         if let Ok(table) = toml::from_str::<toml::Table>(text)
             && !table.contains_key("tray_icon")
@@ -730,6 +756,12 @@ impl Settings {
         if let Some(Ok(v)) = field("debug_log").map(toml::Value::try_into) {
             settings.debug_log = v;
         }
+        if let Some(Ok(v)) = field("long_press_ms").map(toml::Value::try_into) {
+            settings.long_press_ms = v;
+        }
+        if let Some(Ok(v)) = field("voice_volume").map(toml::Value::try_into) {
+            settings.voice_volume = v;
+        }
         if let Some(toml::Value::Table(exclusions)) = field("exclusions") {
             settings.exclusions = Exclusions::from_table(&exclusions);
         }
@@ -795,6 +827,8 @@ mod tests {
             ai_address: "http://localhost:1/v1".into(),
             ai_gpu: true,
             ai_keep: 5,
+            long_press_ms: 1500,
+            voice_volume: 250,
             ..Default::default()
         };
         s.hotkeys.switch_layout = Some("RCtrl".parse().unwrap());
@@ -904,6 +938,27 @@ auto_switch = false
             h.bound_elsewhere(Action::ConvertLast, Hotkey::key(PAUSE)),
             None
         );
+    }
+
+    #[test]
+    fn a_long_press_shares_its_keys_with_a_short_one() {
+        let h = Hotkeys::default();
+        assert_eq!(h.voice_input, Some("Hold+Pause".parse().unwrap()));
+        assert_eq!(h.convert_last, Some("Pause".parse().unwrap()));
+        let hold = Hotkey::key(PAUSE).held(true);
+        assert_eq!(h.bound_elsewhere(Action::VoiceInput, hold), None);
+        assert_eq!(
+            h.bound_elsewhere(Action::ChangeCase, hold),
+            Some(Action::VoiceInput)
+        );
+        let s = Settings::parse("theme = 1\nlong_press_ms = 750\n");
+        assert_eq!(s.long_press_ms, 750);
+        assert_eq!(Settings::parse("long_press_ms = 0\n").long_press_ms, 300);
+        let s = Settings::parse("theme = 1\nvoice_volume = 900\n");
+        assert_eq!(s.voice_volume, 400);
+        // Another action holds the default already.
+        let s = Settings::parse("[hotkeys]\nchange_case = \"Hold+Pause\"\n");
+        assert_eq!(s.hotkeys.voice_input, None);
     }
 
     #[test]

@@ -28,6 +28,8 @@ pub const LANGUAGES: [(&str, &str); 2] = [
 
 /// The settings panel next to this exe; its window title is the product name.
 const SETTINGS_EXE: &str = "KeyboardGobloonSettings.exe";
+/// Records speech and types it: also next to this exe.
+const VOICE_EXE: &str = "KeyboardGobloonVoice.exe";
 
 /// Room for bursts of keys while the engine thread is busy typing a conversion.
 const INPUT_QUEUE: usize = 256;
@@ -184,7 +186,12 @@ fn hand_over() -> bool {
 
 /// Starts the settings panel with `args`.
 fn start_panel(args: &[String]) {
-    let Some(exe) = kbg_settings::home_dir().map(|dir| dir.join(SETTINGS_EXE)) else {
+    start_program(SETTINGS_EXE, args);
+}
+
+/// Starts a program of the app's folder with `args`.
+fn start_program(name: &str, args: &[String]) {
+    let Some(exe) = kbg_settings::home_dir().map(|dir| dir.join(name)) else {
         return;
     };
     kbg_platform::allow_foreground();
@@ -195,6 +202,7 @@ fn start_panel(args: &[String]) {
         let start = std::process::Command::new(&exe).args(args).spawn();
         start.map(drop).map_err(|e| e.to_string())
     };
+    log::debug!("{name} started: {}", started.is_ok());
     if let Err(e) = started {
         log::error!("{} could not be started: {e}", exe.display());
     }
@@ -300,6 +308,7 @@ fn run_engine(rx: Receiver<Input>) {
                 Command::OptimizePrompt => start_panel(&["--edit".into(), "prompt".into()]),
                 Command::Translate => start_panel(&["--edit".into(), "translate".into()]),
                 Command::ScreenText => start_panel(&["--screen-text".into()]),
+                Command::VoiceInput => start_program(VOICE_EXE, &[]),
                 Command::ChangeCase => kbg_platform::transform_selection(|text| {
                     let changed = kbg_core::cycle_case(text);
                     (changed != text).then_some(changed)
@@ -332,7 +341,7 @@ fn main() {
     if settings.check_updates && !cfg!(debug_assertions) {
         start_panel(&["--update".into()]);
     }
-    kbg_platform::set_hotkeys(&settings.hotkeys);
+    kbg_platform::set_hotkeys(&settings.hotkeys, settings.long_press_ms);
     set_exclusions(&settings);
     want_detector(&settings);
     let menu = tray_menu(&i18n(&settings), &settings);
@@ -354,7 +363,7 @@ fn main() {
         TrayEvent::Reload => {
             let new = load_settings();
             logfile::set_debug(new.debug_log);
-            kbg_platform::set_hotkeys(&new.hotkeys);
+            kbg_platform::set_hotkeys(&new.hotkeys, new.long_press_ms);
             set_exclusions(&new);
             // Also picks up layouts added in Windows since.
             want_detector(&new);
@@ -366,8 +375,15 @@ fn main() {
             *settings.borrow_mut() = new;
         }
         // No hotkeys while the settings window records one: its keys must reach it.
-        TrayEvent::Recording(true) => kbg_platform::set_hotkeys(&Hotkeys::NONE),
-        TrayEvent::Recording(false) => kbg_platform::set_hotkeys(&settings.borrow().hotkeys),
+        TrayEvent::Recording(on) => {
+            let settings = settings.borrow();
+            let hotkeys = if on {
+                &Hotkeys::NONE
+            } else {
+                &settings.hotkeys
+            };
+            kbg_platform::set_hotkeys(hotkeys, settings.long_press_ms);
+        }
     };
     kbg_platform::run_tray(menu, Rc::new(on_event));
     // Removing the hooks closes the channel, which ends the engine thread.
