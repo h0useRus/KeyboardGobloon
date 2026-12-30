@@ -29,6 +29,7 @@ mod tabs;
 mod translate;
 mod tray_icons;
 mod update;
+mod voice;
 mod words_view;
 
 use std::path::{Path, PathBuf};
@@ -238,6 +239,7 @@ pub struct App {
     /// `None`: no data folder.
     pub download: Option<download::Download>,
     pub updater: update::Updater,
+    pub voice: voice::Voice,
     pub app: AppState,
     /// Made-up state, no app and nothing saved (KEYBOARD_GOBLOON_DEMO=1, for screenshots).
     pub demo: bool,
@@ -316,8 +318,10 @@ impl App {
         let languages = languages::Languages::new(dir.clone());
         let download = dir.clone().map(download::Download::new);
         let star = star_prompt(demo, dir.clone());
+        let voice = voice::Voice::new(dir.clone());
         let mut app = Self {
             star,
+            voice,
             i18n,
             settings,
             dir,
@@ -593,14 +597,18 @@ impl eframe::App for App {
         if let Some(note) = self.languages.poll(&self.i18n, &ctx) {
             self.set_note(note);
         }
+        if let Some(note) = self.voice.poll(&self.i18n) {
+            self.set_note(note);
+        }
         // A click elsewhere closes the panel, as the system's flyouts do.
         match ctx.input(|i| i.viewport().focused) {
             Some(true) => self.focused_once = true,
-            // Not while an update or a language pack downloads: closing would drop it.
+            // Not while an update, a language pack or a speech model downloads: closing would drop it.
             Some(false)
                 if self.focused_once
                     && self.place.positioned
                     && !self.languages.downloading()
+                    && !self.voice.downloading()
                     && !matches!(
                         self.updater.state(),
                         update::UpdateState::Downloading { .. }

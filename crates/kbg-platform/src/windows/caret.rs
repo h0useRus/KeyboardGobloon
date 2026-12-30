@@ -11,7 +11,9 @@ use windows::Win32::System::Com::{
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::{
     AccessibleObjectFromWindow, CUIAutomation8, IAccessible, IUIAutomation2,
-    IUIAutomationTextPattern2, IUIAutomationTextRange, TextUnit_Character, UIA_TextPattern2Id,
+    IUIAutomationTextPattern2, IUIAutomationTextRange, IUIAutomationValuePattern,
+    TextUnit_Character, UIA_ComboBoxControlTypeId, UIA_DocumentControlTypeId,
+    UIA_EditControlTypeId, UIA_TextPattern2Id, UIA_ValuePatternId,
 };
 use windows::Win32::UI::HiDpi::{
     GetWindowDpiAwarenessContext, LogicalToPhysicalPointForPerMonitorDPI,
@@ -58,6 +60,52 @@ pub fn find() -> Option<RECT> {
             CoUninitialize();
         }
         found
+    }
+}
+
+/// Whether typing goes into a text field of the window in front: its control says that its text can
+/// be changed, or it shows a text cursor and does not say that it cannot. Call it on a thread of its
+/// own, as [`find`].
+pub fn takes_text() -> bool {
+    // SAFETY: COM is started on this thread before its first use and ended after its last object
+    // went.
+    let changeable = unsafe {
+        let com = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
+        let changeable = focused_changeable();
+        if com {
+            CoUninitialize();
+        }
+        changeable
+    };
+    changeable.unwrap_or_else(|| find().is_some())
+}
+
+/// Whether the focused control's text can be changed; `None` when it does not say.
+///
+/// # Safety
+/// COM must be started on this thread.
+unsafe fn focused_changeable() -> Option<bool> {
+    // SAFETY: calls on live COM objects of this thread.
+    unsafe {
+        let automation: IUIAutomation2 =
+            CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER).ok()?;
+        let _ = automation.SetConnectionTimeout(TIMEOUT_MS);
+        let _ = automation.SetTransactionTimeout(TIMEOUT_MS);
+        let focused = automation.GetFocusedElement().ok()?;
+        let value: IUIAutomationValuePattern =
+            focused.GetCurrentPatternAs(UIA_ValuePatternId).ok()?;
+        if value.CurrentIsReadOnly().ok()?.as_bool() {
+            return Some(false);
+        }
+        // Other controls have a value too (a list's item, a link).
+        let kind = focused.CurrentControlType().ok()?;
+        [
+            UIA_EditControlTypeId,
+            UIA_DocumentControlTypeId,
+            UIA_ComboBoxControlTypeId,
+        ]
+        .contains(&kind)
+        .then_some(true)
     }
 }
 

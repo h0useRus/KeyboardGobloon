@@ -10,9 +10,10 @@ use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, RECT, SIZE, WP
 use windows::Win32::Graphics::Gdi::{
     ANTIALIASED_QUALITY, BeginPaint, BitBlt, CAPTUREBLT, CLIP_DEFAULT_PRECIS, CreateCompatibleDC,
     CreateFontW, CreateSolidBrush, DEFAULT_CHARSET, DeleteDC, DeleteObject, EndPaint,
-    ExcludeClipRect, FW_NORMAL, FillRect, GetDC, GetTextExtentPoint32W, HBITMAP, HDC, HFONT,
-    HGDIOBJ, InvalidateRect, OUT_DEFAULT_PRECIS, PAINTSTRUCT, ReleaseDC, RestoreDC, SRCCOPY,
-    SaveDC, SelectObject, SetBkMode, SetTextColor, TRANSPARENT, TextOutW,
+    ExcludeClipRect, FW_NORMAL, FillRect, GetDC, GetMonitorInfoW, GetTextExtentPoint32W, HBITMAP,
+    HDC, HFONT, HGDIOBJ, InvalidateRect, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
+    OUT_DEFAULT_PRECIS, PAINTSTRUCT, ReleaseDC, RestoreDC, SRCCOPY, SaveDC, SelectObject,
+    SetBkMode, SetTextColor, TRANSPARENT, TextOutW,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::{
@@ -52,6 +53,8 @@ const PAD_X: f32 = 16.0;
 const PAD_Y: f32 = 10.0;
 const RADIUS: f32 = 12.0;
 const GAP: f32 = 8.0;
+/// Between a [`Notice`] and the taskbar.
+const BOTTOM: f32 = 48.0;
 const NOTICE_MS: u32 = 1800;
 /// The tile's fade and a little more.
 const ESC_TIMER: usize = 1;
@@ -500,14 +503,84 @@ pub fn show_notice(text: &str, near: ScreenRect) {
     );
     let mut tile = Tile::default();
     tile.show(&picture, x, y, NOTICE_MS);
-    let end = Instant::now() + Duration::from_millis(NOTICE_MS.into()) + FADE_WAIT;
-    while Instant::now() < end {
+    pump(Duration::from_millis(NOTICE_MS.into()) + FADE_WAIT);
+}
+
+/// A line of text that stays at the bottom of the screen the user types on while something goes on.
+/// Its thread calls [`Notice::wait`] in between, which keeps the window alive.
+#[derive(Default)]
+pub struct Notice(Tile);
+
+impl Notice {
+    /// Shows `text` until the next one.
+    pub fn show(&mut self, text: &str) {
+        self.put(text, None);
+    }
+
+    /// Shows `text` for a moment. Blocks until it is gone.
+    pub fn finish(mut self, text: &str) {
+        self.put(text, Some(NOTICE_MS));
+        self.wait(Duration::from_millis(NOTICE_MS.into()) + FADE_WAIT);
+    }
+
+    fn put(&mut self, text: &str, hold_ms: Option<u32>) {
+        let (work, scale) = typing_screen();
+        let Some(picture) = text_picture(text, scale, work.w) else {
+            return;
+        };
+        let x = work.x + (work.w - picture.width) / 2;
+        let y = work.y + work.h - picture.height - (BOTTOM * scale) as i32;
+        match hold_ms {
+            Some(ms) => self.0.show(&picture, x, y, ms),
+            None => self.0.keep(&picture, x, y),
+        }
+    }
+
+    /// Waits this long, the window's messages handled meanwhile.
+    pub fn wait(&self, time: Duration) {
+        pump(time);
+    }
+}
+
+/// The work area and scale of the screen with the window in front: the mouse may be on another one.
+fn typing_screen() -> (ScreenRect, f32) {
+    // First: it makes this process see real pixels.
+    let at = cursor();
+    let mouse = work_area_at(at.0, at.1);
+    let mut info = MONITORINFO {
+        cbSize: size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: plain window and monitor queries; the struct has its size.
+    let found = unsafe {
+        let front = GetForegroundWindow();
+        !front.is_invalid()
+            && GetMonitorInfoW(
+                MonitorFromWindow(front, MONITOR_DEFAULTTONEAREST),
+                &mut info,
+            )
+            .as_bool()
+    };
+    if !found {
+        return mouse;
+    }
+    let r = info.rcMonitor;
+    work_area_at((r.left + r.right) / 2, (r.top + r.bottom) / 2)
+}
+
+/// Handles this thread's window messages for `time`.
+fn pump(time: Duration) {
+    let end = Instant::now() + time;
+    loop {
         let mut msg = MSG::default();
         // SAFETY: this thread's message queue (the tile's timers).
         unsafe {
             while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
                 DispatchMessageW(&msg);
             }
+        }
+        if Instant::now() >= end {
+            return;
         }
         std::thread::sleep(Duration::from_millis(8));
     }
@@ -614,6 +687,28 @@ mod tests {
             px.copy_from_slice(&[200, (y / 2) as u8 + 60, (x / 5) as u8 + 60, 0]);
         }
         Picking::new(clear, 1.0).unwrap()
+    }
+
+    /// The notice in target/notice.png.
+    #[test]
+    #[ignore = "writes a picture to look at"]
+    fn notice_picture() {
+        let text = "● Speak. Let go of Pause, or press it again, to finish";
+        let picture = text_picture(text, 1.0, 3440).unwrap();
+        let rgba: Vec<u8> = picture
+            .bgra
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .flat_map(|p| [p[2], p[1], p[0], p[3]])
+            .collect();
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/notice.png");
+        let file = std::fs::File::create(path).unwrap();
+        let (width, height) = (picture.width as u32, picture.height as u32);
+        let mut png = png::Encoder::new(file, width, height);
+        png.set_color(png::ColorType::Rgba);
+        let mut png = png.write_header().unwrap();
+        png.write_image_data(&rgba).unwrap();
     }
 
     #[test]

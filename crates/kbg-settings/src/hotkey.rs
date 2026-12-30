@@ -1,7 +1,9 @@
 //! Hotkeys: modifiers plus one key, written as text like `Shift+Pause` in settings.gob.
 //!
 //! Keys are Windows virtual-key codes. A hotkey whose key is itself a modifier (`RCtrl`) with no
-//! other modifiers is a tap: it fires when that key is pressed and released alone.
+//! other modifiers is a tap: it fires when that key is pressed and released alone. A long press
+//! (`Hold+Pause`) fires once the keys were held for `Settings::long_press_ms`; the same keys
+//! pressed shortly may be another hotkey.
 
 use std::fmt;
 
@@ -13,6 +15,8 @@ pub struct Hotkey {
     pub alt: bool,
     pub shift: bool,
     pub win: bool,
+    /// A long press.
+    pub hold: bool,
     /// Virtual-key code.
     pub key: u16,
 }
@@ -119,8 +123,15 @@ impl Hotkey {
             alt: false,
             shift: false,
             win: false,
+            hold: false,
             key,
         }
+    }
+
+    /// The same keys as a long press, or a short one.
+    pub const fn held(mut self, hold: bool) -> Self {
+        self.hold = hold;
+        self
     }
 
     pub const fn shift(mut self) -> Self {
@@ -157,6 +168,7 @@ impl Hotkey {
                 alt: keys.iter().any(|&k| matches!(k, 0xA4 | 0xA5)),
                 shift: keys.iter().any(|&k| matches!(k, 0xA0 | 0xA1)),
                 win: keys.iter().any(|&k| matches!(k, 0x5B | 0x5C)),
+                hold: false,
                 key: *key,
             }),
             _ => None,
@@ -167,6 +179,7 @@ impl Hotkey {
 impl fmt::Display for Hotkey {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for (on, name) in [
+            (self.hold, "Hold"),
             (self.ctrl, "Ctrl"),
             (self.alt, "Alt"),
             (self.shift, "Shift"),
@@ -192,6 +205,7 @@ impl std::str::FromStr for Hotkey {
         };
         for m in mods {
             match m.to_ascii_lowercase().as_str() {
+                "hold" => hotkey.hold = true,
                 "ctrl" => hotkey.ctrl = true,
                 "alt" => hotkey.alt = true,
                 "shift" => hotkey.shift = true,
@@ -239,6 +253,9 @@ mod tests {
             "Num5",
             "VK_E2",
             "Ctrl+Break",
+            "Hold+Pause",
+            "Hold+Ctrl+Alt+K",
+            "Hold+RCtrl",
         ] {
             let hotkey: Hotkey = text.parse().unwrap();
             assert_eq!(hotkey.to_string(), text);
@@ -254,6 +271,7 @@ mod tests {
     #[test]
     fn taps() {
         assert!("RCtrl".parse::<Hotkey>().unwrap().is_tap());
+        assert!("Hold+RCtrl".parse::<Hotkey>().unwrap().is_tap());
         assert!(!"Shift+RCtrl".parse::<Hotkey>().unwrap().is_tap());
         assert!(!"CapsLock".parse::<Hotkey>().unwrap().is_tap());
     }

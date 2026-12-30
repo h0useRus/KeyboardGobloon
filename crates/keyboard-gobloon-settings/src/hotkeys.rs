@@ -1,5 +1,6 @@
 //! The Hotkeys tab, as Monitor Gobloon's: every action with its keys on a button; a click on it
-//! records new keys, Esc cancels, Backspace clears; a right click clears it too.
+//! records new keys, Esc cancels, Backspace clears; a right click clears it too. The tick box next to
+//! it makes them a long press; one time for all of those is under the list.
 //!
 //! Recording reads the keys held down from the system (egui knows no Pause key and no left and
 //! right modifiers), collects every key pressed until all are released, and makes a hotkey of
@@ -7,7 +8,7 @@
 
 use eframe::egui::{self, RichText};
 use gob_i18n::I18n;
-use kbg_settings::{Action, Hotkey, Hotkeys, PasteAs, key_name};
+use kbg_settings::{Action, Hotkey, Hotkeys, LONG_PRESSES, PasteAs, Settings, key_name};
 
 /// VK_ESCAPE: pressed alone while recording, it cancels.
 const ESCAPE: u16 = 0x1B;
@@ -34,6 +35,7 @@ fn action_key(action: Action) -> &'static str {
         Action::OptimizePrompt => "action-optimize-prompt",
         Action::Translate => "action-translate",
         Action::ScreenText => "action-screen-text",
+        Action::VoiceInput => "action-voice-input",
         Action::FixTypo => "action-fix-typo",
         Action::ToggleEnabled => "action-toggle-enabled",
         Action::Paste(PasteAs::Plain) => "action-paste-plain",
@@ -80,13 +82,19 @@ impl Recorder {
         &mut self,
         ui: &mut egui::Ui,
         i18n: &I18n,
-        hotkeys: &mut Hotkeys,
+        settings: &mut Settings,
     ) -> Option<Option<String>> {
         let mut result = None;
+        let hotkeys = &mut settings.hotkeys;
         for action in Action::ALL {
             ui.horizontal(|ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if let Some(change) = self.row(ui, i18n, hotkeys, action) {
+                        result = Some(change);
+                    }
+                    let seconds = settings.long_press_ms;
+                    if let Some(change) = hold_box(ui, i18n, hotkeys, action, seconds) {
+                        self.stop();
                         result = Some(change);
                     }
                     ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
@@ -98,6 +106,21 @@ impl Recorder {
             });
         }
         ui.add_space(gob_ui::SPACE_S);
+        ui.horizontal(|ui| {
+            ui.label(i18n.tr("hotkeys-long-press"));
+            let ms = &mut settings.long_press_ms;
+            let before = *ms;
+            egui::ComboBox::from_id_salt("long-press")
+                .selected_text(seconds(i18n, before))
+                .show_ui(ui, |ui| {
+                    for choice in LONG_PRESSES {
+                        ui.selectable_value(ms, choice, seconds(i18n, choice));
+                    }
+                });
+            if *ms != before {
+                result = Some(None);
+            }
+        });
         ui.label(RichText::new(i18n.tr("hotkeys-intro")).small().weak());
         result
     }
@@ -116,7 +139,8 @@ impl Recorder {
         };
         let Some(keys) = recording else {
             let text = match hotkeys.get(action) {
-                Some(hotkey) => RichText::new(hotkey.to_string()),
+                // The tick box says that it is a long press.
+                Some(hotkey) => RichText::new(hotkey.held(false).to_string()),
                 // Unbound, the Windows hotkey switches and the app follows.
                 None if action == Action::SwitchLayout => {
                     let keys = kbg_platform::system_switch_keys();
@@ -186,19 +210,60 @@ impl Recorder {
             return None;
         };
         self.stop();
-        let note = hotkeys.bound_elsewhere(action, hotkey).map(|other| {
-            hotkeys.set(other, None);
-            i18n.trf(
-                "keys-moved",
-                &[
-                    ("keys", hotkey.to_string().into()),
-                    ("action", i18n.tr(action_key(other)).into()),
-                ],
-            )
-        });
-        hotkeys.set(action, Some(hotkey));
-        Some(note)
+        // New keys stay a long press, or become one where that is the default.
+        let hold = hotkeys
+            .get(action)
+            .or_else(|| Hotkeys::default().get(action))
+            .is_some_and(|h| h.hold);
+        Some(assign(i18n, hotkeys, action, hotkey.held(hold)))
     }
+}
+
+/// Gives `action` its keys; a note when another action had them.
+fn assign(i18n: &I18n, hotkeys: &mut Hotkeys, action: Action, hotkey: Hotkey) -> Option<String> {
+    let note = hotkeys.bound_elsewhere(action, hotkey).map(|other| {
+        hotkeys.set(other, None);
+        i18n.trf(
+            "keys-moved",
+            &[
+                ("keys", hotkey.held(false).to_string().into()),
+                ("action", i18n.tr(action_key(other)).into()),
+            ],
+        )
+    });
+    hotkeys.set(action, Some(hotkey));
+    note
+}
+
+/// The tick box that makes an action's keys a long press.
+fn hold_box(
+    ui: &mut egui::Ui,
+    i18n: &I18n,
+    hotkeys: &mut Hotkeys,
+    action: Action,
+    long_press_ms: u32,
+) -> Option<Option<String>> {
+    let hotkey = hotkeys.get(action);
+    let mut hold = hotkey.is_some_and(|h| h.hold);
+    let tip = i18n.trf(
+        "keys-hold-tip",
+        &[("time", seconds(i18n, long_press_ms).into())],
+    );
+    let clicked = ui
+        .add_enabled(
+            hotkey.is_some(),
+            egui::Checkbox::new(&mut hold, i18n.tr("keys-hold")),
+        )
+        .on_hover_text(tip)
+        .changed();
+    let hotkey = hotkey.filter(|_| clicked)?;
+    Some(assign(i18n, hotkeys, action, hotkey.held(hold)))
+}
+
+/// `1.5 s`
+pub fn seconds(i18n: &I18n, ms: u32) -> String {
+    let number = format!("{}", f64::from(ms) / 1000.0);
+    i18n.trf("seconds", &[("seconds", number.into())])
 }
 
 /// The button that shows an action's keys; a click records new ones, a right click clears them.
@@ -209,4 +274,30 @@ fn key_button(ui: &mut egui::Ui, text: RichText, recording: bool) -> egui::Respo
             .corner_radius(gob_ui::RADIUS)
             .min_size(egui::vec2(130.0, 24.0)),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ticking_moves_the_keys_only_from_the_same_kind_of_press() {
+        let i18n = I18n::new(crate::LANGUAGES, None);
+        let mut hotkeys = Hotkeys::default();
+        let pause = hotkeys.convert_last.unwrap();
+        // Unticked, voice typing takes Pause from converting the last word.
+        let note = assign(&i18n, &mut hotkeys, Action::VoiceInput, pause);
+        assert!(note.is_some());
+        assert_eq!(hotkeys.convert_last, None);
+        // Ticked again and Pause given back: both have it.
+        let hold = pause.held(true);
+        assert_eq!(assign(&i18n, &mut hotkeys, Action::VoiceInput, hold), None);
+        assert_eq!(
+            assign(&i18n, &mut hotkeys, Action::ConvertLast, pause),
+            None
+        );
+        assert_eq!(hotkeys, Hotkeys::default());
+        assert!(seconds(&i18n, 1500).contains("1.5"));
+        assert!(!seconds(&i18n, 3000).contains('.'));
+    }
 }

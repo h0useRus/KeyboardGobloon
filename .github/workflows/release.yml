@@ -75,13 +75,13 @@ jobs:
       - name: Build
         env:
           KEYBOARD_GOBLOON_VERSION: ${{ steps.version.outputs.version }}
-        run: cargo build --release -p keyboard-gobloon -p keyboard-gobloon-settings
+        run: cargo build --release -p keyboard-gobloon -p keyboard-gobloon-settings -p keyboard-gobloon-voice
 
       # Windows does not come with these DLLs (.cargo/config.toml builds them in).
       - name: Starts on a clean Windows
         shell: bash
         run: |
-          for exe in KeyboardGobloon KeyboardGobloonSettings; do
+          for exe in KeyboardGobloon KeyboardGobloonSettings KeyboardGobloonVoice; do
             if grep -aoE "(VCRUNTIME|MSVCP)[0-9_]+\.dll" "target/release/$exe.exe"; then
               echo "::error::$exe.exe needs the Visual C++ runtime."
               exit 1
@@ -129,6 +129,7 @@ jobs:
           path: |
             target/release/KeyboardGobloon.exe
             target/release/KeyboardGobloonSettings.exe
+            target/release/KeyboardGobloonVoice.exe
           if-no-files-found: error
 
       - name: Sign the app
@@ -196,10 +197,11 @@ jobs:
           # The cached target folder may hold the last run's copy: start from an empty one.
           if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
           New-Item -ItemType Directory -Force "$dir\lang", "$dir\packs" | Out-Null
-          Copy-Item target\release\KeyboardGobloon.exe, target\release\KeyboardGobloonSettings.exe $dir
+          Copy-Item target\release\KeyboardGobloon.exe, target\release\KeyboardGobloonSettings.exe, target\release\KeyboardGobloonVoice.exe $dir
           Copy-Item lang\*.ftl "$dir\lang"
           Copy-Item target\release\packs\*.lng "$dir\packs"
-          Copy-Item LICENSE $dir
+          Copy-Item LICENSE, assets\VOICE-NOTICES.txt $dir
+          Copy-Item crates\keyboard-gobloon-voice\LICENSE "$dir\LICENSE-VOICE.txt"
           Set-Content "$dir\settings.gob" "# Keyboard Gobloon settings (portable copy: kept next to the program)." -Encoding utf8NoBOM
           # files.gob: the files of this version, which an update replaces (never settings.gob).
           $root = (Resolve-Path $dir).Path

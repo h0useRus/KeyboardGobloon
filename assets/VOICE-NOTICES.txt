@@ -1,0 +1,56 @@
+Keyboard Gobloon, voice typing - notices
+
+Keyboard Gobloon is under the MIT License (see LICENSE). One of its programs is not:
+KeyboardGobloonVoice.exe, which writes down speech, is free software under the GNU General Public
+License, version 3 or any later version (see LICENSE-VOICE.txt), because tinyasr is. Its source code,
+with that of tinyasr, is at https://github.com/h0useRus/KeyboardGobloon
+
+==============================================================================
+Built into KeyboardGobloonVoice.exe
+==============================================================================
+
+tinyasr (speech recognition)
+  Copyright the tinyasr authors.
+  GNU General Public License 3.0 or later, with an additional permission for app stores
+  (vendor/tinyasr/LICENSE-EXCEPTION.md in the source code).
+  https://github.com/dkaraush/tinyasr
+
+Silero VAD (finds the speech in a recording; the model silero_vad.onnx)
+  MIT License - text below.
+  https://github.com/snakers4/silero-vad
+
+==============================================================================
+Downloaded only when you ask for it on the Home tab, Voice typing
+==============================================================================
+
+Speech models of tinyasr
+  GNU General Public License 3.0 or later, from https://github.com/dkaraush/tinyasr
+  Trained primarily on YODAS v3 (ESPnet, Creative Commons Attribution 3.0,
+  https://creativecommons.org/licenses/by/3.0/), a corpus of Creative Commons-licensed audio;
+  sources: https://huggingface.co/datasets/espnet/yodas3
+
+==============================================================================
+MIT License (Silero VAD)
+==============================================================================
+
+MIT License
+
+Copyright (c) 2020-present Silero Team
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

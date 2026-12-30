@@ -27,6 +27,134 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     }
     ui.add_space(gob_ui::SPACE_S);
     card(ui, true, |ui| model_card(app, ui));
+    ui.add_space(gob_ui::SPACE_S);
+    card(ui, true, |ui| voice_card(app, ui));
+}
+
+/// Voice typing: its keys and the speech models of the installed layouts' languages.
+fn voice_card(app: &mut App, ui: &mut egui::Ui) {
+    let i18n = &app.i18n;
+    let sub = match app.settings.hotkeys.get(Action::VoiceInput) {
+        Some(keys) if keys.hold => {
+            let time = crate::hotkeys::seconds(i18n, app.settings.long_press_ms);
+            let keys = keys.held(false).to_string();
+            i18n.trf(
+                "voice-sub-hold",
+                &[("keys", keys.into()), ("time", time.into())],
+            )
+        }
+        Some(keys) => i18n.trf("voice-sub", &[("keys", keys.to_string().into())]),
+        None => i18n.tr("model-sub-no-keys"),
+    };
+    let languages = app.voice.languages();
+    let megabytes = |bytes: u64| format!("{:.0}", bytes as f64 / 1e6);
+    let progress = app.voice.progress();
+    let (mut get, mut delete) = (false, false);
+    head(ui, glyph::MICROPHONE, &i18n.tr("voice-title"), &sub, |ui| {
+        if progress.is_some() {
+            ui.spinner();
+            return;
+        }
+        if !languages.models.is_empty() {
+            let size = megabytes(languages.models.iter().map(|m| m.bytes).sum());
+            let text = i18n.trf("voice-get", &[("size", size.into())]);
+            get = big_button(ui, !app.demo, glyph::DOWNLOAD_SIMPLE, &text)
+                .on_hover_text(i18n.tr("voice-get-tip"))
+                .clicked();
+        }
+        if !languages.ready.is_empty() {
+            let tip = i18n.tr("voice-delete");
+            delete = gob_ui::icon_button(ui, !app.demo, glyph::TRASH, &tip).clicked();
+        }
+    });
+    let weak = ui.visuals().weak_text_color();
+    let list = |key: &str, names: &[String]| {
+        (!names.is_empty()).then(|| i18n.trf(key, &[("languages", names.join(", ").into())]))
+    };
+    if let Some(text) = list("voice-ready", &languages.ready) {
+        status(ui, glyph::CHECK_CIRCLE, &text, gob_ui::accent(ui));
+    }
+    if let Some(text) = list("voice-missing", &languages.missing) {
+        status(ui, glyph::MINUS_CIRCLE, &text, weak);
+    }
+    if let Some(text) = list("voice-none", &languages.none) {
+        status(ui, glyph::MINUS_CIRCLE, &text, weak);
+    }
+    if let Some((have, size)) = progress {
+        let sizes = [
+            ("have", megabytes(have).into()),
+            ("size", megabytes(size).into()),
+        ];
+        let text = i18n.trf("voice-downloading", &sizes);
+        ui.label(RichText::new(text).small().weak());
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(200));
+    }
+    if !languages.ready.is_empty() || app.demo {
+        microphone(app, ui);
+    } else {
+        // Its switch is gone (the models were deleted): so is the test.
+        app.voice.stop_test();
+    }
+    if get {
+        let ctx = ui.ctx().clone();
+        app.voice.get(languages.models, &ctx);
+    }
+    if delete {
+        let note = match app.voice.delete() {
+            Ok(()) => app.i18n.tr("voice-deleted"),
+            Err(e) => e.to_string(),
+        };
+        app.set_note(note);
+    }
+}
+
+/// The microphone's volume and its test, as Joystick Gobloon's.
+fn microphone(app: &mut App, ui: &mut egui::Ui) {
+    ui.add_space(gob_ui::SPACE_XS);
+    let volume = &mut app.settings.voice_volume;
+    let r = ui
+        .horizontal(|ui| {
+            let r = gob_ui::slider(ui, volume, 0..=kbg_audio::MAX_VOLUME, 5.0, " %");
+            ui.label(app.i18n.tr("voice-volume"));
+            r
+        })
+        .inner
+        .on_hover_text(app.i18n.tr("voice-volume-tip"));
+    // The level follows the drag; the setting is saved when it is let go.
+    if r.changed() && !r.dragged() || r.drag_stopped() {
+        app.save();
+    }
+    ui.add_enabled(
+        !app.demo,
+        gob_ui::switch(&mut app.voice.testing, app.i18n.tr("voice-test")),
+    )
+    .on_hover_text(app.i18n.tr("voice-test-tip"));
+    let level = match app.voice.test(app.settings.voice_volume, ui.ctx()) {
+        Ok(level) => level.or(app.demo.then_some(0.45)),
+        Err(e) => {
+            let note = app
+                .i18n
+                .trf("voice-no-microphone", &[("problem", e.into())]);
+            app.set_note(note);
+            None
+        }
+    };
+    let Some(level) = level else { return };
+    let loud = level >= 1.0;
+    let text = if loud {
+        app.i18n.tr("voice-too-loud")
+    } else {
+        format!("{:.0} %", level * 100.0)
+    };
+    let mut bar = egui::ProgressBar::new(level)
+        .desired_width(320.0)
+        .text(text);
+    if loud {
+        bar = bar.fill(ui.visuals().warn_fg_color);
+    }
+    ui.add(bar);
+    ui.label(RichText::new(app.i18n.tr("voice-test-hint")).small().weak());
 }
 
 /// A card; a resting one (off) on the panel's own colour, as Monitor's sleeping screens.
