@@ -103,6 +103,7 @@ pub fn caps_lock_off() {
 
 /// Types `text` over the selection (typing replaces it).
 pub fn type_text(text: &str) {
+    release_modifiers();
     let mut inputs = Vec::with_capacity(2 * text.len());
     type_into(&mut inputs, text);
     send(&inputs);

@@ -57,6 +57,10 @@ Name: "desktopicon"; Description: "{cm:DesktopIcon}"; Flags: unchecked
 Source: "..\target\release\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
 ; The panel (opened from the tray icon).
 Source: "..\target\release\KeyboardGobloonSettings.exe"; DestDir: "{app}"; Flags: ignoreversion
+; Voice typing, started by its hotkey; under the GPL, unlike the rest.
+Source: "..\target\release\KeyboardGobloonVoice.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\crates\keyboard-gobloon-voice\LICENSE"; DestDir: "{app}"; DestName: "LICENSE-VOICE.txt"; Flags: ignoreversion
+Source: "..\assets\VOICE-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\lang\*.ftl"; DestDir: "{app}\lang"; Flags: ignoreversion
 ; English and Russian language packs (release.yml downloads them from the `packs` release).
 Source: "..\target\release\packs\*.lng"; DestDir: "{app}\packs"; Flags: ignoreversion
@@ -83,8 +87,9 @@ Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: IsUpdate
 Filename: "{app}\{#AppExe}"; Parameters: "--admin-remove"; RunOnceId: "AdminCopy"
 
 [UninstallDelete]
-; The downloaded language model (2.9 GB); the settings stay.
+; The downloaded language model (2.9 GB) and speech models; the settings stay.
 Type: filesandordirs; Name: "{userappdata}\KeyboardGobloon\ai"
+Type: filesandordirs; Name: "{userappdata}\KeyboardGobloon\voice"
 
 [Code]
 { Started by Keyboard Gobloon's updater (the panel runs the new setup with /UPDATE=1). }

@@ -52,6 +52,8 @@ pub enum Command {
     Translate,
     /// Let the user draw a box on the screen and copy the text in it.
     ScreenText,
+    /// Record speech and type what was said.
+    VoiceInput,
     /// Paste the clipboard as something else ([`PasteAs`]).
     Paste(PasteAs),
 }
@@ -305,6 +307,7 @@ impl Engine {
             Action::OptimizePrompt => vec![Command::OptimizePrompt],
             Action::Translate => vec![Command::Translate],
             Action::ScreenText => vec![Command::ScreenText],
+            Action::VoiceInput => vec![Command::VoiceInput],
             Action::Paste(how) => vec![Command::Paste(how)],
             Action::ConvertLast | Action::FixTypo | Action::ToggleEnabled => Vec::new(),
         }

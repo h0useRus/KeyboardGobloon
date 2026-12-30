@@ -27,8 +27,16 @@ const SHARED: PCWSTR = w!("D:(A;;GA;;;IU)(A;;GA;;;BA)(A;;GA;;;SY)S:(ML;;NW;;;ME)
 
 /// The mutex `name` of this session, made or opened, and whether it was there.
 pub(super) fn shared_mutex(name: PCWSTR) -> windows::core::Result<(HANDLE, bool)> {
+    // SAFETY: the attributes live as long as the call.
+    shared(|attributes| unsafe { CreateMutexW(Some(attributes), false, name) })
+}
+
+/// Calls `make` for a kernel object open to both levels of rights; also whether it was there.
+pub(super) fn shared(
+    make: impl FnOnce(&SECURITY_ATTRIBUTES) -> windows::core::Result<HANDLE>,
+) -> windows::core::Result<(HANDLE, bool)> {
     let mut access = PSECURITY_DESCRIPTOR::default();
-    // SAFETY: the descriptor lives until the mutex is made, then it is freed; the last error is
+    // SAFETY: the descriptor lives until the object is made, then it is freed; the last error is
     // read right after the call that sets it.
     unsafe {
         ConvertStringSecurityDescriptorToSecurityDescriptorW(
@@ -42,10 +50,10 @@ pub(super) fn shared_mutex(name: PCWSTR) -> windows::core::Result<(HANDLE, bool)
             lpSecurityDescriptor: access.0,
             bInheritHandle: false.into(),
         };
-        let mutex = CreateMutexW(Some(&attributes), false, name);
+        let object = make(&attributes);
         let there = GetLastError() == ERROR_ALREADY_EXISTS;
         let _ = LocalFree(Some(HLOCAL(access.0)));
-        mutex.map(|m| (m, there))
+        object.map(|o| (o, there))
     }
 }
 

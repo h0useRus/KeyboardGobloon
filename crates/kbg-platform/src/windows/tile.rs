@@ -28,8 +28,17 @@ const TIMER_FADE: usize = 2;
 pub struct Tile(Option<HWND>);
 
 impl Tile {
+    /// Shows `picture` as [`Tile::show`] does, until something else is shown.
+    pub fn keep(&mut self, picture: &Picture, x: i32, y: i32) {
+        self.put(picture, x, y, None);
+    }
+
     /// Shows `picture` with its top left corner at (`x`, `y`) for `hold_ms`, then fades it.
     pub fn show(&mut self, picture: &Picture, x: i32, y: i32, hold_ms: u32) {
+        self.put(picture, x, y, Some(hold_ms));
+    }
+
+    fn put(&mut self, picture: &Picture, x: i32, y: i32, hold_ms: Option<u32>) {
         let Some(window) = self.0.or_else(create) else {
             return;
         };
@@ -42,7 +51,10 @@ impl Tile {
             // The fade's current opacity, 0..255.
             SetWindowLongPtrW(window, GWLP_USERDATA, 255);
             let _ = KillTimer(Some(window), TIMER_FADE);
-            let _ = SetTimer(Some(window), TIMER_HOLD, hold_ms, None);
+            let _ = KillTimer(Some(window), TIMER_HOLD);
+            if let Some(ms) = hold_ms {
+                let _ = SetTimer(Some(window), TIMER_HOLD, ms, None);
+            }
             let _ = ShowWindow(window, SW_SHOWNOACTIVATE);
             // Above windows that went topmost after ours.
             let _ = SetWindowPos(

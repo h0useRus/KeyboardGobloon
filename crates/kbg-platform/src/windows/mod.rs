@@ -22,6 +22,7 @@ mod system;
 mod tile;
 mod tray;
 mod update;
+mod voice;
 
 use std::path::PathBuf;
 
@@ -32,10 +33,11 @@ pub use admin::{
     admin_copy, admin_folder, admin_possible, request_admin, run_admin_step, start_admin_copy,
     start_as_user,
 };
+pub use caret::takes_text;
 pub use child::Helper;
 pub use front::{front_app, open_apps};
 pub use hook::{InputHook, enabled, set_enabled, set_hotkeys, start as start_input};
-pub use inject::{caps_lock_off, mask_modifiers, replace};
+pub use inject::{caps_lock_off, mask_modifiers, replace, type_text};
 pub use instance::{
     claim as claim_instance, release as release_instance, running as instance_running,
 };
@@ -50,7 +52,7 @@ pub use panel::{
 };
 pub use password::PasswordFields;
 pub use programs::configure as set_program_layouts;
-pub use region::{pick_screen_part, show_notice};
+pub use region::{Notice, pick_screen_part, show_notice};
 pub use secret::{delete as delete_secret, load as load_secret, save as save_secret};
 pub use selection::{
     clipboard_html, clipboard_image, clipboard_text, copy_text, paste, paste_plain,
@@ -69,6 +71,7 @@ pub use update::{
     installed_copy, mark_download, mark_panel, quit_app, run_installer, update_asset,
     wait_for_process,
 };
+pub use voice::Recording;
 
 /// `%APPDATA%\KeyboardGobloon`.
 pub fn default_data_dir() -> Option<PathBuf> {

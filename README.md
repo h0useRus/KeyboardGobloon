@@ -92,6 +92,12 @@ stores what you type.
   box around text in a picture, a video or a window that does not let you select it, and it is on the
   clipboard. Windows' own text recognition reads it, in the languages installed in Windows; nothing is sent
   anywhere.
+- **Type by voice:** hold Pause for 3 seconds and speak. Keep holding and let go when you are done, or let go at
+  once and press Pause again to finish. The text goes into the text field you are in, over a selection if there is one,
+  or to the clipboard. English, Russian, Ukrainian, Spanish, French, German, Italian, Portuguese, Korean and
+  Chinese, by your keyboard layout, after one download of about 33 MB (the Home tab). Your voice never leaves your computer.
+- **Long presses:** tick *Hold* next to any hotkey and it works only when you hold it; a short press of the same keys can
+  do something else. How long is up to you, from half a second to 5 seconds.
 - **Updates itself** from GitHub releases on start (or from About → Check for updates), final
   releases only or alpha builds too; installed and portable copies alike.
 
@@ -127,8 +133,11 @@ Bug reports, ideas, translations, language pack fixes and code are all welcome. 
 The language packs are built from [SCOWL](http://wordlist.aspell.net/), [OpenCorpora](https://opencorpora.org/),
 [wordfreq](https://github.com/rspeer/wordfreq) and Hunspell dictionaries; each pack carries its data's license. The selected text is fixed by
 [Gemma 4](https://huggingface.co/google/gemma-4-E2B-it) (Apache 2.0) running in
-[llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT); both are downloaded from their own pages.
+[llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT); both are downloaded from their own pages. Speech is
+written down by [tinyasr](https://github.com/dkaraush/tinyasr) by dkaraush.
 
 ## License
 
-[MIT](LICENSE). [Code signing policy](docs/CODE_SIGNING.md).
+[MIT](LICENSE), but for voice typing (`KeyboardGobloonVoice.exe`), a program of its own under the
+[GPL 3.0](crates/keyboard-gobloon-voice/LICENSE) or later, as the speech recognizer in it
+([notices](assets/VOICE-NOTICES.txt)). [Code signing policy](docs/CODE_SIGNING.md).

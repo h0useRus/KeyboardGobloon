@@ -15,7 +15,7 @@ pub fn start_input(_tx: SyncSender<Input>) -> Option<InputHook> {
     None
 }
 
-pub fn set_hotkeys(_hotkeys: &Hotkeys) {}
+pub fn set_hotkeys(_hotkeys: &Hotkeys, _long_press_ms: u32) {}
 
 pub fn enabled() -> bool {
     true
@@ -58,6 +58,37 @@ pub fn map_file(path: &Path) -> std::io::Result<kbg_core::Bytes> {
 pub fn replace(_erase: usize, _text: &str) {}
 
 pub fn mask_modifiers() {}
+
+pub fn type_text(_text: &str) {}
+
+pub fn takes_text() -> bool {
+    false
+}
+
+#[derive(Default)]
+pub struct Notice;
+
+impl Notice {
+    pub fn show(&mut self, _text: &str) {}
+
+    pub fn finish(self, _text: &str) {}
+
+    pub fn wait(&self, time: std::time::Duration) {
+        std::thread::sleep(time);
+    }
+}
+
+pub struct Recording;
+
+impl Recording {
+    pub fn start() -> Option<Self> {
+        None
+    }
+
+    pub fn stopped(&self) -> bool {
+        true
+    }
+}
 
 pub fn caps_lock_off() {}
 
