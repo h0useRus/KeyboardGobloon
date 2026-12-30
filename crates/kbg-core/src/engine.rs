@@ -344,9 +344,14 @@ impl Engine {
             *text += &becomes;
         }
         if typed.as_deref() == Some(" ") {
-            // Not judged: the user just said how they want the word.
-            if !self.handle(Input::Space, layouts).is_empty() {
-                self.keep_typed(layouts);
+            // The word is not judged: the user just said how they want it.
+            if self.word.is_empty() {
+                self.overflow = false;
+                self.shown = 0;
+            } else {
+                self.trailing += 1;
+                self.short_in = None;
+                self.next_place = self.place_after(layouts);
             }
             return commands;
         }

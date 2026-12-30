@@ -88,6 +88,8 @@ fn dictate(
         note(format_args!("another one is recording"));
         return Ok(None);
     };
+    // Where the words belong.
+    let window = kbg_platform::front_window();
     // The language the user types in now.
     let layout = kbg_platform::SystemLayouts
         .current()
@@ -137,8 +139,6 @@ fn dictate(
         "ended after {} ms, microphone lost: {lost}",
         start.elapsed().as_millis()
     ));
-    // Where the words belong.
-    let window = kbg_platform::front_window();
     if !lost {
         notice.wait(POST_ROLL);
     }
@@ -171,7 +171,7 @@ fn dictate(
     // Asks the program in front: on a thread of its own.
     let field = std::thread::spawn(kbg_platform::takes_text).join();
     let reached = kbg_platform::types_into_front();
-    // Last: the user may have gone to another window meanwhile.
+    // Last: another window may have come to the front meanwhile.
     let same = kbg_platform::front_window() == window;
     note(format_args!(
         "a text field in front: {field:?}, takes our keys: {reached}, the same window: {same}"

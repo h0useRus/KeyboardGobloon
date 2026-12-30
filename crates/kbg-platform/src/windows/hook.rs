@@ -11,11 +11,12 @@
 //! them again when they fell silent.
 //!
 //! Keys may have two hotkeys, a short and a long press. The short one then runs when they are let
-//! go (or another key or click follows), the long one from a one-shot timer. Keys with a long press
-//! only still do what they always do when pressed, once: nothing is typed late.
+//! go (or another key or click follows; a click cancels a fix of the last word), the long one from a
+//! one-shot timer. Keys with a long press only still do what they always do when pressed, once:
+//! nothing is typed late.
 //!
-//! A key that ends such a wait goes on to the program, and the short press comes after it: a fix of
-//! the last word knows of that key ([`Input::Crossed`]), so nothing has to be kept back.
+//! A key that ends such a wait reaches the program before a fix of the last word could: the fix is told
+//! of that key ([`Input::Crossed`]), so nothing has to be kept back.
 
 use std::cell::RefCell;
 use std::sync::Mutex;
@@ -228,6 +229,11 @@ fn ignored(vk: VIRTUAL_KEY) -> bool {
     matches!(vk, VK_NUMLOCK | VK_SCROLL) || matches!(vk.0, 0x70..=0x87 | 0xA6..=0xB7)
 }
 
+/// Whether `hold`'s short press changes what is before the caret.
+fn fixes(hold: &Hold) -> bool {
+    matches!(hold.short, Some(Action::ConvertLast | Action::FixTypo))
+}
+
 impl State {
     fn send(&self, input: Input) {
         // A full queue means the engine thread is stuck; dropping input is better than
@@ -380,6 +386,9 @@ impl State {
         let mut ended = (down && recent && self.interrupts(vk, info))
             .then(|| self.forget_hold())
             .flatten();
+        if let Some(hold) = ended.take_if(|h| !fixes(h)) {
+            self.settle(hold, info.time);
+        }
         let swallow = self.sort(info, down, &mut ended);
         if let Some(hold) = ended {
             self.settle(hold, info.time);
@@ -387,7 +396,7 @@ impl State {
         swallow
     }
 
-    /// `ended`: the short press of other keys that comes after this one, taken when it went with it.
+    /// `ended`: the fix that the short press of other keys asked for, taken when it was sent.
     fn sort(&mut self, info: &KBDLLHOOKSTRUCT, down: bool, ended: &mut Option<Hold>) -> bool {
         let vk = VIRTUAL_KEY(info.vkCode as u16);
         let pause = info.time.wrapping_sub(self.last_key);
@@ -487,6 +496,12 @@ impl State {
             let long = pressed.held(true);
             let long = hotkey_action(|h| *h == long && !h.is_tap());
             let mut passed = false;
+            // This key is another hotkey, kept from the program: in the order of the presses.
+            if short.is_some()
+                && let Some(hold) = ended.take()
+            {
+                self.settle(hold, info.time);
+            }
             match (long, short) {
                 (None, None) => {}
                 // The press that ends a recording needs no holding.
@@ -547,9 +562,8 @@ impl State {
             Input::Space => Some(Stroke::plain(Key::SPACE.scan)),
             _ => None,
         };
-        let fixes = |h: &mut Hold| matches!(h.short, Some(Action::ConvertLast | Action::FixTypo));
         if let Some(stroke) = stroke
-            && let Some(hold) = ended.take_if(fixes)
+            && let Some(hold) = ended.take()
             && let Some(short) = hold.short
         {
             Self::note_short(&hold, info.time);
@@ -618,8 +632,10 @@ unsafe extern "system" fn mouse(code: i32, wparam: WPARAM, lparam: LPARAM) -> LR
                     }
                 }
                 if click {
-                    // A short press would work where the click puts the caret, not where it was.
-                    s.forget_hold();
+                    // A fix would work where the click puts the caret, not where the word is.
+                    if let Some(hold) = s.forget_hold().filter(|h| !fixes(h)) {
+                        s.settle(hold, info.time);
+                    }
                     s.tap = None;
                     s.send(Input::Break);
                     super::tray::notify_input();
@@ -857,6 +873,7 @@ mod tests {
     fn a_long_press_and_a_short_one_on_the_same_keys() {
         const PAUSE: u16 = 0x13;
         const K: u16 = 0x4B;
+        const F9: u16 = 0x78;
         const X: u16 = 0x58;
         let _one = alone();
         let ctrl = VK_RCONTROL.0;
@@ -865,6 +882,7 @@ mod tests {
                 convert_last: Some(Hotkey::key(PAUSE)),
                 screen_text: Some(Hotkey::key(PAUSE).held(true)),
                 translate: Some(Hotkey::key(K).held(true)),
+                change_case: Some(Hotkey::key(F9)),
                 switch_layout: Some(Hotkey::key(ctrl)),
                 edit_text: Some(Hotkey::key(ctrl).held(true)),
                 ..Hotkeys::NONE
@@ -924,6 +942,12 @@ mod tests {
             key(&mut state, vk, false, at + 120);
             assert_eq!(actions(), []);
         }
+        // Another hotkey: in the order of the presses.
+        key(&mut state, PAUSE, true, 4700);
+        assert!(key(&mut state, F9, true, 4720));
+        assert_eq!(actions(), [Action::ConvertLast, Action::ChangeCase]);
+        key(&mut state, F9, false, 4740);
+        key(&mut state, PAUSE, false, 4760);
         // A letter with a long press only is still typed, once.
         assert!(!key(&mut state, K, true, 5000));
         assert!(key(&mut state, K, true, 5500), "no auto-repeat");
