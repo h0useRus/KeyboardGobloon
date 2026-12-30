@@ -14,9 +14,8 @@
 //! go (or another key or click follows), the long one from a one-shot timer. Keys with a long press
 //! only still do what they always do when pressed, once: nothing is typed late.
 //!
-//! A key that ends such a wait must not overtake the short press: the fix would erase it. It is kept
-//! back, goes through the engine's queue ([`Input::Resend`]) and is pressed again from there, and so
-//! are the keys after it until it came back.
+//! A key that ends such a wait goes on to the program, and the short press comes after it: a fix of
+//! the last word knows of that key ([`Input::Crossed`]), so nothing has to be kept back.
 
 use std::cell::RefCell;
 use std::sync::Mutex;
@@ -25,7 +24,7 @@ use std::sync::mpsc::{self, SyncSender};
 use std::thread::JoinHandle;
 use std::time::Instant;
 
-use kbg_core::{Input, Key, KeyEvent, Stroke, Timings};
+use kbg_core::{Input, Key, Stroke, Timings};
 use kbg_settings::{Action, Hotkey, Hotkeys};
 use windows::Win32::Foundation::{HINSTANCE, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -84,8 +83,6 @@ const WM_SHORT: u32 = WM_APP + 1;
 ///
 /// [`mask_modifiers`]: super::inject::mask_modifiers
 const WM_MASK: u32 = WM_APP + 2;
-/// Keys kept back longer than this are not waited for: the keyboard never hangs on the engine.
-const BACK_MS: u32 = 500;
 /// The recording process has started by then.
 const VOICE_START_MS: u32 = 3_000;
 /// Off: every key passes by untouched, except the hotkey that turns Keyboard Gobloon on again.
@@ -163,9 +160,6 @@ struct State {
     down: Option<Down>,
     hold: Option<Hold>,
     talk: Option<Talk>,
-    /// Key events kept back that have not come again yet, and the time of the first.
-    back: u32,
-    back_since: u32,
     /// A modifier pressed alone so far: released alone, it is a tap.
     tap: Option<VIRTUAL_KEY>,
     foreground: usize,
@@ -234,45 +228,11 @@ fn ignored(vk: VIRTUAL_KEY) -> bool {
     matches!(vk, VK_NUMLOCK | VK_SCROLL) || matches!(vk.0, 0x70..=0x87 | 0xA6..=0xB7)
 }
 
-fn key_of(info: &KBDLLHOOKSTRUCT) -> Key {
-    Key {
-        scan: (info.scanCode & 0xFF) as u16,
-        extended: info.flags.0 & LLKHF_EXTENDED.0 != 0,
-    }
-}
-
 impl State {
-    /// False when it was dropped.
-    fn send(&self, input: Input) -> bool {
+    fn send(&self, input: Input) {
         // A full queue means the engine thread is stuck; dropping input is better than
         // blocking every keyboard in the system.
-        self.tx.try_send(input).is_ok()
-    }
-
-    /// Keeps a key back until the engine has done what came before it. False: it goes on as it is.
-    fn keep_back(&mut self, info: &KBDLLHOOKSTRUCT, down: bool) -> bool {
-        // Modifiers type nothing, and the system needs their state now.
-        if modifier(VIRTUAL_KEY(info.vkCode as u16)).is_some() {
-            return false;
-        }
-        if self.back == 0 {
-            self.back_since = info.time;
-        }
-        let kept = self.send(Input::Resend(KeyEvent {
-            vk: info.vkCode as u16,
-            key: key_of(info),
-            down,
-        }));
-        self.back += u32::from(kept);
-        kept
-    }
-
-    /// Keys kept back are still on their way: this one waits behind them.
-    fn waits(&mut self, info: &KBDLLHOOKSTRUCT, down: bool) -> bool {
-        if self.back > 0 && info.time.wrapping_sub(self.back_since) > BACK_MS {
-            self.back = 0;
-        }
-        self.back > 0 && self.keep_back(info, down)
+        let _ = self.tx.try_send(input);
     }
 
     /// Another window got the focus since the last key: the word belongs to the old one.
@@ -326,19 +286,20 @@ impl State {
         Some(hold)
     }
 
-    /// It was a short press. True when it does something.
-    fn settle(&mut self, now: u32) -> bool {
-        let Some(hold) = self.forget_hold() else {
-            return false;
-        };
+    /// For the log: `hold` was a short press.
+    fn note_short(hold: &Hold, now: u32) {
         let held = now.wrapping_sub(hold.since) as usize;
         // SAFETY: a message to this thread's own loop.
         let _ =
             unsafe { PostThreadMessageW(GetCurrentThreadId(), WM_SHORT, WPARAM(held), LPARAM(0)) };
+    }
+
+    /// `hold` was a short press.
+    fn settle(&mut self, hold: Hold, now: u32) {
+        Self::note_short(&hold, now);
         if let Some(short) = hold.short {
             self.fire(short, hold.vk, now);
         }
-        hold.short.is_some()
     }
 
     /// The timer `timer` went off: the keys were held long enough.
@@ -399,8 +360,35 @@ impl State {
         }
     }
 
+    /// Whether the press of `vk` ends the wait for a long press. Shift for the next capital does
+    /// not end that of another key; with a modifier held alone, every other key makes a shortcut.
+    /// The left Ctrl that Windows sends with every AltGr, its auto-repeat too, is no key.
+    fn interrupts(&self, vk: VIRTUAL_KEY, info: &KBDLLHOOKSTRUCT) -> bool {
+        let fake = vk == VK_LCONTROL && info.scanCode == ALTGR_FAKE_CTRL;
+        !fake
+            && self
+                .hold
+                .as_ref()
+                .is_some_and(|h| h.vk != vk && (modifier(vk).is_none() || modifier(h.vk).is_some()))
+    }
+
     /// Returns true when the key must not reach the other programs.
     fn key(&mut self, info: &KBDLLHOOKSTRUCT, down: bool) -> bool {
+        let vk = VIRTUAL_KEY(info.vkCode as u16);
+        // A wait whose release was not seen is forgotten in `sort`.
+        let recent = info.time.wrapping_sub(self.last_key) <= FORGET_MS;
+        let mut ended = (down && recent && self.interrupts(vk, info))
+            .then(|| self.forget_hold())
+            .flatten();
+        let swallow = self.sort(info, down, &mut ended);
+        if let Some(hold) = ended {
+            self.settle(hold, info.time);
+        }
+        swallow
+    }
+
+    /// `ended`: the short press of other keys that comes after this one, taken when it went with it.
+    fn sort(&mut self, info: &KBDLLHOOKSTRUCT, down: bool, ended: &mut Option<Hold>) -> bool {
         let vk = VIRTUAL_KEY(info.vkCode as u16);
         let pause = info.time.wrapping_sub(self.last_key);
         // Longer than any auto-repeat: this is another press, and the release was not seen. (The
@@ -408,17 +396,6 @@ impl State {
         if down && pause > FORGET_MS {
             self.down = None;
             self.forget_hold();
-        }
-        // Another key ends the wait for a long press, before that key counts. The left Ctrl that
-        // Windows sends with every AltGr, its auto-repeat too, is not one.
-        let fake = vk == VK_LCONTROL && info.scanCode == ALTGR_FAKE_CTRL;
-        if down
-            && !fake
-            && self.hold.as_ref().is_some_and(|h| h.vk != vk)
-            && self.settle(info.time)
-            && self.keep_back(info, down)
-        {
-            return true;
         }
         if pause > RECHECK_MS {
             if self.mods != 0 {
@@ -433,7 +410,7 @@ impl State {
             }
         }
         self.last_key = info.time;
-        if fake {
+        if vk == VK_LCONTROL && info.scanCode == ALTGR_FAKE_CTRL {
             self.altgr = down;
             return false;
         }
@@ -482,8 +459,10 @@ impl State {
             if vk == VK_CAPITAL {
                 self.caps_down = false;
             }
-            if self.hold.as_ref().is_some_and(|h| h.vk == vk) {
-                self.settle(info.time);
+            if self.hold.as_ref().is_some_and(|h| h.vk == vk)
+                && let Some(hold) = self.forget_hold()
+            {
+                self.settle(hold, info.time);
             }
             self.let_go(vk, info.time);
             if let Some(held) = self.down.filter(|d| d.vk == vk) {
@@ -496,7 +475,10 @@ impl State {
             // Auto-repeat of a hotkey: kept from the programs, run once.
             return true;
         }
-        let key = key_of(info);
+        let key = Key {
+            scan: (info.scanCode & 0xFF) as u16,
+            extended: info.flags.0 & LLKHF_EXTENDED.0 != 0,
+        };
         // AltGr types a character with it (`ć`, `€`, `@`): not the hotkey with Alt.
         let types = self.altgr && self.mods & ALT_R != 0 && key.is_text();
         let pressed = self.hotkey(vk);
@@ -560,7 +542,21 @@ impl State {
         } else {
             Input::Break
         };
-        self.send(input);
+        let stroke = match input {
+            Input::Text(stroke) => Some(stroke),
+            Input::Space => Some(Stroke::plain(Key::SPACE.scan)),
+            _ => None,
+        };
+        let fixes = |h: &mut Hold| matches!(h.short, Some(Action::ConvertLast | Action::FixTypo));
+        if let Some(stroke) = stroke
+            && let Some(hold) = ended.take_if(fixes)
+            && let Some(short) = hold.short
+        {
+            Self::note_short(&hold, info.time);
+            self.send(Input::Crossed(short, stroke));
+        } else {
+            self.send(input);
+        }
         false
     }
 }
@@ -574,11 +570,7 @@ unsafe extern "system" fn keyboard(code: i32, wparam: WPARAM, lparam: LPARAM) ->
             let Some(s) = s.as_mut() else { return false };
             s.last_seen = info.time;
             let down = matches!(wparam.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
-            // The user's own key, kept back before.
-            let resent = info.dwExtraInfo == super::inject::RESENT;
-            if resent {
-                s.back = s.back.saturating_sub(1);
-            } else if info.flags.0 & LLKHF_INJECTED.0 != 0 {
+            if info.flags.0 & LLKHF_INJECTED.0 != 0 {
                 let vk = VIRTUAL_KEY(info.vkCode as u16);
                 let ours = info.dwExtraInfo == super::inject::MARK;
                 if down && !ours && modifier(vk).is_none() && !ignored(vk) {
@@ -594,7 +586,7 @@ unsafe extern "system" fn keyboard(code: i32, wparam: WPARAM, lparam: LPARAM) ->
                 }
                 return false;
             }
-            let swallow = !resent && s.waits(info, down) || s.key(info, down);
+            let swallow = s.key(info, down);
             s.timings.record(start.elapsed().as_nanos() as u64);
             swallow
         });
@@ -720,8 +712,6 @@ pub fn start(tx: SyncSender<Input>) -> Option<InputHook> {
                 down: None,
                 hold: None,
                 talk: None,
-                back: 0,
-                back_since: 0,
                 tap: None,
                 foreground: 0,
                 last_seen: 0,
@@ -828,8 +818,6 @@ mod tests {
             down: None,
             hold: None,
             talk: None,
-            back: 0,
-            back_since: 0,
             tap: None,
             foreground: 0,
             last_seen: 0,
@@ -917,39 +905,25 @@ mod tests {
         assert_eq!(actions(), [Action::ScreenText]);
         assert!(key(&mut state, PAUSE, false, 3300));
         assert_eq!(actions(), []);
-        // The next key comes before the release: the short press goes first.
-        key(&mut state, PAUSE, true, 4000);
-        assert!(key(&mut state, X, true, 4050), "kept back behind it");
-        let order: Vec<_> = rx.try_iter().filter(|i| *i != Input::Break).collect();
-        assert!(matches!(
-            order[..],
-            [
-                Input::Action(Action::ConvertLast),
-                Input::Resend(KeyEvent {
-                    vk: X,
-                    down: true,
-                    ..
-                })
-            ]
-        ));
-        // The keys after it wait too, but never long.
-        let info = |vk: u16, time| KBDLLHOOKSTRUCT {
-            vkCode: vk.into(),
-            time,
-            ..Default::default()
-        };
-        assert!(state.waits(&info(X, 4060), false));
-        assert!(!state.waits(&info(VK_LSHIFT.0, 4070), true), "a modifier");
-        assert_eq!(state.back, 2);
-        assert!(!state.waits(&info(X, 4600), true));
-        assert_eq!(state.back, 0);
-        rx.try_iter().for_each(drop);
-        // It came back.
-        assert!(!key(&mut state, X, true, 4090));
-        assert!(rx.try_iter().any(|i| matches!(i, Input::Text(_))));
-        assert!(key(&mut state, PAUSE, false, 4100));
-        key(&mut state, X, false, 4120);
-        assert_eq!(actions(), []);
+        // The next key comes before the release: it reaches the program, and the fix knows of it.
+        const SPACE: u16 = 0x20;
+        for (vk, at) in [(X, 4000), (SPACE, 4400)] {
+            key(&mut state, PAUSE, true, at);
+            // Shift for a capital changes nothing.
+            key(&mut state, VK_LSHIFT.0, true, at + 20);
+            key(&mut state, VK_LSHIFT.0, false, at + 40);
+            assert!(state.hold.is_some());
+            assert!(!key(&mut state, vk, true, at + 50));
+            let order: Vec<_> = rx.try_iter().filter(|i| *i != Input::Break).collect();
+            assert!(
+                matches!(order[..], [Input::Crossed(Action::ConvertLast, s)]
+                    if (s.key == Key::SPACE) == (vk == SPACE)),
+                "{order:?}"
+            );
+            assert!(key(&mut state, PAUSE, false, at + 100));
+            key(&mut state, vk, false, at + 120);
+            assert_eq!(actions(), []);
+        }
         // A letter with a long press only is still typed, once.
         assert!(!key(&mut state, K, true, 5000));
         assert!(key(&mut state, K, true, 5500), "no auto-repeat");
@@ -1053,42 +1027,6 @@ mod tests {
         key(&mut state, true, 21_000);
         assert!(state.talk.is_none());
         assert_eq!(starts(), 0);
-    }
-
-    /// Presses an unassigned key, which types nothing in any window.
-    #[test]
-    #[ignore = "installs the keyboard hook"]
-    fn a_key_kept_back_comes_again_as_typed() {
-        let _one = alone();
-        set_hotkeys(&Hotkeys::NONE, 3000);
-        let (tx, rx) = mpsc::sync_channel(64);
-        let hook = start(tx).unwrap();
-        let wait = std::time::Duration::from_millis(300);
-        super::super::inject::resend(KeyEvent {
-            vk: 0xE8,
-            key: Key {
-                scan: 0,
-                extended: false,
-            },
-            down: true,
-        });
-        super::super::inject::resend(KeyEvent {
-            vk: 0xE8,
-            key: Key {
-                scan: 0,
-                extended: false,
-            },
-            down: false,
-        });
-        std::thread::sleep(wait);
-        let seen = rx.try_iter().count();
-        drop(hook);
-        println!("inputs seen: {seen}");
-        assert!(seen > 0);
-        println!(
-            "the window in front takes our keys: {}",
-            super::super::admin::types_into_front()
-        );
     }
 
     #[test]

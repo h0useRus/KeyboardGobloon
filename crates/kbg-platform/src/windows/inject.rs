@@ -9,8 +9,6 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 
 /// Marks our own events (`dwExtraInfo`), "KBG0"; the hook tells them from other programs' by it.
 pub(super) const MARK: usize = 0x4B42_4730;
-/// The user's own key, kept back by the hook and pressed again ("KBG1"): the hook takes it as typed.
-pub(super) const RESENT: usize = 0x4B42_4731;
 /// An unassigned key: pressing it between Alt (or Win) going down and up keeps that from
 /// counting as a tap, which would open the window's menu (or Start).
 const VK_NOTHING: VIRTUAL_KEY = VIRTUAL_KEY(0xE8);
@@ -101,20 +99,6 @@ pub fn caps_lock_off() {
         press(&mut inputs, VK_CAPITAL);
         send(&inputs);
     }
-}
-
-/// Presses or lets go of a key the hook kept back.
-pub fn resend(event: kbg_core::KeyEvent) {
-    let mut flags = KEYBD_EVENT_FLAGS(0);
-    if event.key.extended {
-        flags |= KEYEVENTF_EXTENDEDKEY;
-    }
-    if !event.down {
-        flags |= KEYEVENTF_KEYUP;
-    }
-    let mut input = self::event(VIRTUAL_KEY(event.vk), event.key.scan, flags);
-    input.Anonymous.ki.dwExtraInfo = RESENT;
-    send(&[input]);
 }
 
 /// Types `text` from another process than the app's. Not marked as ours: the app has to see that the

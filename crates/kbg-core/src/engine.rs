@@ -25,18 +25,9 @@ pub enum Input {
     Break,
     /// A hotkey from the settings.
     Action(Action),
-    /// A key the platform kept back, so that it does not overtake the action before it: to be
-    /// pressed again now. It counts when it comes back.
-    Resend(KeyEvent),
-}
-
-/// A key going down or up, as the platform knows it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct KeyEvent {
-    /// The system's virtual key code.
-    pub vk: u16,
-    pub key: Key,
-    pub down: bool,
+    /// A character key typed before the action's keys were let go: the action was asked for first, but
+    /// the character is on screen already. Only for `ConvertLast` and `FixTypo`.
+    Crossed(Action, Stroke),
 }
 
 /// What the platform must do, in this order.
@@ -68,8 +59,6 @@ pub enum Command {
     VoiceInput,
     /// Paste the clipboard as something else ([`PasteAs`]).
     Paste(PasteAs),
-    /// Press or let go of the key kept back.
-    Resend(KeyEvent),
 }
 
 /// The keyboard layouts, as the platform sees them.
@@ -277,7 +266,7 @@ impl Engine {
             Input::Backspace => self.backspace(layouts),
             Input::Break => self.clear(),
             Input::Action(action) => return self.action(action, layouts),
-            Input::Resend(event) => return vec![Command::Resend(event)],
+            Input::Crossed(action, stroke) => return self.crossed(action, stroke, layouts),
         }
         Vec::new()
     }
@@ -326,6 +315,49 @@ impl Engine {
             Action::Paste(how) => vec![Command::Paste(how)],
             Action::ConvertLast | Action::FixTypo | Action::ToggleEnabled => Vec::new(),
         }
+    }
+
+    /// The action fixes what was before `stroke`, whose character is erased and typed again after it.
+    fn crossed(&mut self, action: Action, stroke: Stroke, layouts: &dyn Layouts) -> Vec<Command> {
+        let space = stroke == Stroke::plain(Key::SPACE.scan);
+        let render = |layout: Option<LayoutId>| {
+            if space {
+                return Some(" ".to_string());
+            }
+            layouts.render(layout?, &[stroke])
+        };
+        let current = layouts.current();
+        let typed = render(current);
+        let mut commands = self.action(action, layouts);
+        let switched = commands.iter().find_map(|c| match c {
+            Command::SwitchLayout(layout) => Some(*layout),
+            _ => None,
+        });
+        let target = switched.or(current);
+        if let Some(Command::Replace { erase, text }) = commands.first_mut() {
+            let (Some(typed), Some(becomes)) = (&typed, render(target)) else {
+                // A dead key: what it shows is not known, so nothing is touched.
+                self.clear();
+                return Vec::new();
+            };
+            *erase += typed.chars().count();
+            *text += &becomes;
+        }
+        if typed.as_deref() == Some(" ") {
+            // Not judged: the user just said how they want the word.
+            if !self.handle(Input::Space, layouts).is_empty() {
+                self.keep_typed(layouts);
+            }
+            return commands;
+        }
+        self.text(stroke, layouts);
+        // The window may not have switched yet, but the character is in the new layout.
+        if target != current && !self.word.is_empty() {
+            let chars = |layout| typed_chars(&[stroke], layout, layouts);
+            self.shown = self.shown + chars(target) - chars(current);
+            self.typed_in = target;
+        }
+        commands
     }
 
     /// The word's keys as they were typed, before a case fix.
@@ -779,6 +811,45 @@ mod tests {
             e.handle(Input::Action(Action::ConvertLast), &fake),
             [replace(6, "ghbdtn"), Command::SwitchLayout(EN)]
         );
+    }
+
+    #[test]
+    fn a_key_typed_before_the_hotkey_is_let_go_comes_after_the_fix() {
+        let key = |c: char| Stroke::plain(KEYS.iter().find(|k| k.1 == c).unwrap().0);
+        let convert = Input::Action(Action::ConvertLast);
+        let crossed = |stroke| Input::Crossed(Action::ConvertLast, stroke);
+        // Inside the word: it belongs to it.
+        let fake = Fake::new(EN);
+        let mut e = Engine::new();
+        typed(&mut e, &fake, "ghbdt");
+        assert_eq!(
+            e.handle(crossed(key('n')), &fake),
+            [replace(6, "привет"), Command::SwitchLayout(RU)]
+        );
+        assert_eq!(e.handle(convert, &fake)[0], replace(6, "ghbdtn"));
+        // The next word: only the one before is fixed, and the new letter follows its layout.
+        let mut e = Engine::new();
+        typed(&mut e, &fake, "ghbdtn ");
+        assert_eq!(
+            e.handle(crossed(key('g')), &fake),
+            [replace(8, "привет п"), Command::SwitchLayout(RU)]
+        );
+        assert_eq!(
+            e.handle(convert, &fake),
+            [replace(1, "g"), Command::SwitchLayout(EN)]
+        );
+        // A space.
+        let mut e = Engine::new();
+        typed(&mut e, &fake, "ghbdtn");
+        assert_eq!(
+            e.handle(crossed(Stroke::plain(Key::SPACE.scan)), &fake)[0],
+            replace(7, "привет ")
+        );
+        assert_eq!(e.handle(convert, &fake)[0], replace(7, "ghbdtn "));
+        // Nothing to fix.
+        let mut e = Engine::new();
+        assert_eq!(e.handle(crossed(key('g')), &fake), []);
+        assert_eq!(e.handle(convert, &fake)[0], replace(1, "п"));
     }
 
     #[test]
