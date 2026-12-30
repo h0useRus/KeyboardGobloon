@@ -309,6 +309,7 @@ fn run_engine(rx: Receiver<Input>) {
                 Command::Translate => start_panel(&["--edit".into(), "translate".into()]),
                 Command::ScreenText => start_panel(&["--screen-text".into()]),
                 Command::VoiceInput => start_program(VOICE_EXE, &[]),
+                Command::Resend(event) => kbg_platform::resend(event),
                 Command::ChangeCase => kbg_platform::transform_selection(|text| {
                     let changed = kbg_core::cycle_case(text);
                     (changed != text).then_some(changed)

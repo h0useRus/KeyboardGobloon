@@ -126,7 +126,9 @@ fn dictate(
         }
         // What was said until then is written down.
         lost = microphone.lost();
-        if lost || app && !kbg_platform::instance_running() {
+        // The recognizer ends by itself only when the model does not work: said now, not after the
+        // whole speech.
+        if lost || recognizer.is_finished() || app && !kbg_platform::instance_running() {
             break;
         }
         notice.wait(LOOK);
@@ -135,6 +137,8 @@ fn dictate(
         "ended after {} ms, microphone lost: {lost}",
         start.elapsed().as_millis()
     ));
+    // Where the words belong.
+    let window = kbg_platform::front_window();
     if !lost {
         notice.wait(POST_ROLL);
     }
@@ -166,9 +170,14 @@ fn dictate(
     }
     // Asks the program in front: on a thread of its own.
     let field = std::thread::spawn(kbg_platform::takes_text).join();
-    note(format_args!("a text field in front: {field:?}"));
-    if field.unwrap_or(false) {
-        kbg_platform::type_text(&text);
+    let reached = kbg_platform::types_into_front();
+    // Last: the user may have gone to another window meanwhile.
+    let same = kbg_platform::front_window() == window;
+    note(format_args!(
+        "a text field in front: {field:?}, takes our keys: {reached}, the same window: {same}"
+    ));
+    if field.unwrap_or(false) && reached && same {
+        kbg_platform::dictate(&text);
         return Ok(None);
     }
     if kbg_platform::copy_text(&text) {

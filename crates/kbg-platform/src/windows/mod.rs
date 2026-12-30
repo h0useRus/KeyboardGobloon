@@ -31,13 +31,13 @@ use windows::Win32::System::SystemInformation::GetLocalTime;
 
 pub use admin::{
     admin_copy, admin_folder, admin_possible, request_admin, run_admin_step, start_admin_copy,
-    start_as_user,
+    start_as_user, types_into_front,
 };
 pub use caret::takes_text;
 pub use child::Helper;
 pub use front::{front_app, open_apps};
 pub use hook::{InputHook, enabled, set_enabled, set_hotkeys, start as start_input};
-pub use inject::{caps_lock_off, mask_modifiers, replace, type_text};
+pub use inject::{caps_lock_off, dictate, mask_modifiers, replace, resend, type_text};
 pub use instance::{
     claim as claim_instance, release as release_instance, running as instance_running,
 };

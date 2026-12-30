@@ -225,7 +225,9 @@ fn unpack(model: &Model, mut body: impl Read, data: &Path, have: &AtomicU64) -> 
     let part = path.with_extension("part");
     let written = std::fs::File::create(&part)
         .and_then(|mut file| {
-            std::io::copy(&mut flate2::read::GzDecoder::new(&packed[..]), &mut file)
+            std::io::copy(&mut flate2::read::GzDecoder::new(&packed[..]), &mut file)?;
+            // On the disk before the name says that it is whole.
+            file.sync_all()
         })
         .and_then(|_| std::fs::rename(&part, &path));
     written.map_err(|e| {

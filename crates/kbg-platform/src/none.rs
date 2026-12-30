@@ -61,6 +61,14 @@ pub fn mask_modifiers() {}
 
 pub fn type_text(_text: &str) {}
 
+pub fn dictate(_text: &str) {}
+
+pub fn resend(_event: kbg_core::KeyEvent) {}
+
+pub fn types_into_front() -> bool {
+    false
+}
+
 pub fn takes_text() -> bool {
     false
 }

@@ -92,6 +92,9 @@ fn voice_card(app: &mut App, ui: &mut egui::Ui) {
     }
     if !languages.ready.is_empty() || app.demo {
         microphone(app, ui);
+    } else {
+        // Its switch is gone (the models were deleted): so is the test.
+        app.voice.stop_test();
     }
     if get {
         let ctx = ui.ctx().clone();

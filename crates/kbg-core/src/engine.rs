@@ -25,6 +25,18 @@ pub enum Input {
     Break,
     /// A hotkey from the settings.
     Action(Action),
+    /// A key the platform kept back, so that it does not overtake the action before it: to be
+    /// pressed again now. It counts when it comes back.
+    Resend(KeyEvent),
+}
+
+/// A key going down or up, as the platform knows it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct KeyEvent {
+    /// The system's virtual key code.
+    pub vk: u16,
+    pub key: Key,
+    pub down: bool,
 }
 
 /// What the platform must do, in this order.
@@ -56,6 +68,8 @@ pub enum Command {
     VoiceInput,
     /// Paste the clipboard as something else ([`PasteAs`]).
     Paste(PasteAs),
+    /// Press or let go of the key kept back.
+    Resend(KeyEvent),
 }
 
 /// The keyboard layouts, as the platform sees them.
@@ -263,6 +277,7 @@ impl Engine {
             Input::Backspace => self.backspace(layouts),
             Input::Break => self.clear(),
             Input::Action(action) => return self.action(action, layouts),
+            Input::Resend(event) => return vec![Command::Resend(event)],
         }
         Vec::new()
     }

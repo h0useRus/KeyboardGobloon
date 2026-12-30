@@ -36,7 +36,7 @@ use windows::Win32::UI::Shell::{
     SHELLEXECUTEINFOW, SHGetKnownFolderPath, ShellExecuteExW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetShellWindow, GetWindowThreadProcessId, SW_SHOWNORMAL,
+    GetForegroundWindow, GetShellWindow, GetWindowThreadProcessId, SW_SHOWNORMAL,
 };
 use windows::core::{BSTR, HSTRING, PCWSTR, PWSTR, w};
 
@@ -100,6 +100,25 @@ fn elevated(token: &Handle) -> bool {
 
 fn is_elevated() -> bool {
     own_token().is_ok_and(|t| elevated(&t))
+}
+
+/// Whether what this process types reaches the window in front: Windows keeps it from programs with
+/// administrator rights when we have none, without telling us.
+pub fn types_into_front() -> bool {
+    if is_elevated() {
+        return true;
+    }
+    let mut pid = 0;
+    // SAFETY: plain queries; the handle is owned from here on.
+    let process = unsafe {
+        GetWindowThreadProcessId(GetForegroundWindow(), Some(&mut pid));
+        OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+    };
+    let Ok(process) = process.map(Handle) else {
+        return false;
+    };
+    // An administrator's process does not show its token.
+    token_of(process.0, TOKEN_QUERY).is_ok_and(|token| !elevated(&token))
 }
 
 /// The user of `token`, as `S-1-5-21-...`.
